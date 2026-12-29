@@ -3,7 +3,7 @@
  * and undoing puts back only those, on top of whatever has happened since.
  * XP, bosses and budget verdicts are not listed here: advance() works them out again from the facts.
  */
-const LISTS = ['quests', 'expenses', 'bills', 'workoutLogs', 'goals'], DAYS = ['surprises', 'noSpend'], SINGLE = ['profile', 'timer', 'workout', 'budgetChecked', 'person'];
+const LISTS = ['quests', 'expenses', 'bills', 'workoutLogs', 'goals', 'own'], DAYS = ['surprises', 'noSpend'], SINGLE = ['profile', 'timer', 'workout', 'budgetChecked', 'person', 'routine'];
 
 export function same(a, b) {
   if (a === b) return true;
@@ -18,7 +18,7 @@ export function changesBetween(before, after) {
   const out = [], note = (c) => { if (!same(c.before, c.after)) out.push(c); };
   for (const name of LISTS) {
     if (before[name] === after[name]) continue;
-    const a = byId(before[name]), b = byId(after[name]);
+    const a = byId(before[name] ?? []), b = byId(after[name]);
     for (const key of new Set([...a.keys(), ...b.keys()])) note({ kind: 'list', name, key, before: a.get(key)?.item, after: b.get(key)?.item, at: a.get(key)?.at });
   }
   for (const name of [...DAYS, 'settings']) {

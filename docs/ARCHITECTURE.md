@@ -17,7 +17,7 @@ state ─► ml/trainer.js (privacy filter) ─► Web Worker ─► saved param
 | `site/js/domain/` | Rules for quests, XP, bosses, streaks, budget, bills, forecast, goals, health, backups and undo | Pure functions. No page, no storage, no clock |
 | `site/js/mind/` | One advice file per part of life, plus the orchestrator and weekly review | Only reads. Never changes a record |
 | `site/js/ml/` | Both models, scores, training and the background worker | Never receives health details, notes, moods or names |
-| `site/js/reset/` | Games, exercises, prompts and danger words | Writes nothing by itself |
+| `site/js/reset/` | Games, exercises, prompts and danger words | Writes nothing by itself, except today's total playing time |
 | `site/js/storage/` | Data shape, checks, upgrades, safety copies and the store | Every upgrade first makes a safety copy |
 | `site/js/auth/` | The list of sign-in options and their true status | Nothing depends on it |
 | `site/sw.js`, `site/js/pwa.js` | Offline files, updates and installing | Never touch user data |
@@ -27,6 +27,8 @@ state ─► ml/trainer.js (privacy filter) ─► Web Worker ─► saved param
 - **State is never edited in place.** Each change makes a new state, so screens can reuse earlier results when nothing relevant changed. This is what keeps three years of history fast.
 - **XP is a list of entries that only grows.** `advance()` works out what a day is worth and adds the difference, so running it twice adds nothing.
 - **Order of authority in MIND:** fixed health rules, then the user's own answers, then scores. A model can move a suggestion up or down. It can't override a health rule.
+- **The training plan is rules, not a model** (`domain/plan.js`). It uses goal, experience, time, place and equipment. BMI and age can only make the start gentler. Once a day is edited, the week stays as the user made it, but painful areas are still checked before every workout.
+- **Games share one daily total** (`reset/limit.js`). Only today's milliseconds are kept, not which game was played.
 - **The storage key is still `kept`,** the first name of the site, so older data keeps opening. The data format is version 4. Versions 1 to 3 are upgraded on opening.
 - **The demo is separate.** It runs at `?demo` with its own key in the tab's temporary storage.
 

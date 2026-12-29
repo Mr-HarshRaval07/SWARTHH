@@ -1,6 +1,29 @@
 # SWARTHH
 
-Be selfish enough to build yourself. A free self-discipline website for quests, training, money, goals and calm moments. It works offline, needs no account, and keeps data on the device. Plain HTML, CSS and JavaScript, with no packages.
+**Be selfish enough to build yourself.** An offline-first web app for self-discipline: daily quests, training plans, spending, goals and calm moments, with two small machine learning models that train in the browser.
+
+![Today and Money on a desktop](docs/images/desktop.png)
+![Phone screens](docs/images/phone.png)
+
+*Screenshots show the built-in demo with invented data.*
+
+## What it does
+
+- **Quests:** habits, timers, counters, XP, levels, streaks and a weekly boss
+- **Training:** a few questions lead to a plan for the gym, home or both. Every day can be edited, and exercises that load a painful area are left out
+- **Money:** expenses, monthly bills, budget, a month forecast and unusual-spending alerts
+- **MIND:** at most three suggestions a day, each with its reason
+- **RESET:** five calm games with a shared 30-minute daily limit, guided exercises and private writing
+- **Private by design:** no account, no server, no tracking. Data stays in the browser
+
+## How it is built
+
+- Plain JavaScript modules, HTML and CSS. No framework and no packages
+- Logistic regression (chance of finishing a habit) and linear regression (month spending), written from scratch and trained in a Web Worker. A model is used only if it beats a simple average on later data
+- Service worker for offline use and safe updates, versioned data with upgrades, safety copies and backups
+- Rule tests with Node's test runner, and browser tests that drive a real Edge or Chrome
+
+## Run it
 
 ```
 npm start               # http://localhost:4173
@@ -11,7 +34,7 @@ npm run test:all
 
 Needs Node 22 or newer. Open `http://localhost:4173/?demo` for a demo with invented data. It never touches your own.
 
-Documents: [architecture](docs/ARCHITECTURE.md), [models](docs/ML_DOCUMENTATION.md), [offline use](docs/OFFLINE_GUIDE.md), [costs and sign-in](docs/ZERO_COST.md), [changes](CHANGELOG.md), [repair log](docs/PHASE1_LOG.md).
+More: [architecture](docs/ARCHITECTURE.md), [models](docs/ML_DOCUMENTATION.md), [offline use](docs/OFFLINE_GUIDE.md), [costs and sign-in](docs/ZERO_COST.md), [changes](CHANGELOG.md), [repair log](docs/PHASE1_LOG.md).
 
 ## Trade-offs
 

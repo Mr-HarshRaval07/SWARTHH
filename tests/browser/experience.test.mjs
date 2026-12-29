@@ -19,11 +19,67 @@ async function playOne(p, id) {
 /** Contrast of two rgb() colours. */
 const contrast = (a, b) => { const l = (c) => { const [r, g, z] = c.match(/[\d.]+/g).slice(0, 3).map((v) => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * z; }; const [x, y] = [l(a), l(b)].sort((m, n) => n - m); return (x + 0.05) / (y + 0.05); };
 
-check('first visit: a short welcome, four optional questions, then Today greets by name', async ({ start }) => {
-  const p = await start(); assert.match(await p.text(), /Be selfish enough/);
-  await p.click('[data-do="person"]'); await p.fill({ name: 'Harsh', focus: 'mind', minutes: '60' }); await p.submit();
-  await p.wait(() => /, Harsh/.test(document.querySelector('h1')?.innerText)); const s = await p.saved(); assert.deepEqual([s.person.name, s.person.focus, s.person.minutes, s.person.asked], ['Harsh', 'mind', 60, true]);
-  await p.reload(); assert.match(await p.text(), /Harsh/);
+const step = (p, id) => p.wait((x) => document.querySelector(`#sheet [data-step="${x}"]:not([hidden])`), id), next = (p) => p.click('#sheet [data-next]');
+check('first visit: one question at a time, back keeps answers, and the end is a plan and small quests', async ({ start }) => {
+  const p = await start(null, '', { width: 320 }), narrow = async (at) => assert.ok(await p.run(() => { const d = document.querySelector('#sheet'); return d.scrollWidth <= d.clientWidth && document.documentElement.scrollWidth <= innerWidth; }), `${at} fits 320 px`);
+  assert.match(await p.text(), /Be selfish enough/); await p.click('[data-do="intro"]');
+  const answers = { name: { name: 'Harsh' }, focus: { focus: 'body' }, barrier: { barrier: 'time' }, minutes: { minutes: '60' }, train: { place: 'hybrid' }, history: { history: 'new' }, equipment: { equipment: ['dumbbells'] }, goal: { goal: 'muscle' }, days: { daysPerWeek: '4', sessionMinutes: '30' }, pain: { injuries: ['knee'] }, size: { age: '25', height: '999', weight: '70' }, style: { style: 'gentle' } };
+  for (const [id, answer] of Object.entries(answers)) {
+    await step(p, id); await narrow(id); await p.fill(answer); await next(p);
+    if (id === 'focus') { await step(p, 'barrier'); await p.click('#sheet [data-back]'); await step(p, 'focus'); assert.equal(await p.run(() => new FormData(document.querySelector('#sheet form')).get('focus')), 'body'); await next(p); }
+    if (id === 'size') { await p.wait(() => /from \d+ to \d+/.test(document.querySelector('#sheet .error').textContent)); await p.fill({ height: '172' }); await next(p); }
+  }
+  await step(p, 'plan'); await narrow('plan'); const text = await p.run(() => document.querySelector('#sheet').innerText); assert.match(text, /Day 4/); assert.match(text, /gym/); assert.match(text, /home/); const early = await p.saved(); assert.deepEqual([early.person.asked, early.profile, early.quests], [false, null, []], 'no answer is saved before Start');
+  await p.press('Start'); await p.wait(() => /, Harsh/.test(document.querySelector('h1')?.innerText));
+  const s = await p.saved(); assert.deepEqual([s.person.name, s.person.focus, s.person.barrier, s.person.minutes, s.person.asked], ['Harsh', 'body', 'time', 60, true]);
+  assert.deepEqual([s.profile.place, s.profile.history, s.profile.experience, s.profile.goal, s.profile.daysPerWeek, s.profile.sessionMinutes, s.profile.height, s.profile.injuries], ['hybrid', 'new', 'beginner', 'muscle', 4, 30, 172, ['knee']]);
+  assert.deepEqual(s.quests.map((q) => q.name), ['Workout', 'Drink water', 'Two quiet minutes', 'Tidy one small thing']); assert.deepEqual(s.quests[0].schedule[0].days, [1, 2, 4, 5]);
+  await p.reload(); assert.match(await p.text(), /Harsh/); await p.tab('train'); assert.match(await p.text(), /Where are you today/);
+});
+check('first visit: every question can be skipped, and no workouts means no body questions', async ({ start }) => {
+  const p = await start(); await p.click('[data-do="intro"]');
+  for (const id of ['name', 'focus', 'barrier', 'minutes']) { await step(p, id); await next(p); }
+  await step(p, 'train'); await p.fill({ place: 'none' }); await next(p); await step(p, 'style'); await next(p); await step(p, 'plan'); await p.fill({ quest: ['1'] }); await p.press('Start');
+  await p.wait(() => JSON.parse(localStorage.kept ?? 'null')?.person.asked); const s = await p.saved(); assert.equal(s.profile, null); assert.deepEqual(s.quests.map((q) => q.name), ['Two quiet minutes']);
+  await p.press('Undo'); await p.wait(() => JSON.parse(localStorage.kept).quests.length === 0);
+});
+const hybrid = { age: 30, height: 172, weight: 70, daysPerWeek: 2, goal: 'active', experience: 'beginner', history: 'some', sessionMinutes: 30, place: 'hybrid', injuries: [], equipment: [] };
+check('hybrid: choosing where you are changes the workout, and the choice ends with it', async ({ start }) => {
+  const p = await start(seed({ person, profile: hybrid }), '#train', { width: 320 }), pressed = () => p.run(() => document.querySelector('[data-do="trainAt"][aria-pressed="true"]').dataset.place);
+  assert.equal(await pressed(), 'gym'); await p.click('[data-do="trainAt"][data-place="home"]'); await p.wait(() => document.querySelector('[data-place="home"][aria-pressed="true"]'));
+  await p.click('[data-do="startWorkout"]'); await p.wait(() => JSON.parse(localStorage.kept).workout); const plan = (await p.saved()).workout.plan.map((x) => x.exerciseId);
+  const { EXERCISES } = await import('../../site/js/data/exercises.js'); assert.ok(plan.length); assert.ok(plan.every((id) => !EXERCISES.find((x) => x.id === id).gymOnly));
+});
+check('plan editor: change a day, add an own exercise, train it, undo, and go back to a suggestion', async ({ start }) => {
+  const p = await start(seed({ person, profile: { ...hybrid, place: 'home' } }), '#train', { width: 320 }); await p.click('[data-do="planDay"][data-index="0"]'); await p.wait(() => document.querySelector('.plan-row'));
+  assert.ok(await p.run(() => { const d = document.querySelector('#sheet'); return d.scrollWidth <= d.clientWidth; }), 'editor fits 320 px');
+  await p.fill({ title: 'My day' }); await p.click('[data-more]'); const last = (n, v) => p.run((name, value) => { const el = [...document.querySelectorAll('.plan-row')].at(-1).querySelector(`[name="${name}"]`); el.value = value; el.dispatchEvent(new Event('change', { bubbles: true })); }, n, v);
+  await last('exercise', 'new'); await p.submit(); await p.wait(() => /Give your own exercise a name/.test(document.querySelector('#sheet').innerText)); await last('own', 'Rope <b>skips</b>'); await last('sets', '99'); await p.submit(); await p.wait(() => /1 to 10 sets/.test(document.querySelector('#sheet').innerText)); await last('sets', '2'); await p.submit();
+  await p.wait(() => /Rope <b>skips<\/b>/.test(document.querySelector('#week').innerText)); let s = await p.saved(); assert.equal(s.routine.days[0].title, 'My day'); assert.equal(s.own.length, 1);
+  await p.press('Undo'); await p.wait(() => JSON.parse(localStorage.kept).routine === null); assert.equal((await p.saved()).own.length, 0);
+  await p.click('[data-do="planDay"][data-index="0"]'); await p.wait(() => document.querySelector('.plan-row')); const rows = await p.run(() => document.querySelectorAll('.plan-row').length); for (let i = 1; i < rows; i++) await p.click('[data-gone]');
+  await last('exercise', 'new'); await last('own', 'Skipping'); await last('sets', '1'); await p.submit(); await p.wait(() => /Skipping/.test(document.querySelector('#week').innerText));
+  await p.press('Start workout'); const id = (await p.saved()).own[0].id; await p.wait((x) => document.querySelector(`[data-log="${x}"]`), id);
+  await p.run((x) => { const f = document.querySelector(`[data-log="${x}"]`); for (const i of f.querySelectorAll('input')) i.value = '10'; f.requestSubmit(); }, id); await p.wait(() => JSON.parse(localStorage.kept).workout.sets.length === 1);
+  await p.click('[data-do="finishWorkout"]'); await p.wait(() => /Milestone reached: First workout/.test(document.querySelector('#toast').innerText)); s = await p.saved(); assert.equal(s.workoutLogs[0].sets[0].exerciseId, id); assert.match(await p.text(), /Skipping/);
+  await p.press('Use a new suggestion'); await p.wait(() => JSON.parse(localStorage.kept).routine === null); assert.equal((await p.saved()).own.length, 1, 'the log still needs its name');
+});
+check('games share 30 minutes a day: the game ends, all games close, and the rest of RESET stays open', async ({ start }) => {
+  const s = JSON.parse(seed({ person })); s.reset.played = { day: today(), ms: 30 * 60_000 - 2500 };
+  const p = await start(JSON.stringify(s), '#reset'); assert.match(await p.run(() => document.querySelector('#play-left').innerText), /^1 of 30 minutes/);
+  await p.click('[data-do="resetOpen"][data-id="zen"]'); await p.wait(() => /Last minute/.test(document.querySelector('#stage').innerText)); await p.wait(() => /enough play for today/.test(document.querySelector('#stage').innerText)); assert.equal(await p.run(() => document.querySelectorAll('#stage canvas').length), 0);
+  await p.press('OK'); await p.wait(() => !document.querySelector('.play-space')); await p.reload(); assert.equal((await p.saved()).reset.played.ms, 30 * 60_000);
+  assert.deepEqual(await p.run((ids) => ids.map((id) => [...document.querySelectorAll(`[data-do="resetOpen"][data-id="${id}"]`)].every((b) => b.disabled)), GAMES), GAMES.map(() => true));
+  await p.click('[data-do="resetOpen"][data-id="grounding"]'); await p.wait(() => document.querySelector('#stage .step')); 
+});
+check('playing time is counted, and a new day starts at zero', async ({ start }) => {
+  const s = JSON.parse(seed({ person })); s.reset.played = { day: '2026-01-05', ms: 30 * 60_000 };
+  const p = await start(JSON.stringify(s), '#reset'); await p.click('[data-do="resetOpen"][data-id="tree"]'); await sleep(1500); await p.press('Stop'); await p.wait(() => JSON.parse(localStorage.kept).reset.played.day !== '2026-01-05');
+  const { played } = (await p.saved()).reset; assert.equal(played.day, today()); assert.ok(played.ms >= 1000 && played.ms < 15_000, String(played.ms));
+});
+check('encouragement: wins appear as they happen, and milestones show on the profile', async ({ start }) => {
+  const p = await start(seed({ quests: [habit('a', 'Stretch')], person })); assert.match(await p.run(() => document.querySelector('#wins').innerText), /good place to start/i);
+  await p.click('[data-do="tick"][data-id="a"]'); await p.wait(() => /1 quest done/.test(document.querySelector('#wins').innerText)); await p.tab('profile'); assert.match(await p.run(() => document.querySelector('#milestones').innerText), /0 of 12[\s\S]*7 times in a row/);
 });
 check('the day and night switch works, stays after a reload, and keeps the focus ring visible in both', async ({ start }) => {
   const p = await start(seed({ quests: [habit('a', 'Stretch')], person })), theme = () => p.run(() => document.documentElement.dataset.theme);
@@ -62,7 +118,7 @@ check('health: details can be deleted, and Undo brings them back', async ({ star
 check('RESET: all five games answer to touch, close cleanly and give no points', async ({ start }) => {
   const p = await start(seed({ person }), '#reset'), before = await p.saved();
   for (const id of GAMES) { await playOne(p, id); await p.press('Stop'); await p.wait(() => /How do you feel now/.test(document.querySelector('#stage').innerText)); await p.press('Take more time'); await p.wait(() => !document.querySelector('#stage').open); }
-  const after = await p.saved(); assert.deepEqual(after.ledger, before.ledger); assert.deepEqual(after.reset, before.reset);
+  const after = await p.saved(); assert.deepEqual(after.ledger, before.ledger); const { played, ...rest } = after.reset, { played: none, ...was } = before.reset; assert.deepEqual(rest, was); assert.ok(played.ms > 0 && !none?.ms);
 });
 check('RESET: an exercise can be paused, skipped and stopped', async ({ start }) => {
   const p = await start(seed({ person }), '#reset'), step = () => p.run(() => document.querySelector('#stage .step').innerText);

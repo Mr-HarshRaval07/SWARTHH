@@ -15,7 +15,12 @@ import { waiting } from './domain/reminders.js';
 import { backupStatus } from './domain/backup.js';
 import { streaks } from './domain/streakEngine.js';
 import { pauseTimer, startTimer, stopTimer, timeLeft } from './domain/timer.js';
-import { canFinish, nextWorkout } from './domain/workoutFilter.js';
+import { canFinish } from './domain/workoutFilter.js';
+import { nextSession } from './domain/plan.js';
+import { isBest, milestones, workoutsThisMonth } from './domain/encourage.js';
+import { addPlay, playLeft } from './reset/limit.js';
+import { introSheet } from './ui/intro.js';
+import { daySheet, nameOf } from './ui/planSheet.js';
 import { bossView } from './domain/bossEngine.js';
 import { XP, progress } from './domain/xpEngine.js';
 import { LocalStorageAdapter } from './storage/adapters.js';
@@ -58,6 +63,8 @@ const store = createStore({ adapter: new LocalStorageAdapter(storage, KEY), toda
 const SCREENS = { today: ['Today', todayScreen], quests: ['Quests', questsScreen], train: ['Train', trainScreen], money: ['Money', moneyScreen], goals: ['Goals', goalsScreen, 'side'], reset: ['RESET', resetScreen], profile: ['Profile', profileScreen, 'side'], mind: ['MIND', mindScreen, null], health: ['Health', healthScreen, null], models: ['Models', modelsScreen, null] };
 const main = $('#main'), toast = $('#toast');
 let month = monthOf(today()), rest = null;
+/** Where a hybrid user trains today, chosen on the Train screen. Forgotten after the workout. */
+let trainAt = null;
 function minutesNow() { return new Date().getHours() * 60 + new Date().getMinutes(); }
 const tab = () => (Object.hasOwn(SCREENS, location.hash.slice(1)) ? location.hash.slice(1) : 'today');
 
@@ -67,6 +74,7 @@ const getStreaks = memo((quests, completions, day) => streaks({ quests, completi
 const models = createModels({ storage, key: `${KEY}-models`, onChange: () => { if (started && !store.locked && ['today', 'money', 'models'].includes(tab())) render(); } });
 const getOutlooks = memo((quests, completions, seen, model, day, part) => outlooksFor(store.state, model, day, part));
 const getReview = memo((quests, completions, expenses, workoutLogs, mind, day) => weeklyReview(store.state, day));
+const getMilestones = memo((quests, completions, logs, goals, seen, budgetDays, day) => milestones(store.state, getStreaks(quests, completions, day)));
 const getModel = memo(categoryModel), getUnusual = memo(unusualExpenses);
 const getForecast = memo((expenses, bills, budget, model, day) => forecastMonth({ expenses, bills, settings: { budget } }, day, model));
 
@@ -76,7 +84,8 @@ function context() {
     state, today: day, now: Date.now(), nowMinutes: minutesNow(), month,
     cash: (n) => esc(money(n, state.settings.currency, navigator.language)),
     get streaks() { return getStreaks(state.quests, state.completions, day); },
-    models,
+    models, trainAt,
+    get milestones() { return getMilestones(state.quests, state.completions, state.workoutLogs, state.goals, state.seen, state.budgetDays, day); },
     // The outlook only changes with the part of the day, not with every minute.
     get outlooks() { const now = minutesNow(); return getOutlooks(state.quests, state.completions, state.seen, models.current?.habit, day, now < 720 ? 0 : now < 1020 ? 720 : 1020); },
     get forecast() { return getForecast(state.expenses, state.bills, state.settings.budget, models.current?.budget, day); },
@@ -142,11 +151,13 @@ function say(message, undo) {
   if (undo) $('button', toast).onclick = () => { toast.innerHTML = ''; undo(); };
   toastTimer = setTimeout(() => { toast.innerHTML = ''; }, undo ? 8000 : 4000);
 }
+/** The milestone reached by the last change, so an Undo message can mention it instead of hiding it. */
+let milestone = '';
 /** Swapping in other data isn't an achievement, so it shouldn't celebrate. */
 let quiet = false;
 function quietly(run) { quiet = true; try { run(); } finally { quiet = false; } }
 /** Runs one action and offers to reverse just that action. Anything done in the meantime stays. */
-function undoable(change, label, more = '') { const entry = store.act(change, label); if (entry) say(more ? `${label}. ${more}` : label, () => undo(entry)); }
+function undoable(change, label, extra = '') { milestone = ''; const entry = store.act(change, label), more = [extra, milestone].filter(Boolean).join('. '); if (entry) say(more ? `${label}. ${more}` : label, () => undo(entry)); }
 function undo(entry) { say(store.undo(entry) ?? `Undone: ${entry.label}`); }
 /** Big swaps can't be undone piece by piece, so they keep a safety copy instead. */
 function swap(next, reason, message) {
@@ -185,6 +196,8 @@ function comeBack() { gentleReturn({ go: (to) => { choose({ mood: null, support:
 function undoMind(change, message) { const { mind, reset } = store.state; store.update(change); const after = store.state; say(message, () => { if (store.state.mind !== after.mind || store.state.reset !== after.reset) return say("That changed again since, so it can't be undone."); store.update((s) => ({ ...s, mind, reset })); say('Undone.'); }); }
 /** Remembers that SWARTHH was open today, so habits left undone count as missed and other days don't. */
 function markSeen() { const day = today(); if (!store.locked && !store.state.seen[day]) store.update((s) => ({ ...s, seen: { ...s.seen, [day]: true } })); }
+/** A true and friendly line after a workout. The count includes the one being saved. */
+function cheerFor(day) { const sets = store.state.workout.sets.length, n = workoutsThisMonth(store.state, day) + 1; return `${sets} ${sets === 1 ? 'set' : 'sets'} done. That's ${n === 1 ? 'your first workout' : `${n} workouts`} this month`; }
 let originalSaved = false;
 function recover(next, message) { try { quietly(() => store.recover(next, { originalSaved })); models.forget(); say(message); location.hash = 'today'; markSeen(); } catch (error) { say(error.message); } }
 
@@ -211,10 +224,10 @@ const actions = {
   goal: (data) => goalSheet(sheetContext(), data),
   stage({ id, stage }) { const day = today(); store.update((s) => ({ ...s, goals: s.goals.map((g) => (g.id === id ? { ...g, stages: g.stages.map((x) => (x.id === stage ? { ...x, done: x.done ? null : day } : x)) } : g)) })); },
   closeGoal({ id }) { const day = today(); undoable((s) => ({ ...s, goals: s.goals.map((g) => (g.id === id ? { ...g, closed: day } : g)) }), 'Goal finished. Well done'); },
-  dropHealth() { confirmSheet('Delete your health details?', 'Age, height, weight and painful areas are removed from this device. Exercises will no longer be left out for injuries. Older safety copies and backup files still contain them.', 'Delete details', () => undoable((s) => ({ ...s, profile: s.profile && { ...s.profile, age: null, height: null, weight: null, injuries: [] } }), 'Health details deleted')); },
+  dropHealth() { confirmSheet('Delete your health details?', 'Age, height, weight and painful areas are removed from this device. Exercises will no longer be left out for injuries. Older safety copies and backup files still contain them.', 'Delete details', () => undoable((s) => ({ ...s, profile: s.profile && { ...s.profile, caution: false, age: null, height: null, weight: null, injuries: [] } }), 'Health details deleted')); },
   retrain() { models.refresh(store.state, today(), true); render(); },
   resetMood({ id }) { choose({ mood: id }); render(); }, resetSupport({ id }) { if (id === 'out' || id === 'figure') { choose({ support: id }); actions.resetWrite({ id }); } else choose({ support: id }); render(); },
-  resetOpen({ id }) { (resetItem(id).kind === 'game' ? play : guide)(id, comeBack); }, resetAway({ id }) { say(`${resetItem(id).name}. SWARTHH will be here when you return.`); },
+  resetOpen({ id }) { if (resetItem(id).kind === 'game') play(id, comeBack, { left: () => playLeft(store.state, today()), add: (ms) => { const day = today(); store.update((s) => addPlay(s, day, ms)); } }); else guide(id, comeBack); }, resetAway({ id }) { say(`${resetItem(id).name}. SWARTHH will be here when you return.`); },
   resetWrite({ id }) { write(id, { then: comeBack, save: (n) => { const day = today(); store.update((s) => ({ ...s, reset: { ...s.reset, notes: [...s.reset.notes, { ...n, day }] } })); say('Kept on this device.'); } }); },
   resetMessage: () => messageSheet(sheetContext()),
   keep({ id }) { store.update((s) => ({ ...s, reset: { ...s.reset, kit: s.reset.kit.includes(id) ? s.reset.kit.filter((x) => x !== id) : [...s.reset.kit, id] } })); },
@@ -254,14 +267,17 @@ const actions = {
     const chosen = id ? [quest(id)] : store.state.quests.filter((q) => !q.archived && q.reminder);
     saveFile('swarthh-quests.ics', toIcs(chosen, today()), 'text/calendar'); say('Open the calendar file to add the alarms.');
   },
-  startWorkout() { const day = today(); store.update((s) => { const { title, plan } = nextWorkout(EXERCISES, s.profile, s.workoutLogs.length); return { ...s, workout: { day, title, plan, sets: [], swaps: [] } }; }); scrollTo(0, 0); },
+  startWorkout() { const day = today(); store.update((s) => { const { title, plan, swaps } = nextSession(EXERCISES, s, s.profile.place === 'hybrid' ? trainAt : null); return { ...s, workout: { day, title, plan, sets: [], swaps } }; }); trainAt = null; scrollTo(0, 0); },
   undoSet({ id }) { store.update((s) => { const i = s.workout.sets.findLastIndex((x) => x.exerciseId === id); return { ...s, workout: { ...s.workout, sets: s.workout.sets.toSpliced(i, 1) } }; }); },
+  trainAt({ place }) { trainAt = place; render(); },
+  intro: () => introSheet(sheetContext()), planDay: ({ index }) => daySheet(sheetContext(), { index: Number(index) }),
+  planReset() { undoable((s) => ({ ...s, routine: null }), 'SWARTHH suggests your week again'); },
   finishWorkout() {
     const day = today();
     if (!canFinish(store.state.workout)) return;
     rest = null;
     undoable((s) => s.quests.filter((q) => q.type === 'workout' && isDue(q, day)).reduce((n, q) => setCompletion(n, q.id, day, { done: true }),
-      { ...s, workout: null, workoutLogs: [...s.workoutLogs, { id: newId(), day, title: s.workout.title, sets: s.workout.sets }] }), 'Workout saved.');
+      { ...s, workout: null, workoutLogs: [...s.workoutLogs, { id: newId(), day, title: s.workout.title, sets: s.workout.sets }] }), 'Workout saved', cheerFor(day));
     scrollTo(0, 0);
   },
   discardWorkout() { rest = null; undoable((s) => ({ ...s, workout: null }), 'Workout discarded'); },
@@ -286,13 +302,14 @@ let touched = null;
 main.addEventListener('click', (e) => { const target = e.target.closest('[data-do]'); if (!target) return; const box = target.getBoundingClientRect(); touched = { x: box.left + Math.min(box.width / 2, 120), y: box.top, key: target.dataset.k, at: Date.now() }; actions[target.dataset.do]({ ...target.dataset }); });
 main.addEventListener('submit', (e) => {
   e.preventDefault();
-  const x = exercise(e.target.dataset.log), data = new FormData(e.target), reps = Number(data.get('reps')), text = (data.get('weight') ?? '').trim(), units = store.state.settings.units, weight = stored('weight', Number(text.replace(',', '.') || 0), units);
+  const x = exercise(e.target.dataset.log) ?? { id: e.target.dataset.log, name: nameOf(store.state, e.target.dataset.log) }, data = new FormData(e.target), reps = Number(data.get('reps')), text = (data.get('weight') ?? '').trim(), units = store.state.settings.units, weight = stored('weight', Number(text.replace(',', '.') || 0), units);
   if (!Number.isInteger(reps) || reps < 1 || reps > 999) return say(x.hold ? 'Enter the seconds you held.' : 'Enter how many reps you did.');
   if (!(weight >= 0 && weight <= 999)) return say(`Enter the weight in ${unitName('weight', units)}, like 12.5.`);
-  const planned = store.state.workout.plan.find((p) => p.exerciseId === x.id);
+  const planned = store.state.workout.plan.find((p) => p.exerciseId === x.id), best = !x.hold && isBest(store.state, { exerciseId: x.id, reps, weight });
   rest = { until: Date.now() + planned.rest * 1000 };
   store.update((s) => ({ ...s, workout: { ...s.workout, sets: [...s.workout.sets, { exerciseId: x.id, reps, weight }] } }));
   showRest();
+  if (best) say(`New personal best: ${x.name}. Nice work.`);
 });
 main.addEventListener('change', async (e) => {
   const setting = e.target.closest('[data-setting]')?.dataset.setting;
@@ -336,11 +353,13 @@ function beat() {
 }
 
 /** What progress looked like at the last redraw, to spot what was just earned. */
-const standing = () => ({ ...progress(store.state), boss: bossView(store.state, today()) });
+const standing = () => { const { state } = store; return { ...progress(state), boss: bossView(state, today()), earned: getMilestones(state.quests, state.completions, state.workoutLogs, state.goals, state.seen, state.budgetDays, today()).filter((m) => m.earned) }; };
 let last = null;
 function react(now) {
   const recent = touched && Date.now() - touched.at < 600 ? touched : null;
   if (recent?.key) { const el = [...main.querySelectorAll('[data-k]')].find((x) => x.dataset.k === recent.key); if (el?.getAttribute('aria-pressed') === 'true') pop($('.tick', el)); }
+  const fresh = now.earned.filter((m) => !last.earned.some((x) => x.id === m.id))[0];
+  if (fresh) { milestone = `Milestone reached: ${fresh.name}`; say(milestone); }
   if (now.xp <= last.xp) return;
   floatXp(now.xp - last.xp, recent ?? { x: innerWidth / 2, y: innerHeight / 2 });
   if (now.boss.monday === last.boss.monday && now.boss.dealt > last.boss.dealt) hitBoss();

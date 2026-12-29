@@ -96,7 +96,7 @@ test('RESET: words of danger are noticed, ordinary bad days are not', () => {
 
 test('version 3 data moves to version 4 with nothing lost', () => {
   const { person, seen, goals, mind, reset, ...old } = state({ quests: [quest('a')], completions: { a: done('2026-12-02') }, expenses: [expense('x', '2026-12-02', 500)], profile }), now = sanitize(migrate({ ...old, version: 3 }, TODAY), TODAY);
-  assert.equal(now.version, VERSION); assert.deepEqual(now.completions, old.completions); assert.deepEqual(now.expenses, old.expenses); assert.deepEqual(now.profile, old.profile); assert.equal(now.quests.length, 1); assert.deepEqual(now.goals, []); assert.equal(now.person.asked, false);
+  assert.equal(now.version, VERSION); assert.deepEqual(now.completions, old.completions); assert.deepEqual(now.expenses, old.expenses); assert.deepEqual(now.profile, { ...old.profile, history: null, sessionMinutes: null, caution: false }); assert.equal(now.quests.length, 1); assert.deepEqual(now.goals, []); assert.equal(now.person.asked, false);
 });
 
 test('sign-in: nothing pretends to work, and phone codes stay off', async () => {

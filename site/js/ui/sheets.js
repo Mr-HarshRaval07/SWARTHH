@@ -131,7 +131,7 @@ export function profileSheet({ store, undoable }) {
   const p = store.state.profile ?? cleanProfile({}), { units } = store.state.settings, before = { age: p.age, height: shown('height', p.height, units), weight: shown('weight', p.weight, units) };
   const form = openSheet('Your details', `<fieldset><legend>Goal</legend>${chips('goal', OPTIONS.goal, p.goal)}</fieldset><fieldset><legend>Experience</legend>${chips('experience', OPTIONS.experience, p.experience)}</fieldset>
     <fieldset><legend>Where do you train?</legend>${chips('place', OPTIONS.place, p.place)}</fieldset><fieldset data-home><legend>What do you have?</legend>${chips('equipment', OPTIONS.equipment, p.equipment, 'checkbox')}</fieldset>
-    <fieldset><legend>Any injuries or painful areas?</legend>${chips('injuries', OPTIONS.injuries, p.injuries, 'checkbox')}</fieldset>
+    <fieldset><legend>Time for each workout</legend>${chips('sessionMinutes', OPTIONS.sessionMinutes, String(p.sessionMinutes))}</fieldset><fieldset><legend>Any injuries or painful areas?</legend>${chips('injuries', OPTIONS.injuries, p.injuries, 'checkbox')}<label class="check"><input type="checkbox" name="caution" value="1" ${p.caution ? 'checked' : ''}><span>A doctor told me to be careful with exercise, or I get chest pain or dizziness when I move</span></label></fieldset>
     <fieldset><legend>Workout days a week</legend>${chips('daysPerWeek', { 1: '1', 2: '2', 3: '3', 4: '4', 5: '5', 6: '6' }, String(p.daysPerWeek))}</fieldset>
     <div class="three">${input('age', 'Age', p.age, 'inputmode="numeric"')}${input('height', `Height (${unitName('height', units)})`, before.height, 'inputmode="decimal"')}${input('weight', `Weight (${unitName('weight', units)})`, before.weight, 'inputmode="decimal"')}</div><p class="muted small">Age, height and weight are optional and stay on this device.</p>`, (data) => {
     const raw = Object.fromEntries(['goal', 'experience', 'place'].map((k) => [k, data.get(k)]));
@@ -142,7 +142,7 @@ export function profileSheet({ store, undoable }) {
       if (text && !(n >= LIMITS[k][0] && n <= LIMITS[k][1])) return `Enter ${k === 'age' ? 'an age' : `a ${k}`} from ${seen(LIMITS[k][0])} to ${seen(LIMITS[k][1])}, or leave it empty.`;
       raw[k] = text ? n : null;
     }
-    const profile = cleanProfile({ ...raw, daysPerWeek: Number(data.get('daysPerWeek')), injuries: data.getAll('injuries'), equipment: data.getAll('equipment') });
+    const profile = cleanProfile({ history: p.history, sessionMinutes: data.get('sessionMinutes'), caution: data.get('caution') === '1', ...raw, daysPerWeek: Number(data.get('daysPerWeek')), injuries: data.getAll('injuries'), equipment: data.getAll('equipment') });
     undoable((s) => ({ ...s, profile }), 'Details changed');
   });
   const sync = () => { $('[data-home]', form).hidden = form.elements.place.value === 'gym'; };
@@ -175,7 +175,7 @@ export function personSheet({ store, undoable }) {
     <fieldset><legend>Realistic time for yourself each day</legend>${chips('minutes', PERSON.minutes, String(p.minutes))}</fieldset>
     <fieldset><legend>How should SWARTHH talk to you?</legend>${chips('style', PERSON.style, p.style)}</fieldset>
     <p class="muted small">Your focus and time decide what MIND suggests first. It stays on this device, and you can change it at any time.</p>`, (data) => {
-    const person = cleanPerson({ name: data.get('name'), focus: data.get('focus'), minutes: data.get('minutes'), style: data.get('style'), asked: true });
+    const person = cleanPerson({ barrier: p.barrier, name: data.get('name'), focus: data.get('focus'), minutes: data.get('minutes'), style: data.get('style'), asked: true });
     undoable((s) => ({ ...s, person }), 'Focus and time saved');
   });
 }

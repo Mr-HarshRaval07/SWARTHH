@@ -1,3 +1,4 @@
+import { playLeft } from '../reset/limit.js';
 import { newId } from '../storage/schema.js';
 import { ALL, AWAY, EXERCISES, GAMES, KIND_WORDS, MOODS, PROMPTS, SUPPORT, find, soundsUrgent, suggestions } from '../reset/content.js';
 import { bubbles } from '../reset/games/bubbles.js';
@@ -16,19 +17,19 @@ export const HELP = `<p><strong>If you might hurt yourself, or you are in danger
   <ul class="plain"><li><a class="btn" href="tel:112">Call 112</a> <span class="small">Emergency number in India</span></li><li><a class="btn" href="tel:14416">Call 14416</a> <span class="small">Tele-MANAS, free mental health support in India, day and night</span></li></ul>
   <p class="small">In another country, call your local emergency number. If you can, stay near someone you trust and tell them how bad it is.</p>`;
 const heart = (kit, id) => `<button type="button" class="icon heart" data-do="keep" data-id="${id}" data-k="keep${id}" aria-pressed="${kit.includes(id)}" aria-label="${kit.includes(id) ? 'Remove from' : 'Add to'} My Reset Kit: ${esc(find(id).name)}">${ICON.heart}</button>`;
-const tile = (g) => `<li><button type="button" class="tile" data-do="resetOpen" data-id="${g.id}"><img src="art/${g.art}.svg" alt="" width="320" height="400"><span class="play">${ICON.play}</span><span class="caption"><strong>${g.name}</strong><span>${g.line}</span></span></button></li>`;
+const tile = (g, closed) => `<li><button type="button" class="tile" ${closed ? 'disabled' : ''} data-do="resetOpen" data-id="${g.id}"><img src="art/${g.art}.svg" alt="" width="320" height="400"><span class="play">${ICON.play}</span><span class="caption"><strong>${g.name}</strong><span>${g.line}</span></span></button></li>`;
 const row = (x, kit) => `<li class="row"><button type="button" class="grow plainrow" data-do="${x.kind === 'away' ? 'resetAway' : 'resetOpen'}" data-id="${x.id}"><strong>${esc(x.name)}</strong><br><span class="muted small">${esc(x.line)}</span></button>${heart(kit, x.id)}</li>`;
 const withKind = (list) => list.map((x) => find(x.id));
 
 export function resetScreen({ state, today }) {
-  const { kit, notes, messages } = state.reset, offered = now.support ? suggestions(now.support, now.mood).map(find) : [];
+  const { kit, notes, messages } = state.reset, left = playLeft(state, today), offered = now.support ? suggestions(now.support, now.mood).map(find) : [];
   return `<section class="scene full" style="--art:url(art/reset.svg)"><div class="scene-text"><p class="eyebrow">${ICON.reset} RESET</p><h1>Need a moment for yourself?</h1><p>You don't have to be productive right now. Let's help you feel a little better first.</p>
-      <p class="small">Nothing here gives points, and nothing you choose here is saved unless you ask.</p></div></section>
+      <p class="small">Nothing here gives points, and what you choose here isn't saved unless you ask. Only today's total playing time is counted.</p></div></section>
   <section class="card stack full"><h2>How are you feeling? <span class="muted small">Optional</span></h2><div class="chips" role="group" aria-label="Mood">${Object.entries(MOODS).map(([id, name]) => `<button type="button" class="btn" data-do="resetMood" data-id="${id}" data-k="mood${id}" aria-pressed="${now.mood === id}">${name}</button>`).join('')}</div>
       ${now.mood ? `<p>${KIND_WORDS[now.mood]}</p>` : ''}
       <h2>What would help?</h2><div class="chips" role="group" aria-label="Support">${Object.entries(SUPPORT).map(([id, name]) => `<button type="button" class="btn" data-do="resetSupport" data-id="${id}" data-k="sup${id}" aria-pressed="${now.support === id}">${name}</button>`).join('')}</div>
-      ${offered.length ? `<ul class="plain" id="offered">${offered.slice(0, 4).map((x) => row(x, kit)).join('')}</ul>` : ''}</section>
-  <section class="stack full"><h2>Play</h2><ul class="tiles">${GAMES.map(tile).join('')}</ul></section>
+      ${offered.length ? `<ul class="plain" id="offered">${offered.filter((x) => left || x.kind !== 'game').slice(0, 4).map((x) => row(x, kit)).join('')}</ul>` : ''}</section>
+  <section class="stack full"><div class="row wrap"><h2>Play</h2><span class="muted small num" id="play-left">${left ? `${Math.ceil(left / 60_000)} of 30 minutes left today, for all games together` : 'Done for today'}</span></div>${left ? '' : '<p class="card alert">You have played for 30 minutes today. The games open again tomorrow. The exercises, writing and help below are always here.</p>'}<ul class="tiles">${GAMES.map((g) => tile(g, !left)).join('')}</ul></section>
   <div class="stack column"><section class="card stack"><h2>Relax</h2><ul class="plain">${withKind(EXERCISES).map((x) => row(x, kit)).join('')}</ul><p class="muted small">Simple exercises for a calm minute. They aren't medical treatment.</p></section>
     <section class="card stack"><h2>Let it out</h2><p>${PROMPTS.out.line} Closing the page erases it, unless you choose to keep it.</p><div class="row wrap start">${button('Write', 'resetWrite', { data: { id: 'out' } })}${button('Help me figure it out', 'resetWrite', { data: { id: 'figure' } })}</div></section></div>
   <div class="stack column"><section class="card stack"><h2>Step away</h2><ul class="plain">${withKind(AWAY).map((x) => row(x, kit)).join('')}</ul></section>
@@ -48,10 +49,30 @@ function openStage(name, body, cls, then) {
   stage.innerHTML = `<header class="row"><h2>${name}</h2><button type="button" class="btn" data-close>Stop</button></header>${body}`;
   $('[data-close]', stage).onclick = () => stage.close(); stage.showModal();
 }
-export function play(id, then) {
+/** `clock` counts playing time: left() in milliseconds, add(ms). Time counts only while the game is on screen. */
+export function play(id, then, clock) {
+  if (clock.left() <= 0) return;
   const g = GAMES.find((x) => x.id === id);
   openStage(g.name, `<div class="play-space"></div><p class="small hint-line">${g.help}</p>`, 'game', then);
-  stop = PLAY[id]($('.play-space', stage));
+  const end = PLAY[id]($('.play-space', stage)), hint = $('.hint-line', stage), about = document.createElement('p');
+  about.className = 'small hint-line num'; about.setAttribute('role', 'status'); hint.after(about);
+  let last = Date.now(), unsaved = 0, told = '';
+  const save = () => { if (unsaved > 0) { clock.add(unsaved); unsaved = 0; } };
+  const count = () => { const t = Date.now(); if (!document.hidden) unsaved += Math.min(2000, Math.max(0, t - last)); last = t; };
+  const timer = setInterval(() => {
+    count(); if (unsaved >= 5000) save();
+    const left = clock.left() - unsaved, words = left <= 60_000 ? 'Last minute for today' : left <= 5 * 60_000 ? 'About 5 minutes left today' : '';
+    if (words !== told) about.textContent = told = words;
+    if (left <= 0) { stop?.(); stop = null; finished(); }
+  }, 500);
+  addEventListener('pagehide', save);
+  stop = () => { clearInterval(timer); removeEventListener('pagehide', save); count(); save(); end(); };
+}
+/** The day's playing time is used up. It ends kindly, and what helps stays open. */
+function finished() {
+  stage.className = 'guide-stage';
+  stage.innerHTML = `<header class="row"><h2>That's enough play for today</h2></header><div class="guide"><p class="step" role="status">You had your 30 minutes of play. Hopefully you feel a little lighter.</p><p>The games open again tomorrow. Breathing exercises, writing and help stay open all day.</p><div class="tools"><button type="button" class="btn accent" data-close>OK</button></div></div>`;
+  $('[data-close]', stage).onclick = () => stage.close(); $('[data-close]', stage).focus();
 }
 export function guide(id, then) {
   const x = EXERCISES.find((e) => e.id === id), steps = x.steps ?? Array.from({ length: x.rounds }, () => x.breath).flat();

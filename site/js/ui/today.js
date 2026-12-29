@@ -7,6 +7,7 @@ import { timeLeft } from '../domain/timer.js';
 import { WEEKDAYS, weekday } from '../domain/dates.js';
 import { ICON, TINT, badge, button, countdown, dateText, esc } from './common.js';
 import { insightCards, mindCard } from './mind.js';
+import { cheer, goodMemory, winsToday } from '../domain/encourage.js';
 
 const SOURCE = { workout: 'Workout', reading: 'Reading', meditation: 'Meditation', habit: 'Habits', surprise: 'Surprise quest', budget: 'Budget kept' };
 export const burnText = (rate, cash, today) => ({
@@ -65,6 +66,11 @@ function backupCard({ last, days, level, ask }) {
     <p>${last ? `Your last one was ${days} days ago, on ${dateText(last, { day: 'numeric', month: 'long' })}.` : "You haven't saved one yet."} Your data is only in this browser. If the browser clears it, a backup file is the only way to get it back.</p>
     <div class="row wrap start">${button('Save backup', 'backup', { cls: 'accent' })}${button('Later', 'backupLater')}</div></section>`;
 }
+/** Something good on every visit: what is already done, a kind line, and now and then a good moment from an earlier note. */
+function winsCard(state, today) {
+  const wins = winsToday(state, today), memory = goodMemory(state, today);
+  return `<section class="card full stack tight" id="wins"><h2>${ICON.star} ${wins.length ? "Today's wins" : 'A good place to start'}</h2>${wins.length ? `<ul class="wins">${wins.map((x) => `<li>${ICON.tick}${esc(x)}</li>`).join('')}</ul>` : ''}<p>${esc(cheer(state, today))}</p>${memory ? `<p class="muted small">On ${dateText(memory.day, { day: 'numeric', month: 'long' })} you wrote: “${esc(memory.text)}”</p>` : ''}</section>`;
+}
 const hello = (m) => (m < 300 ? 'Hello' : m < 720 ? 'Good morning' : m < 1020 ? 'Good afternoon' : 'Good evening');
 const LINES = { gentle: 'One small step is enough today.', direct: "Let's make today count." };
 export function todayScreen(ctx) {
@@ -79,6 +85,7 @@ export function todayScreen(ctx) {
     <span class="counter">${late.quest.type === 'habit' ? button('Done', 'tick', { data: { id: late.quest.id, day: today }, cls: 'accent' }) : late.quest.type === 'count' ? '' : late.quest.type === 'workout' ? '<a class="btn accent" href="#train">Open</a>' : state.timer?.questId === late.quest.id ? '' : button('Start', 'timerStart', { data: { id: late.quest.id }, cls: 'accent' })}${button('Add to calendar', 'ics', { data: { id: late.quest.id } })}</span></section>` : ''}
   ${checkCard(state, today, cash) || (state.demo ? '' : backupCard(backup))}
   ${mindCard(ctx)}
+  ${winsCard(state, today)}
   <div class="twins full">${insightCards(ctx)}</div>
   <nav class="quick full" aria-label="Quick access"><a href="#reset">${ICON.reset}<span><strong>RESET</strong>Take a break</span></a><a href="#health">${ICON.heart}<span><strong>Health</strong>BMI and recovery</span></a><a href="#goals">${ICON.goals}<span><strong>Goals</strong>Keep going</span></a></nav>
   <section class="hero full"><div class="row"><div><p class="muted">Level</p><p class="big num" data-n="${p.level}">${p.level}</p></div><div class="rank r-${p.rank}" aria-label="Rank ${p.rank}">${p.rank}</div></div>

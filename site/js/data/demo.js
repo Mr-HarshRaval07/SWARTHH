@@ -24,7 +24,7 @@ export function demoState(today, currency) {
   let s = {
     ...emptyState(start, currency), demo: true,
     settings: { currency, theme: 'system', budget: 900_000, chime: false, units: 'metric', dates: 'day' },
-    profile: { age: 21, height: 172, weight: 68, goal: 'muscle', experience: 'intermediate', injuries: ['knee'], place: 'home', equipment: ['chair', 'bench', 'dumbbells', 'band'], daysPerWeek: 3 },
+    profile: { age: 21, height: 172, weight: 68, goal: 'muscle', experience: 'intermediate', injuries: ['knee'], place: 'home', equipment: ['chair', 'bench', 'dumbbells', 'band'], daysPerWeek: 3, history: 'regular', sessionMinutes: 45, caution: false },
     quests: [quest('demo-read', 'Read a book', 'reading', all, 20, '20:30'), quest('demo-meditate', 'Meditate', 'meditation', all, 10, '07:30'), quest('demo-train', 'Workout', 'workout', [1, 3, 5], 10, '18:00'),
       quest('demo-bed', 'In bed by 11', 'habit', all), quest('demo-sugar', 'No sugary drinks', 'habit', all), quest('demo-plan', 'Plan tomorrow', 'habit', [1, 2, 3, 4, 7]), quest('water', 'Drink water', 'count', all, 8, null, 'glasses')],
   };
@@ -33,7 +33,7 @@ export function demoState(today, currency) {
   // Minutes after midnight when each habit usually happens.
   const usual = { 'demo-read': 1235, 'demo-meditate': 455, 'demo-train': 1090, 'demo-bed': 1370, 'demo-sugar': 840, 'demo-plan': 1290, water: 1140 }, clock = random(7);
   const timed = (q, day) => { const c = s.completions[q.id]?.[day]; if (c) s = { ...s, completions: { ...s.completions, [q.id]: { ...s.completions[q.id], [day]: { ...c, at: Math.min(1439, Math.round(usual[q.id] + (clock() - 0.5) * 100)) } } } }; };
-  s.person = { name: '', focus: 'mind', minutes: 60, style: 'gentle', asked: true };
+  s.person = { name: '', focus: 'mind', minutes: 60, style: 'gentle', barrier: 'time', asked: true };
   s.goals = [{ id: 'demo-goal', name: 'Pass the DBMS exam', focus: 'mind', start: addDays(today, -12), due: addDays(today, 24), minutes: 25, closed: null, stages: [['List the topics', -11], ['Study normalisation', -6], ['Practise SQL joins', null], ['Learn transactions', null], ['Solve two old papers', null]].map(([name, ago], i) => ({ id: `demo-s${i}`, name, done: ago === null ? null : addDays(today, ago) })) }];
   s.bills = [{ id: 'demo-bill', name: 'Mobile recharge', category: 'Bills', amount: 30000, day: 3, from: start.slice(0, 7), until: null, skipped: [] }];
   let n = 0;

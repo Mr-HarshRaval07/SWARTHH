@@ -169,6 +169,14 @@ section.next .cta .btn { min-height: 3.1rem; padding-inline: 1.5rem; font-size: 
 .twins { display: grid; gap: 1.5rem; } .bars { display: flex; align-items: flex-end; gap: .35rem; height: 3.5rem; } .bars i { flex: 1; border-radius: .3rem .3rem 0 0; background: var(--kept); } .bars i:last-child { background: var(--accent); }
 .quick { display: grid; grid-template-columns: repeat(3, 1fr); gap: .75rem; } .quick a { display: grid; justify-items: start; align-content: start; gap: .5rem; padding: .9rem; border-radius: 1.25rem; background: var(--surface); box-shadow: var(--shadow); text-decoration: none; font-size: .8125rem; color: var(--muted); } .quick strong { display: block; font-size: 1rem; color: var(--ink); } .quick svg { color: var(--eyebrow); }
 
+.wins { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: .5rem; } .wins li { display: inline-flex; align-items: center; gap: .35rem; padding: .3rem .8rem; border-radius: 999px; font-size: .875rem; font-weight: 600; background: color-mix(in srgb, var(--accent) 22%, var(--surface)); } .wins svg { width: 1.05rem; height: 1.05rem; }
+
+/* ---- Starting questions and the plan editor ---- */
+.intro h2 { font-size: 1.4rem; outline: none; } .intro section { min-height: 13rem; align-content: start; } .intro .card { border: 1px solid var(--line); }
+.field select { width: 100%; min-width: 0; min-height: 3rem; padding: 0 .6rem; border-radius: .9rem; border: 1px solid var(--edge); background: var(--surface); color: inherit; font: inherit; }
+.plan-row { display: grid; gap: .6rem; padding: .9rem; border-radius: 1rem; background: var(--surface); border: 1px solid var(--line); } .plan-row .row { align-items: end; gap: .25rem; } .plan-row .icon { font-size: 1.25rem; }
+.tile:disabled { opacity: .55; }
+
 /* ---- Goals, health and model evaluation ---- */
 .stages { list-style: none; padding: 0; gap: 0; } .stages li + li { border-top: 1px solid var(--line); } .stages .item { padding-inline: 0; min-height: 3rem; }
 .tip { border-radius: .9rem; padding: .7rem .9rem; background: color-mix(in srgb, var(--accent) 16%, var(--surface)); }

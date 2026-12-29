@@ -10,6 +10,11 @@
 - Goals with small stages and coaching, weekly review, optional evening notes
 - Health page: BMI guide for adults, recovery advice, deleting health details
 - RESET: five games, five exercises, private writing, My Reset Kit, help numbers
+- Starting questions, one at a time, that end in a training plan and a few small quests
+- Hybrid training: gym and home days take turns, and one tap says where you are today
+- A plan from goal, experience, time, equipment and painful areas. Every day can be edited, with your own exercises. BMI can only make the start gentler
+- All RESET games share 30 minutes a day. Exercises, writing and help stay open
+- Today's wins, a kind line each day, personal bests and 12 milestones
 - Units (kg or lb) and date order
 - Offline use, installing, safe updates, confirmed backups, monthly bills, Undo
 

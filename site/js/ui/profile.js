@@ -3,7 +3,7 @@ import { CURRENCIES } from '../domain/budgetEngine.js';
 import { withUnit } from '../domain/units.js';
 import { PROVIDERS, STATUS } from '../auth/providers.js';
 import { OPTIONS, PERSON, VERSION } from '../storage/schema.js';
-import { button, chips, dateText, esc, plural } from './common.js';
+import { ICON, button, chips, dateText, esc, plural } from './common.js';
 import { savePlace } from './files.js';
 
 function backupCard({ last, days, level }) {
@@ -23,7 +23,8 @@ function appCard(app) {
     <p class="muted small">Installing doesn't protect your data. Clearing browser data can still erase it, so keep saving backups.</p></section>`;
 }
 
-export function profileScreen({ state, storageSize, copies, history, app, backup }) {
+const milestoneCard = (list) => { const got = list.filter((m) => m.earned), next = list.filter((m) => !m.earned && m.have > 0).sort((a, b) => b.have / b.need - a.have / a.need).slice(0, 3); return `<section class="card stack" id="milestones"><div class="row"><h2>Milestones</h2><span class="muted num">${got.length} of ${list.length}</span></div>${got.length ? `<ul class="wins">${got.map((m) => `<li>${ICON.star}${m.name}</li>`).join('')}</ul>` : '<p class="muted">Your first one is closer than you think.</p>'}${next.map((m) => `<div><div class="row small"><span>${m.name}</span><span class="num muted">${m.have.toLocaleString()} of ${m.need.toLocaleString()}</span></div><div class="meter"><i style="width:${(m.have / m.need) * 100}%"></i></div></div>`).join('')}</section>`; };
+export function profileScreen({ milestones, state, storageSize, copies, history, app, backup }) {
   const p = progress(state), st = stats(state), profile = state.profile, most = Math.max(10, ...Object.values(st));
   const food = ['water', 'protein', 'wholefood'].map((id) => state.quests.find((q) => q.id === id && !q.archived)).filter(Boolean);
   const facts = profile && [['Goal', OPTIONS.goal[profile.goal]], ['Experience', OPTIONS.experience[profile.experience]], ['Trains', `${OPTIONS.place[profile.place]}, ${plural(profile.daysPerWeek, 'day')} a week`],
@@ -31,7 +32,7 @@ export function profileScreen({ state, storageSize, copies, history, app, backup
   return `<h1 class="full">${state.person.name ? esc(state.person.name) : 'Profile'}</h1>
   <section class="hero full"><div class="row"><div><p class="muted">Level ${p.level}</p><p class="big num"><span data-n="${p.xp}">${p.xp.toLocaleString()}</span> XP</p></div><div class="rank r-${p.rank}" aria-label="Rank ${p.rank}">${p.rank}</div></div>
     <ol class="ranks">${RANKS.map((r) => `<li class="${p.level >= r.level ? `got r-${r.rank}` : ''}"><strong>${r.rank}</strong><span class="num">Lv ${r.level}</span></li>`).join('')}</ol>${p.nextRank ? `<p class="small">${(p.nextRank.xp - p.xp).toLocaleString()} XP to Rank ${p.nextRank.rank}</p>` : ''}</section>
-  <div class="stack column"><section class="card stack"><div class="row"><h2>Focus and time</h2>${button('Edit', 'person')}</div><p>${state.person.focus ? PERSON.focus[state.person.focus] : 'No focus chosen'}, ${PERSON.minutes[state.person.minutes]} a day</p></section><section class="card stack"><h2>Stats</h2>${Object.entries(st).map(([name, n]) => `<div style="--c:var(--${name.toLowerCase()})"><div class="row"><span>${name}</span><strong class="num" data-n="${n}">${n}</strong></div><div class="meter tint"><i style="width:${n / most * 100}%"></i></div></div>`).join('')}<p class="muted small">Workouts, reading, meditation and staying in budget each raise one stat.</p></section>
+  <div class="stack column"><section class="card stack"><div class="row"><h2>Focus and time</h2>${button('Edit', 'person')}</div><p>${state.person.focus ? PERSON.focus[state.person.focus] : 'No focus chosen'}, ${PERSON.minutes[state.person.minutes]} a day</p><div>${button('Answer the starting questions again', 'intro')}</div></section>${milestoneCard(milestones)}<section class="card stack"><h2>Stats</h2>${Object.entries(st).map(([name, n]) => `<div style="--c:var(--${name.toLowerCase()})"><div class="row"><span>${name}</span><strong class="num" data-n="${n}">${n}</strong></div><div class="meter tint"><i style="width:${n / most * 100}%"></i></div></div>`).join('')}<p class="muted small">Workouts, reading, meditation and staying in budget each raise one stat.</p></section>
     <section class="card stack"><div class="row"><h2>Your details</h2>${button(profile ? 'Edit' : 'Add', 'profile')}</div>${facts ? `<dl>${facts.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl>` : '<p class="muted">Needed for workouts that fit you.</p>'}</section>
     <section class="card stack"><div class="row"><h2>Nutrition habits</h2>${button('Edit', 'nutrition')}</div><p>${food.length ? food.map((q) => (q.type === 'count' ? `${esc(q.name)}: ${q.target} ${esc(q.unit)}` : esc(q.name))).join('<br>') : 'None yet. Add gentle daily check-ins for water, protein and whole foods.'}</p><p class="muted small">General guidance only, not medical or nutrition advice. Follow your doctor if you've been given a fluid or food limit.</p></section></div>
   <div class="stack column"><section class="card stack"><h2>Settings</h2><fieldset data-setting="theme"><legend>Theme</legend>${chips('theme', { system: 'Same as device', light: 'Day', dark: 'Night' }, state.settings.theme)}</fieldset>
