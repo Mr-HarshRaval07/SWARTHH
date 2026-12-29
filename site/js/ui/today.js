@@ -1,0 +1,71 @@
+import { completion, isDone, isDue, isTimed, surpriseFor } from '../domain/quests.js';
+import { DAILY_MAX, XP, progress, xpOn } from '../domain/xpEngine.js';
+import { bossView, damageLog } from '../domain/bossEngine.js';
+import { budgetToday, burnRate } from '../domain/budgetEngine.js';
+import { reminderStatus, waiting } from '../domain/reminders.js';
+import { timeLeft } from '../domain/timer.js';
+import { WEEKDAYS, weekday } from '../domain/dates.js';
+import { ICON, TINT, badge, button, countdown, dateText, esc } from './common.js';
+
+const SOURCE = { workout: 'Workout', reading: 'Reading', meditation: 'Meditation', habit: 'Habits', surprise: 'Surprise quest', budget: 'Budget kept' };
+export const burnText = (rate, cash, today) => ({
+  none: '', early: '<p class="muted">Pace appears after 3 days of the month.</p>',
+  ok: `<p class="good">On pace. You're averaging ${cash(rate.rate)} a day.</p>`,
+  fast: `<p class="over">Spending too fast. At ${cash(rate.rate)} a day, the budget runs out on ${rate.runsOut ? dateText(rate.runsOut, { day: 'numeric', month: 'long' }) : ''}.</p>`,
+  over: `<p class="over">Over this month's budget by ${cash(rate.by)}.</p>`,
+}[rate.status]);
+
+/** The eyes close as HP falls, and cross out on defeat. */
+function monster(boss) {
+  const share = boss.left / boss.hp, open = Math.max(1.5, 7 * share);
+  const eye = (x) => boss.defeated ? `<path d="M${x - 5} 33l10 10M${x + 5} 33l-10 10" stroke="#1e1b4b" stroke-width="3"/>` : `<ellipse cx="${x}" cy="38" rx="7" ry="${open}" fill="#fff" stroke="none"/><circle cx="${x}" cy="38" r="${Math.min(3, open)}" fill="#1e1b4b" stroke="none"/>`;
+  return `<svg class="monster ${boss.defeated ? 'beaten' : ''}" style="animation-delay:-${Date.now() % 3200}ms" viewBox="0 0 80 80" aria-hidden="true"><path d="M14 72V36L8 14l16 8a30 30 0 0 1 32 0l16-8-6 22v36l-9-7-8 7-9-7-9 7-8-7z" fill="var(--boss)" stroke="none"/>${eye(29)}${eye(51)}<path d="${share > .5 ? 'M28 56l4-4 4 4 4-4 4 4 4-4 4 4' : 'M30 57q10-7 20 0'}" stroke="#1e1b4b" stroke-width="3"/></svg>`;
+}
+function bossCard(state, today) {
+  const boss = bossView(state, today), log = damageLog(state, boss.monday).reduce((m, e) => m.set(`${e.day}|${e.source}`, (m.get(`${e.day}|${e.source}`) ?? 0) + e.xp), new Map());
+  const rows = [...log].filter(([, xp]) => xp > 0).sort((a, b) => (a[0] < b[0] ? 1 : -1));
+  return `<section class="card stack"><div class="row start">${monster(boss)}<div class="grow"><p class="muted small">Boss of the week, until Sunday</p><h2>${esc(boss.name)}</h2>
+    <p class="num">${boss.defeated ? `Defeated. +${XP.boss} XP.` : `<span data-n="${boss.left}">${boss.left}</span> of ${boss.hp} HP left`}</p></div></div>
+    <div class="hp" role="img" aria-label="${boss.dealt} damage dealt of ${boss.hp}">${boss.perDay.filter((d) => d.xp).map((d) => `<i style="flex:${d.xp}">${d.xp / Math.max(boss.hp, boss.dealt) > 0.09 ? WEEKDAYS[weekday(d.day) - 1] : ''}</i>`).join('')}${boss.left ? `<b style="flex:${boss.left}"></b>` : ''}</div>
+    <details id="damage"><summary>Damage log</summary>${rows.length ? `<ul class="plain">${rows.map(([key, xp]) => `<li class="row"><span>${dateText(key.slice(0, 10), { weekday: 'short' })}, ${SOURCE[key.slice(11)]}</span><span class="num">−${xp} HP</span></li>`).join('')}</ul>` : '<p class="muted">No hits yet this week. Every 1 XP deals 1 damage.</p>'}</details></section>`;
+}
+export function questControl(state, q, today, now) {
+  const done = isDone(state, q.id, today), c = completion(state, q.id, today), data = { id: q.id };
+  if (q.type === 'workout') return done ? '' : `<a class="btn" href="#train">${state.workout ? 'Continue' : 'Open'}</a>`;
+  if (q.type === 'count') return `<span class="counter">${button('−', 'count', { data: { ...data, by: -1 }, key: `c-${q.id}`, attrs: `aria-label="One less, ${esc(q.name)}" ${c?.count ? '' : 'disabled'}` })}<span class="num">${c?.count ?? 0}/${q.target}</span>${button('+', 'count', { data: { ...data, by: 1 }, key: `c+${q.id}`, attrs: `aria-label="One more, ${esc(q.name)}"` })}</span>`;
+  if (state.timer?.questId === q.id) { const paused = state.timer.startedAt === null; return `<span class="counter"><b class="num" id="left">${countdown(timeLeft(state, now))}</b>${button(paused ? 'Resume' : 'Pause', paused ? 'timerStart' : 'timerPause', { data, key: `p${q.id}` })}${button('Stop', 'timerStop', { key: `s${q.id}` })}</span>`; }
+  return isTimed(q) ? button(done ? 'More' : c?.minutes ? 'Continue' : 'Start', 'timerStart', { data, key: `p${q.id}`, attrs: `aria-label="Start timer, ${esc(q.name)}"` }) : '';
+}
+function questRow(state, q, today, now, nowMinutes, risky) {
+  const done = isDone(state, q.id, today), status = reminderStatus(state, q, today, nowMinutes), c = completion(state, q.id, today);
+  const notes = [q.type === 'count' && q.unit, isTimed(q) && `${c?.minutes ?? 0} of ${q.target} min`,
+    { due: `<span class="due">Due since ${q.reminder}</span>`, overdue: `<span class="over">Overdue since ${q.reminder}</span>`, later: `At ${q.reminder}` }[status], risky && '<span class="due">Easy to miss today</span>'].filter(Boolean).join(' · ');
+  const label = `<span class="grow"><span class="name">${esc(q.name)}</span>${notes ? `<br><span class="muted small num">${notes}</span>` : ''}</span>`, tick = `<span class="tick">${ICON.tick}</span>`;
+  return q.type === 'habit' ? `<li style="--c:var(--${TINT[q.type]})"><button class="item" data-do="tick" data-id="${esc(q.id)}" data-day="${today}" data-k="t${esc(q.id)}" aria-pressed="${done}">${tick}${label}</button></li>`
+    : `<li style="--c:var(--${TINT[q.type]})" data-q="${esc(q.id)}" class="item ${done ? 'done' : ''}">${tick}${label}${questControl(state, q, today, now)}</li>`;
+}
+
+export function todayScreen({ state, today, now, nowMinutes, cash, risk }) {
+  const p = progress(state), due = state.quests.filter((q) => isDue(q, today)), late = waiting(state, today, nowMinutes)[0];
+  const money = budgetToday(state, today), verdict = Object.keys(state.budgetDays).filter((d) => !state.budgetDays[d].noBudget).sort().at(-1);
+  const risky = new Set(risk.risks.map((r) => r.questId)), surprise = state.surprises[today] === true;
+  return `<header class="full"><h1>${dateText(today, { weekday: 'long', day: 'numeric', month: 'long' })}</h1></header>
+  ${late ? `<section class="card alert full row wrap"><p class="grow"><strong>${esc(late.quest.name)}</strong> ${late.status === 'due' ? 'is due' : 'is overdue'}. It was set for ${late.quest.reminder}.</p>
+    <span class="counter">${late.quest.type === 'habit' ? button('Done', 'tick', { data: { id: late.quest.id, day: today }, cls: 'accent' }) : late.quest.type === 'count' ? '' : late.quest.type === 'workout' ? '<a class="btn accent" href="#train">Open</a>' : state.timer?.questId === late.quest.id ? '' : button('Start', 'timerStart', { data: { id: late.quest.id }, cls: 'accent' })}${button('Add to calendar', 'ics', { data: { id: late.quest.id } })}</span></section>` : ''}
+  <section class="hero full"><div class="row"><div><p class="muted">Level</p><p class="big num" data-n="${p.level}">${p.level}</p></div><div class="rank r-${p.rank}" aria-label="Rank ${p.rank}">${p.rank}</div></div>
+    <div><div class="meter gold"><i style="width:${p.into / p.needed * 100}%"></i></div><p class="row small num under"><span>${p.needed - p.into} XP to level ${p.level + 1}</span><span class="muted">${Math.max(0, xpOn(state, today) - xpOn(state, today, 'boss'))} of ${DAILY_MAX} XP today</span></p></div></section>
+  <div class="stack column"><section class="stack"><div class="row"><h2>Today's quests</h2><span class="muted num">${due.length ? `${due.filter((q) => isDone(state, q.id, today)).length} of ${due.length}` : ''}</span></div>
+    ${due.length ? `<ul class="list">${due.map((q) => questRow(state, q, today, now, nowMinutes, risky.has(q.id))).join('')}</ul>
+      <p class="muted small">Easy-to-miss warnings: ${badge(risk.status)} ${risk.status === 'insufficient' ? `${risk.have} of ${risk.need} days recorded.` : ''}</p>`
+    : state.quests.some((q) => !q.archived) ? '<p class="card muted">A rest day. Nothing is scheduled, and your streaks are safe.</p>'
+    : `<div class="card stack"><p>Start with a few quests, then change them to suit you.</p><div class="row wrap start">${button('Add starter quests', 'starter', { cls: 'accent' })}${button('Create my own', 'quest')}</div></div>`}</section>
+    <section class="stack"><h2>Surprise quest</h2><ul class="list"><li style="--c:var(--surprise)"><button class="item" data-do="surprise" data-k="surprise" aria-pressed="${surprise}"><span class="tick">${ICON.tick}</span><span class="grow name">${esc(surpriseFor(today))}</span><span class="num muted">+${XP.surprise}</span></button></li></ul></section></div>
+  <div class="stack column">${bossCard(state, today)}
+    <section class="card stack"><div class="row"><h2>Money today</h2>${button('Add expense', 'expense', { cls: 'accent' })}</div>
+    ${money.set ? `<div class="pair"><div><p class="muted small">Safe to spend</p><p class="total num ${money.left < 0 ? 'over' : ''}">${cash(Math.max(0, money.left))}</p></div><div><p class="muted small">Spent of ${cash(money.allowance)}</p><p class="total num">${cash(money.spent)}</p></div></div>
+      ${money.left < 0 ? `<p class="over">${cash(-money.left)} over today's allowance.</p>` : ''}${burnText(burnRate(state, today), cash, today)}
+      <p class="muted small">${money.tracked ? `Finish the day within ${cash(money.allowance)} to earn +${XP.budget} XP at midnight.` : `Log an expense or mark a no-spend day to be in for +${XP.budget} XP at midnight.`}</p>
+      ${money.spent === 0 ? button(state.noSpend[today] ? 'No-spend day marked. Undo' : 'I spent nothing today', 'noSpend', { key: 'nospend' }) : ''}
+      ${verdict ? `<p class="muted small">${dateText(verdict, { weekday: 'long' })}: ${state.budgetDays[verdict].kept ? `within budget, +${XP.budget} XP.` : 'over the allowance, no XP.'}</p>` : ''}`
+    : `<p>${cash(money.spent)} spent today. Set a monthly budget to get a safe amount for each day.</p>${button('Set budget', 'budget')}`}</section></div>`;
+}

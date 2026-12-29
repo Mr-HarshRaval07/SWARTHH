@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1080" font-family="system-ui, 'Segoe UI', sans-serif" role="img">
+<title>SWARTHH logo concepts</title>
+<desc>Three concepts for a logo in which the two H letters look different but belong together.</desc>
+<rect width="1000" height="1080" fill="#f1f5f9"/>
+
+<rect x="30" y="30" width="940" height="320" rx="24" fill="#ffffff"/>
+<text x="60" y="78" font-size="24" font-weight="700" fill="#1e1b4b">A. Shared pillar (recommended)</text>
+<text x="60" y="108" font-size="17" fill="#475569">Both letters stand on one post. The first bar is level: who you are. The second steps up: who you become.</text>
+<g transform="translate(70 160)">
+  <text x="0" y="100" font-size="138" font-weight="800" fill="#1e1b4b" textLength="430" lengthAdjust="spacingAndGlyphs">SWART</text>
+  <g transform="translate(450 0)">
+    <path d="M0 0h22v100H0zM22 40h34v20H22z" fill="#1e1b4b"/>
+    <path d="M56 0h22v100H56z" fill="#1e1b4b"/>
+    <path d="M78 47h18V33h18v20H96v14H78z" fill="#f59e0b"/>
+    <path d="M114 0h22v100h-22z" fill="#f59e0b"/>
+  </g>
+</g>
+<g transform="translate(720 140)">
+  <rect width="150" height="150" rx="34" fill="#312e81"/>
+  <g transform="translate(17 30) scale(.85 .9)">
+    <path d="M0 0h22v100H0zM22 40h34v20H22zM56 0h22v100H56z" fill="#ffffff"/>
+    <path d="M78 47h18V33h18v20H96v14H78zM114 0h22v100h-22z" fill="#fbbf24"/>
+  </g>
+</g>
+<g transform="translate(895 245)">
+  <rect width="44" height="44" rx="10" fill="#312e81"/>
+  <g transform="translate(5 9) scale(.25 .26)">
+    <path d="M0 0h22v100H0zM22 40h34v20H22zM56 0h22v100H56z" fill="#ffffff"/>
+    <path d="M78 47h18V33h18v20H96v14H78zM114 0h22v100h-22z" fill="#fbbf24"/>
+  </g>
+</g>
+
+<rect x="30" y="380" width="940" height="320" rx="24" fill="#ffffff"/>
+<text x="60" y="428" font-size="24" font-weight="700" fill="#1e1b4b">B. Solid and open</text>
+<text x="60" y="458" font-size="17" fill="#475569">The first H is filled, like a signature. The second is an outline, because that part is still being built.</text>
+<g transform="translate(70 510)">
+  <text x="0" y="100" font-size="138" font-weight="800" fill="#1e1b4b" textLength="430" lengthAdjust="spacingAndGlyphs">SWART</text>
+  <path transform="translate(450 0)" d="M0 0h22v40h28V0h22v100H50V60H22v40H0z" fill="#1e1b4b"/>
+  <path transform="translate(536 0)" d="M3 3h18v40h30V3h18v94H51V61H21v36H3z" fill="none" stroke="#f59e0b" stroke-width="6" stroke-linejoin="round"/>
+</g>
+<g transform="translate(720 490)">
+  <rect width="150" height="150" rx="34" fill="#312e81"/>
+  <path transform="translate(14 38) scale(.76)" d="M0 0h22v40h28V0h22v100H50V60H22v40H0z" fill="#ffffff"/>
+  <path transform="translate(80 38) scale(.76)" d="M3 3h18v40h30V3h18v94H51V61H21v36H3z" fill="none" stroke="#fbbf24" stroke-width="7" stroke-linejoin="round"/>
+</g>
+
+<rect x="30" y="730" width="940" height="320" rx="24" fill="#ffffff"/>
+<text x="60" y="778" font-size="24" font-weight="700" fill="#1e1b4b">C. Today's hexagon</text>
+<text x="60" y="808" font-size="17" fill="#475569">Keeps the current badge shape, which also matches the rank badges, with the shared-pillar HH inside.</text>
+<g transform="translate(70 860)">
+  <text x="0" y="100" font-size="138" font-weight="800" fill="#1e1b4b" textLength="430" lengthAdjust="spacingAndGlyphs">SWART</text>
+  <path transform="translate(450 0)" d="M0 0h22v40h28V0h22v100H50V60H22v40H0z" fill="#1e1b4b"/>
+  <g transform="translate(536 0)" fill="#f59e0b"><path d="M0 0h22v100H0zM50 0h22v100H50z"/><path d="M22 47h14V33h14v20H36v14H22z"/></g>
+</g>
+<g transform="translate(715 830)">
+  <path d="M80 0l70 40v84l-70 40-70-40V40z" fill="#fbbf24"/>
+  <g transform="translate(33 46) scale(.69 .72)">
+    <path d="M0 0h22v100H0zM22 40h34v20H22zM56 0h22v100H56z" fill="#1e1b4b"/>
+    <path d="M78 47h18V33h18v20H96v14H78zM114 0h22v100h-22z" fill="#6d28d9"/>
+  </g>
+</g>
+</svg>

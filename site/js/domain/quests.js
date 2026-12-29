@@ -1,0 +1,52 @@
+import { addDays, weekday } from './dates.js';
+
+/** 'count' is a tally such as glasses of water. It earns the same XP as a habit. */
+export const QUEST_TYPES = ['reading', 'meditation', 'workout', 'habit', 'count'];
+export const isTimed = (quest) => quest.type === 'reading' || quest.type === 'meditation';
+
+/**
+ * A schedule is a list of { from, days }. Changing weekdays adds an entry instead of
+ * rewriting the past, so old streaks keep the schedule they were earned on.
+ * Archiving is an entry with no days.
+ */
+export function daysOn(quest, day) {
+  let days = [];
+  for (const entry of quest.schedule) if (entry.from <= day) days = entry.days;
+  return days;
+}
+export const isDue = (quest, day) => daysOn(quest, day).includes(weekday(day));
+export const createdDay = (quest) => quest.schedule[0].from;
+export const reschedule = (quest, days, today) => ({
+  ...quest, schedule: [...quest.schedule.filter((e) => e.from < today), { from: today, days }],
+});
+
+export const completion = (state, questId, day) => state.completions[questId]?.[day] ?? null;
+export const isDone = (state, questId, day) => completion(state, questId, day)?.done === true;
+export function setCompletion(state, questId, day, value) {
+  const { [day]: _, ...rest } = state.completions[questId] ?? {};
+  return { ...state, completions: { ...state.completions, [questId]: value ? { ...rest, [day]: value } : rest } };
+}
+/** Adds timed minutes. The quest counts as done once its own target is reached. */
+export function addMinutes(state, quest, day, minutes) {
+  const total = (completion(state, quest.id, day)?.minutes ?? 0) + minutes;
+  return total > 0 ? setCompletion(state, quest.id, day, { minutes: total, done: total >= quest.target }) : state;
+}
+
+export function addCount(state, quest, day, by) {
+  const count = Math.max(0, (completion(state, quest.id, day)?.count ?? 0) + by);
+  return setCompletion(state, quest.id, day, count ? { count, done: count >= quest.target } : null);
+}
+
+const SURPRISES = [
+  'Take a 10-minute walk without your phone', 'Clear one messy surface', 'Drink a glass of water before every meal today',
+  'Message someone you have been meaning to thank', 'Spend nothing this evening', 'Put your phone in another room for one hour',
+  'Do the task you have been avoiding for 5 minutes', 'Write down three things that went well', 'Get ready for tomorrow before dinner',
+  'Eat one meal with no screen', 'Unsubscribe from three emails', 'Go to bed 30 minutes earlier tonight',
+];
+/** The same day always gives the same surprise, on every device. */
+export function surpriseFor(day) {
+  let hash = 7;
+  for (const c of day) hash = (hash * 31 + c.charCodeAt(0)) >>> 0;
+  return SURPRISES[hash % SURPRISES.length];
+}
+export const lastDays = (today, n) => Array.from({ length: n }, (_, i) => addDays(today, i - n + 1));

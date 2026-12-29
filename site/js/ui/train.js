@@ -1,0 +1,52 @@
+import { EXERCISES, exercise } from '../data/exercises.js';
+import { canFinish, filterExercises, nextWorkout, plannedSets } from '../domain/workoutFilter.js';
+import { XP } from '../domain/xpEngine.js';
+import { OPTIONS } from '../storage/schema.js';
+import { button, dateText, dayText, esc, plural } from './common.js';
+
+const PATTERN = { squat: 'leg', push: 'pushing', hinge: 'hip', pull: 'pulling', core: 'core', calf: 'calf', arms: 'arm' };
+const joints = (xs) => xs.map((j) => OPTIONS.injuries[j].toLowerCase()).join(', ');
+const lastSet = (state, id) => state.workoutLogs.toReversed().flatMap((l) => l.sets.filter((s) => s.exerciseId === id).toReversed())[0];
+const how = (x) => `<details id="how-${x.id}"><summary>How to do it</summary><ol>${x.steps.map((s) => `<li>${esc(s)}</li>`).join('')}</ol>
+  <div><h4>Common mistakes</h4>${x.mistakes.length ? `<ul>${x.mistakes.map((m) => `<li>${esc(m)}</li>`).join('')}</ul>` : '<p class="muted">The source lists none.</p>'}</div>
+  <p class="small"><a href="${esc(x.source.url)}" target="_blank" rel="noopener noreferrer">Source: ${esc(x.source.name)}</a><br><span class="muted">Last verified ${dateText(x.lastVerified, { day: 'numeric', month: 'long', year: 'numeric' })}</span></p></details>`;
+const target = (p) => `${plural(p.sets, 'set')} of ${p.reps}, rest ${p.rest} sec`;
+const DISCLAIMER = '<p class="muted small full">General fitness information, not medical advice. Stop if something hurts. Check with a doctor before starting if you have a health condition.</p>';
+
+function injuryNote(hidden, profile) {
+  if (!profile.injuries.length) return '';
+  return `<section class="card alert full stack"><p><strong>${plural(hidden.length, 'exercise')} hidden</strong> to protect your ${joints(profile.injuries)}. Please have a doctor or physiotherapist check it before you train. The rest may still not be right for you.</p>
+    ${hidden.length ? `<details id="hidden"><summary>See what's hidden</summary><ul>${hidden.map((h) => `<li>${esc(h.exercise.name)} (${joints(h.joints)})</li>`).join('')}</ul></details>` : ''}</section>`;
+}
+function logger(state, x, p) {
+  const sets = state.workout.sets.filter((s) => s.exerciseId === x.id), last = sets.at(-1) ?? lastSet(state, x.id);
+  return `${sets.length ? `<ol class="sets num">${sets.map((s, i) => `<li>${s.reps} ${x.hold ? 'sec' : 'reps'}${s.weight ? ` × ${s.weight} kg` : ''}${i === sets.length - 1 ? ` <button class="link small" data-do="undoSet" data-id="${x.id}" data-k="u${x.id}" aria-label="Remove last set, ${esc(x.name)}">Remove</button>` : ''}</li>`).join('')}</ol>` : ''}
+    <form class="log" data-log="${x.id}"><label class="field"><span>${x.hold ? 'Seconds' : 'Reps'}</span><input id="reps-${x.id}" data-keep name="reps" inputmode="numeric" autocomplete="off" value="${last?.reps ?? ''}"></label>
+    ${x.loaded ? `<label class="field"><span>Weight (kg)</span><input id="kg-${x.id}" data-keep name="weight" inputmode="decimal" autocomplete="off" value="${last?.weight || ''}"></label>` : ''}
+    <button class="btn ${sets.length < p.sets ? 'accent' : ''}" data-k="l${x.id}">${sets.length < p.sets ? `Log set ${sets.length + 1}` : 'Extra set'}</button></form>`;
+}
+const history = (state, today) => `<section class="stack full"><h2>History</h2>${state.workoutLogs.length ? `<ul class="list">${state.workoutLogs.toReversed().slice(0, 20).map((l) => {
+  const by = Map.groupBy ? Map.groupBy(l.sets, (s) => s.exerciseId) : l.sets.reduce((m, s) => m.set(s.exerciseId, [...(m.get(s.exerciseId) ?? []), s]), new Map());
+  return `<li class="pad"><details id="log-${esc(l.id)}"><summary class="row"><span>${dayText(l.day, today)}, ${esc(l.title)}</span><span class="muted num">${plural(l.sets.length, 'set')}</span></summary><ul class="plain">${[...by].map(([id, sets]) => `<li>${esc(exercise(id)?.name ?? 'Exercise')}<br><span class="muted small num">${sets.map((s) => (s.weight ? `${s.reps} × ${s.weight} kg` : s.reps)).join(', ')}</span></li>`).join('')}</ul></details></li>`; }).join('')}</ul>` : '<p class="muted">Finished workouts appear here.</p>'}</section>`;
+
+export function trainScreen({ state, today }) {
+  const profile = state.profile;
+  if (!profile) return `<h1 class="full">Train</h1><section class="card stack full"><h2>Tell us what fits you</h2><p>Your goal, equipment and any injuries decide which exercises you see.</p>${button('Add my details', 'profile', { cls: 'accent' })}</section>${DISCLAIMER}`;
+  const sorted = filterExercises(EXERCISES, profile), note = injuryNote(sorted.injury, profile);
+  if (state.workout) {
+    const w = state.workout, need = Math.ceil(plannedSets(w.plan) / 2);
+    return `<header class="full row"><h1>${esc(w.title)}</h1><span class="muted num">${w.sets.length} of ${plannedSets(w.plan)} sets</span></header>${note}
+      ${w.plan.map((p) => { const x = exercise(p.exerciseId); return x ? `<section class="card stack"><div><h2>${esc(x.name)}</h2><p class="muted small num">${target(p)}</p></div>${logger(state, x, p)}${how(x)}</section>` : ''; }).join('')}
+      <div class="stack full">${button(`Finish workout, +${XP.workout} XP`, 'finishWorkout', { cls: 'accent wide', attrs: canFinish(w) ? '' : 'disabled' })}
+      ${canFinish(w) ? '' : `<p class="muted small">Log at least ${need} sets to finish.</p>`}${button('Discard workout', 'discardWorkout', { cls: 'wide danger' })}</div>${DISCLAIMER}`;
+  }
+  const next = nextWorkout(EXERCISES, profile, state.workoutLogs.length), doneToday = state.workoutLogs.some((l) => l.day === today);
+  return `<header class="full row"><h1>Train</h1>${button('Edit details', 'profile')}</header>
+    <p class="muted full">${OPTIONS.goal[profile.goal]}, ${OPTIONS.experience[profile.experience].toLowerCase()}, ${profile.place === 'gym' ? 'at the gym' : 'at home'}, ${plural(profile.daysPerWeek, 'day')} a week</p>
+    ${profile.age !== null && profile.age < 18 ? '<p class="card full">If you are under 18, learn these with a trained adult watching.</p>' : ''}${note}
+    ${next.plan.length ? `<section class="stack full"><div class="row wrap"><div><h2>Next: ${next.title}</h2><p class="muted">${doneToday ? "You've earned today's workout XP. Extra sessions are logged without XP." : `${plural(plannedSets(next.plan), 'set')} in total`}</p></div>${button('Start workout', 'startWorkout', { cls: 'accent' })}</div>
+      ${next.missing.length ? `<p class="muted small">No ${next.missing.map((m) => PATTERN[m]).join(' or ')} exercise fits your details, so it is left out.${profile.place === 'home' && !profile.equipment.some((e) => e === 'band' || e === 'dumbbells') ? ' A resistance band or dumbbells would add more choice.' : ''}</p>` : ''}</section>
+      ${next.plan.map((p) => { const x = exercise(p.exerciseId); return `<section class="card stack"><div><h2>${esc(x.name)}</h2><p class="muted small num">${target(p)}</p></div>${how(x)}</section>`; }).join('')}`
+    : '<section class="card full"><p>No exercise in the catalog fits these details safely. A physiotherapist can suggest movements for your injuries.</p></section>'}
+    ${history(state, today)}${DISCLAIMER}`;
+}

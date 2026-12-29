@@ -1,0 +1,79 @@
+import { CATEGORIES, CURRENCIES } from '../domain/budgetEngine.js';
+import { isDay } from '../domain/dates.js';
+import { QUEST_TYPES } from '../domain/quests.js';
+
+export const VERSION = 2;
+export const THEMES = ['system', 'light', 'dark'];
+export const OPTIONS = {
+  goal: { muscle: 'Build muscle', fat_loss: 'Lose fat', strength: 'Get stronger', active: 'Stay active' },
+  experience: { beginner: 'Beginner', intermediate: 'Intermediate', advanced: 'Advanced' },
+  place: { home: 'Home', gym: 'Gym' },
+  injuries: { knee: 'Knee', lower_back: 'Lower back', shoulder: 'Shoulder', wrist: 'Wrist', neck: 'Neck', elbow: 'Elbow', hip: 'Hip', ankle: 'Ankle' },
+  equipment: { chair: 'Sturdy chair', bench: 'Bench', dumbbells: 'Dumbbells', band: 'Resistance band', step: 'Sturdy step' },
+};
+export const LIMITS = { age: [13, 100], height: [100, 250], weight: [25, 350], daysPerWeek: [1, 6] };
+
+export const emptyState = (today, currency = 'INR') => ({
+  version: VERSION, demo: false, startedDay: today,
+  settings: { currency, theme: 'system', budget: 0, chime: false },
+  profile: null,
+  quests: [], completions: {}, surprises: {}, timer: null,
+  workout: null, workoutLogs: [],
+  expenses: [], noSpend: {}, budgetDays: {},
+  ledger: [], bosses: {},
+});
+export const newId = () => crypto.randomUUID().slice(0, 13);
+
+const obj = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
+const list = (v) => (Array.isArray(v) ? v : []);
+const text = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
+const within = (v, min, max) => Number.isFinite(v) && v >= min && v <= max;
+const whole = (v, min, max) => Number.isInteger(v) && within(v, min, max);
+const idOk = (v) => typeof v === 'string' && /^[\w:-]{1,80}$/.test(v) && v !== '__proto__';
+export const isTime = (v) => typeof v === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(v);
+const uniqueBy = (xs) => [...new Map(xs.map((x) => [x.id, x])).values()];
+const dayMap = (v, fix) => Object.fromEntries(Object.entries(obj(v)).filter(([k]) => isDay(k)).map(([k, x]) => [k, fix(x)]).filter(([, x]) => x));
+const weekdays = (v) => [...new Set(list(v).filter((d) => whole(d, 1, 7)))].sort();
+
+export function cleanProfile(p) {
+  if (!p || typeof p !== 'object') return null;
+  const num = (k) => (within(p[k], ...LIMITS[k]) ? p[k] : null);
+  const pick = (k, fallback) => (Object.hasOwn(OPTIONS[k], p[k]) ? p[k] : fallback);
+  return {
+    age: num('age'), height: num('height'), weight: num('weight'), daysPerWeek: whole(p.daysPerWeek, ...LIMITS.daysPerWeek) ? p.daysPerWeek : 3,
+    goal: pick('goal', 'active'), experience: pick('experience', 'beginner'), place: pick('place', 'home'),
+    injuries: list(p.injuries).filter((x) => Object.hasOwn(OPTIONS.injuries, x)), equipment: list(p.equipment).filter((x) => Object.hasOwn(OPTIONS.equipment, x)),
+  };
+}
+const cleanSet = (s) => idOk(s?.exerciseId) && whole(s.reps, 1, 999) && within(s.weight ?? 0, 0, 999);
+const cleanPlan = (v) => list(v).filter((p) => idOk(p?.exerciseId) && whole(p.sets, 1, 10) && whole(p.rest, 0, 600))
+  .map((p) => ({ exerciseId: p.exerciseId, sets: p.sets, reps: text(p.reps, 20), rest: p.rest }));
+
+/** Keeps every valid record and drops malformed ones. Expects data already migrated to the current version. */
+export function sanitize(raw, today) {
+  const quests = uniqueBy(list(raw.quests).filter((q) => idOk(q?.id) && text(q.name, 60) && QUEST_TYPES.includes(q.type)).map((q) => ({
+    id: q.id, name: text(q.name, 60), type: q.type, target: whole(q.target, 1, 180) ? q.target : 10, archived: q.archived === true, reminder: isTime(q.reminder) ? q.reminder : null, unit: text(q.unit, 20),
+    schedule: list(q.schedule).filter((e) => isDay(e?.from)).map((e) => ({ from: e.from, days: weekdays(e.days) })).sort((a, b) => (a.from < b.from ? -1 : 1)),
+  })).filter((q) => q.schedule.length));
+  const s = obj(raw.settings), t = raw.timer, w = raw.workout;
+  return {
+    version: VERSION, demo: raw.demo === true, startedDay: isDay(raw.startedDay) ? raw.startedDay : today,
+    settings: { currency: CURRENCIES.includes(s.currency) ? s.currency : 'INR', theme: THEMES.includes(s.theme) ? s.theme : 'system', budget: whole(s.budget, 0, 1e13) ? s.budget : 0, chime: s.chime === true },
+    profile: cleanProfile(raw.profile),
+    quests,
+    completions: Object.fromEntries(quests.map((q) => [q.id, dayMap(obj(raw.completions)[q.id], (c) => (c && typeof c === 'object' ? { done: c.done === true, ...(whole(c.minutes, 0, 1440) ? { minutes: c.minutes } : {}), ...(whole(c.count, 1, 200) ? { count: c.count } : {}) } : null))])),
+    surprises: dayMap(raw.surprises, (x) => x === true),
+    timer: quests.some((q) => q.id === t?.questId) && within(t.elapsed, 0, 1e9) && (t.startedAt === null || Number.isFinite(t.startedAt)) ? { questId: t.questId, startedAt: t.startedAt, elapsed: t.elapsed } : null,
+    workout: w && isDay(w.day) && cleanPlan(w.plan).length ? { day: w.day, title: text(w.title, 60), plan: cleanPlan(w.plan), sets: list(w.sets).filter(cleanSet) } : null,
+    workoutLogs: uniqueBy(list(raw.workoutLogs).filter((l) => idOk(l?.id) && isDay(l.day)).map((l) => ({ id: l.id, day: l.day, title: text(l.title, 60), sets: list(l.sets).filter(cleanSet) }))),
+    expenses: uniqueBy(list(raw.expenses).filter((e) => idOk(e?.id) && Number.isSafeInteger(e.amount) && e.amount > 0 && isDay(e.day)).map((e) => ({
+      id: e.id, amount: e.amount, day: e.day, createdDay: isDay(e.createdDay) ? e.createdDay : e.day, note: text(e.note, 80),
+      category: CATEGORIES.includes(e.category) ? e.category : 'Other', corrected: e.corrected === true, recurring: e.recurring === true,
+    }))),
+    noSpend: dayMap(raw.noSpend, (x) => x === true),
+    budgetDays: dayMap(raw.budgetDays, (x) => (Number.isSafeInteger(x?.allowance) && Number.isSafeInteger(x?.spent) ? { allowance: x.allowance, spent: x.spent, kept: x.kept === true, ...(x.noBudget === true ? { noBudget: true } : {}) } : null)),
+    ledger: uniqueBy(list(raw.ledger).filter((e) => idOk(e?.id) && isDay(e.day) && isDay(e.ref) && whole(e.xp, -1000, 1000) && ['workout', 'reading', 'meditation', 'habit', 'surprise', 'budget', 'boss'].includes(e.source))
+      .map(({ id, day, source, ref, xp }) => ({ id, day, source, ref, xp }))),
+    bosses: dayMap(raw.bosses, (b) => (whole(b?.hp, 1, 10_000) ? { hp: b.hp, locked: b.locked === true } : null)),
+  };
+}
