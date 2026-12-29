@@ -31,6 +31,8 @@ import { emblem, wordmark } from './ui/logo.js';
 import { lifeActions, lifeScreen } from './ui/life.js';
 import { timerActions, timerScreen, bigClock, clockText } from './ui/timer.js';
 import { restLeft, workoutActions } from './ui/workout.js';
+import { meditateActions, meditateScreen } from './ui/meditate.js';
+import { createAmbient } from './audio/ambient.js';
 import { view } from './domain/session.js';
 import { elapsed } from './domain/clock.js';
 import { goalsScreen } from './ui/goals.js';
@@ -65,7 +67,7 @@ const store = createStore({ adapter: new LocalStorageAdapter(storage, KEY), toda
 const receipts = createReceipts({ demo: DEMO, onChange: () => { if (started && !store.locked && tab() === 'profile') render(); } });
 const pictureIds = (state) => new Set(state.expenses.map((e) => e.receipt).filter(Boolean));
 /** `side` screens are in the sidebar on wide screens only. Phones reach them from Today and the header. `null` has no tab. */
-const SCREENS = { today: ['Today', todayScreen], quests: ['Quests', questsScreen], train: ['Train', trainScreen], money: ['Money', moneyScreen], goals: ['Goals', goalsScreen, 'side'], reset: ['RESET', resetScreen], life: ['My Life', lifeScreen, 'side'], profile: ['Profile', profileScreen, 'side'], mind: ['MIND', mindScreen, null], health: ['Health', healthScreen, null], models: ['Models', modelsScreen, null], timer: ['Timer', timerScreen, null] };
+const SCREENS = { today: ['Today', todayScreen], quests: ['Quests', questsScreen], train: ['Train', trainScreen], money: ['Money', moneyScreen], goals: ['Goals', goalsScreen, 'side'], reset: ['RESET', resetScreen], life: ['My Life', lifeScreen, 'side'], profile: ['Profile', profileScreen, 'side'], mind: ['MIND', mindScreen, null], health: ['Health', healthScreen, null], models: ['Models', modelsScreen, null], timer: ['Timer', timerScreen, null], meditate: ['Meditate', meditateScreen, null] };
 const main = $('#main'), toast = $('#toast');
 let month = monthOf(today());
 /** Where a hybrid user trains today, chosen on the Train screen. Forgotten after the workout. */
@@ -99,7 +101,7 @@ function context() {
     get mind() { return recommend({ state, today: day, nowMinutes: minutesNow(), streaks: this.streaks, outlooks: this.outlooks, forecast: this.forecast, cash: (n) => money(n, state.settings.currency, navigator.language) }); },
     get unusual() { return getUnusual(state.expenses); },
     get storageSize() { return `${Math.ceil((store.original()?.length ?? 0) / 1024)} KB`; },
-    pictures: receipts.info,
+    pictures: receipts.info, ambient, meditation: calm.choice,
     get copies() { return copiesCard(store.copies()); },
     history: store.history, app, backup: backupStatus(state, day),
   };
@@ -117,7 +119,7 @@ const dark = () => document.documentElement.dataset.theme === 'dark';
 /** Name, day/night switch and profile. On wide screens the name is in the sidebar instead. */
 function topbar() {
   const name = store.state.person.name, night = dark();
-  return `<div class="topbar full"><a href="#today" class="home" aria-label="SWARTHH, go to Today">${wordmark}</a><span class="grow"></span><button type="button" class="icon round" data-do="theme" data-k="theme" aria-label="${night ? 'Switch to day mode' : 'Switch to night mode'}" title="${night ? 'Day mode' : 'Night mode'}">${night ? ICON.sun : ICON.moon}</button><a class="icon round avatar" href="#profile" aria-label="Profile">${name ? esc([...name][0].toUpperCase()) : ICON.profile}</a></div>`;
+  return `<div class="topbar full"><a href="#today" class="home" aria-label="SWARTHH, go to Today">${wordmark}</a><span class="grow"></span>${ambient.playing ? `<button type="button" class="icon round" data-do="soundStop" data-k="mute" aria-label="Stop the sound" title="Stop the sound">${ICON.sound}</button>` : ''}<button type="button" class="icon round" data-do="theme" data-k="theme" aria-label="${night ? 'Switch to day mode' : 'Switch to night mode'}" title="${night ? 'Day mode' : 'Night mode'}">${night ? ICON.sun : ICON.moon}</button><a class="icon round avatar" href="#profile" aria-label="Profile">${name ? esc([...name][0].toUpperCase()) : ICON.profile}</a></div>`;
 }
 /** A first visit, before anything exists. */
 const isNew = () => !DEMO && !store.state.person.asked && !hasData(store.state);
@@ -214,6 +216,7 @@ async function bringPictures(text, next) {
 let originalSaved = false;
 function recover(next, message) { try { quietly(() => store.recover(next, { originalSaved })); models.forget(); say(message); location.hash = 'today'; markSeen(); } catch (error) { say(error.message); } }
 
+main.addEventListener('input', (e) => { if (e.target.dataset.setting === 'volume') ambient.setVolume(Number(e.target.value)); });
 async function askNotify() { try { return globalThis.Notification ? await Notification.requestPermission() : 'denied'; } catch { return 'denied'; } }
 // ---- Actions ----
 const sheetContext = () => ({ store, receipts, today: today(), currency: store.state.settings.currency, model: getModel(store.state.expenses), undoable, locale: amountLocale(store.state.settings.currency, navigator.language), show: (n) => money(n, store.state.settings.currency, navigator.language), saved: (m) => { month = m; } });
@@ -315,15 +318,18 @@ async function notify() {
 }
 const kit = { store, say, undoable, render, sheetContext, chime, notify, today, trainAt: { take() { const place = trainAt; trainAt = null; return place; } } };
 const life = lifeActions(kit);
-const timer = timerActions(kit), workout = workoutActions(kit);
-Object.assign(actions, life.actions, timer.actions, workout.actions);
+/** One sound player for the whole site. A redraw keeps its buttons right. */
+const ambient = createAmbient({ volume: 50, onChange: () => { if (started && !typing()) render(); } });
+const timer = timerActions(kit), workout = workoutActions(kit), calm = meditateActions({ ...kit, timer, ambient });
+Object.assign(actions, life.actions, timer.actions, workout.actions, calm.actions);
 let touched = null;
 main.addEventListener('click', (e) => { const target = e.target.closest('[data-do]'); if (!target) return; const box = target.getBoundingClientRect(); touched = { x: box.left + Math.min(box.width / 2, 120), y: box.top, key: target.dataset.k, at: Date.now() }; actions[target.dataset.do]({ ...target.dataset }); });
 main.addEventListener('submit', (e) => { e.preventDefault(); if (e.target.dataset.log) workout.log(e.target); });
 main.addEventListener('change', async (e) => {
+  if (calm.change(e.target)) return;
   const setting = e.target.closest('[data-setting]')?.dataset.setting;
   if (setting) {
-    let value = e.target.type === 'checkbox' ? e.target.checked : setting === 'meditation' ? Number(e.target.value) : setting === 'sound' && e.target.value === 'none' ? null : e.target.value;
+    let value = e.target.type === 'checkbox' ? e.target.checked : ['meditation', 'volume'].includes(setting) ? Number(e.target.value) : setting === 'sound' && e.target.value === 'none' ? null : e.target.value;
     if (setting === 'notify' && value && await askNotify() !== 'granted') { e.target.checked = false; return say("Your browser doesn't allow messages from this site, so nothing changed."); }
     store.update((s) => ({ ...s, settings: { ...s.settings, [setting]: value } }));
     if (setting === 'chime') chime();
@@ -337,12 +343,13 @@ main.addEventListener('change', async (e) => {
 // ---- Clock ----
 let shownDay, shownMinute, rang = null, known = new Set();
 /** Someone writing on the page or in a form shouldn't have it redrawn under their hands. */
-const typing = () => /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName ?? '') && main.contains(document.activeElement);
+const typing = () => /^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName ?? '') && !/^(radio|checkbox|range)$/.test(document.activeElement.type) && main.contains(document.activeElement);
 const put = (selector, text) => { const at = $(selector); if (at && at.textContent !== text) at.textContent = text; };
 function beat() {
   if (store.locked) return;
   const now = Date.now(), { state } = store, day = today(), minute = minutesNow();
   workout.beat();
+  calm.beat(now);
   if (timer.beat() && !typing()) render();
   // Time that ran out by itself proves nothing, so the user says whether it counts.
   const over = state.timer?.startedAt && timeLeft(state, now) <= 0 ? `${state.timer.questId}${state.timer.startedAt}` : null;
@@ -395,6 +402,7 @@ store.subscribe((event) => {
 });
 shownDay = today(); shownMinute = minutesNow();
 known = new Set(waiting(store.state, shownDay, shownMinute).map((w) => `${shownDay}${w.quest.id}`));
+ambient.setVolume(store.state.settings.volume);
 markSeen(); render(); started = true;
 if (!store.locked) {
   models.refresh(store.state, today());

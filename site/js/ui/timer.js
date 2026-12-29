@@ -15,8 +15,8 @@ export const bigClock = (session, now) => { const v = view(session, now); return
 const PRESETS = { open: 'No limit', 15: '15 min', 25: '25 min', 45: '45 min', 60: '1 hour', own: 'Another time' };
 export function sessionCard(session, now) {
   const v = view(session, now), paused = session.startedAt === null, next = session.steps[v.index + 1], rounds = session.steps.filter((s) => s.kind === 'work').length, round = session.steps.slice(0, v.index + 1).filter((s) => s.kind === 'work').length;
-  if (v.done) return `<section class="card next stack full" id="session"><p class="eyebrow">${ICON.clock} ${esc(session.title)}</p><h2>Time's up</h2><p>How did it go? Nothing is saved until you say so.</p><div class="row wrap start">${button('Save it', 'sessionFinish', { cls: 'accent' })}${button("Don't save", 'sessionDrop')}</div></section>`;
-  return `<section class="card next stack full" id="session"><p class="eyebrow">${ICON.clock} ${esc(session.title)}${paused ? ' · paused' : ''}</p>
+  if (v.done) return `<section class="card stack full timing" id="session"><p class="eyebrow">${ICON.clock} ${esc(session.title)}</p><h2>Time's up</h2><p>How did it go? Nothing is saved until you say so.</p><div class="row wrap start">${button('Save it', 'sessionFinish', { cls: 'accent' })}${button("Don't save", 'sessionDrop')}</div></section>`;
+  return `<section class="card stack full timing" id="session"><p class="eyebrow">${ICON.clock} ${esc(session.title)}${paused ? ' · paused' : ''}</p>
     ${v.step ? `<h2>${v.step.kind === 'rest' ? 'Break' : esc(v.step.name)}${rounds > 1 ? ` <span class="muted small">round ${round} of ${rounds}</span>` : ''}</h2>` : ''}
     <p class="clock num" data-session-clock role="timer" aria-label="${v.open ? 'Time so far' : 'Time left'}">${bigClock(session, now)}</p>
     <p class="muted small num"><span data-session-total>${clockText(v.ms)}</span> since you started${next ? `. Next: ${next.kind === 'rest' ? 'break' : esc(next.name)}, ${countdown(next.ms)}` : ''}</p>

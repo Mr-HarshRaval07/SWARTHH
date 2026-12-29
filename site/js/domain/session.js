@@ -16,7 +16,7 @@ export function stepsFor({ name, minutes = null, rest = 0, rounds = 1 }) {
   for (let i = 0; i < rounds; i++) { out.push({ name, kind: 'work', ms: minutes * MINUTE }); if (rest && i < rounds - 1) out.push({ name: 'Break', kind: 'rest', ms: rest * MINUTE }); }
   return out;
 }
-export const startSession = (state, { id, kind, title, steps, goalId = null, target = null }, now) => ({ ...state, session: { id, kind, title, steps, goalId, target, ...newClock(now) } });
+export const startSession = (state, { id, kind, title, steps, goalId = null, calm = null }, now) => ({ ...state, session: { id, kind, title, steps, goalId, calm, ...newClock(now) } });
 export const pauseSession = (state, now) => ({ ...state, session: { ...state.session, ...pause(state.session, now) } });
 export const resumeSession = (state, now) => ({ ...state, session: { ...state.session, ...resume(state.session, now) } });
 

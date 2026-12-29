@@ -33,8 +33,10 @@ export async function launch() {
   /** Each user is a separate browser context: own storage, own service workers. */
   async function user() {
     const { browserContextId } = await send('Target.createBrowserContext');
+    const tabs = [];
     async function open(url, { width = 390, height = 844, dark = false, before = '' } = {}) {
       const { targetId } = await send('Target.createTarget', { url: 'about:blank', browserContextId });
+      tabs.push(targetId);
       const { sessionId } = await send('Target.attachToTarget', { targetId, flatten: true });
       const call = (method, params) => send(method, params, sessionId), errors = [];
       let loaded;
@@ -79,8 +81,8 @@ export async function launch() {
       if (url) await page.goto(url);
       return page;
     }
-    return { open, /** The checks are over by now, so a slow clean-up is reported but fails nothing. The whole browser is closed at the end anyway. */
-      close: () => within(8000, 'closing a test user', send('Target.disposeBrowserContext', { browserContextId })).catch((e) => { console.warn(e.message); }) };
+    return { open, /** Pages first: Edge freezes completely when a profile is thrown away while one of its pages still has a database open. */
+      close: () => within(8000, 'closing a test user', Promise.all(tabs.map((t) => send('Target.closeTarget', { targetId: t }))).then(() => sleep(300)).then(() => send('Target.disposeBrowserContext', { browserContextId }))).catch((e) => { console.warn(e.message); }) };
   }
   async function close() {
     const gone = new Promise((r) => { child.once('exit', r); });

@@ -91,7 +91,7 @@ const slug = (v) => typeof v === 'string' && /^[a-z0-9-]{1,60}$/.test(v);
 const kindOf = (v) => (Object.hasOwn(ACTIVITIES, v) ? v : 'other');
 function cleanSession(v, goalIds) {
   const clock = cleanClock(v), steps = list(v?.steps).filter((s) => whole(s?.ms, 1000, LONGEST * 60_000)).slice(0, 60).map((s) => ({ name: text(s.name, 60) || 'Activity', kind: s.kind === 'rest' ? 'rest' : 'work', ms: s.ms }));
-  return clock && idOk(v.id) ? { id: v.id, kind: kindOf(v.kind), title: text(v.title, 60) || 'Activity', steps, goalId: goalIds.has(v.goalId) ? v.goalId : null, target: whole(v.target, 1, 1_000_000) ? v.target : null, ...clock } : null;
+  return clock && idOk(v.id) ? { id: v.id, kind: kindOf(v.kind), title: text(v.title, 60) || 'Activity', steps, goalId: goalIds.has(v.goalId) ? v.goalId : null, calm: v.kind === 'meditation' && slug(v.calm?.kind) ? { kind: v.calm.kind, breath: v.calm.breath === true, place: idOk(v.calm.place) ? v.calm.place : null } : null, ...clock } : null;
 }
 function cleanLife(v) {
   const count = {}, out = [];

@@ -197,9 +197,16 @@ section.next .cta .btn { min-height: 3.1rem; padding-inline: 1.5rem; font-size: 
 img.receipt { display: block; max-width: 100%; max-height: 9rem; border-radius: .75rem; border: 1px solid var(--line); } details[open] > summary > img.receipt { max-height: none; width: 100%; } #receipt-big summary { list-style: none; cursor: pointer; }
 
 /* ---- Timers ---- */
+.timing { background: linear-gradient(120deg, var(--next1), var(--next2)); } .timing .muted { color: var(--ink); }
 .clock { font-size: clamp(3rem, 16vw, 4.5rem); font-weight: 700; line-height: 1.1; letter-spacing: -.02em; } .choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: .6rem; } .choices .btn { border-radius: 1rem; min-height: 3.5rem; }
 .workbar { position: sticky; top: .5rem; z-index: 2; box-shadow: 0 6px 20px #0003; gap: .6rem; } .card.here { outline: 2px solid var(--accent); } main .card[id^="do-"] { scroll-margin-top: 11rem; } a.card { text-decoration: none; }
 select { font: inherit; color: inherit; width: 100%; min-height: 3rem; padding: .4rem .8rem; border-radius: .9rem; border: 1px solid var(--edge); background: var(--surface); }
+
+/* ---- Meditation and sound ---- */
+.sitting { justify-items: center; text-align: center; padding: 2rem 1.25rem; background: linear-gradient(170deg, var(--next1), var(--surface)); } .sitting .row { justify-content: center; } .sitting .step { font-size: 1.25rem; font-weight: 600; min-height: 1.6em; }
+.orb { width: 9rem; height: 9rem; margin: 2rem; border-radius: 50%; background: radial-gradient(circle at 40% 35%, var(--accent2), var(--accent) 65%); box-shadow: 0 0 4rem color-mix(in srgb, var(--accent) 35%, transparent); animation: orb 10s ease-in-out infinite; } .orb.held { animation-play-state: paused; }
+@keyframes orb { 0%, 100% { transform: scale(.7); } 40% { transform: scale(1.15); } }
+input[type="range"] { width: 100%; min-height: 2.75rem; accent-color: var(--accent); padding: 0; border: 0; background: none; } .soundbox .row { align-items: end; }
 
 /* ---- Goals, health and model evaluation ---- */
 .stages { list-style: none; padding: 0; gap: 0; } .stages li + li { border-top: 1px solid var(--line); } .stages .item { padding-inline: 0; min-height: 3rem; }
