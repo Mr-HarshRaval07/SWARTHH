@@ -33,6 +33,16 @@ export function setCompletion(state, questId, day, value) {
   const { [day]: _, ...rest } = state.completions[questId] ?? {};
   return { ...state, completions: { ...state.completions, [questId]: value ? { ...rest, [day]: value } : rest } };
 }
+/** Notes the time of day on everything that was just completed for today. Past days ticked from memory get no time, because it isn't known. */
+export function stampTimes(before, after, today, minutes) {
+  if (before.completions === after.completions) return after;
+  let completions = after.completions;
+  for (const [id, days] of Object.entries(after.completions)) {
+    const c = days[today];
+    if (c?.done && c.at === undefined && days !== before.completions[id]) completions = { ...completions, [id]: { ...days, [today]: { ...c, at: before.completions[id]?.[today]?.at ?? minutes } } };
+  }
+  return completions === after.completions ? after : { ...after, completions };
+}
 /** Adds timed minutes. The quest counts as done once its own target is reached. */
 export function addMinutes(state, quest, day, minutes) {
   const total = (completion(state, quest.id, day)?.minutes ?? 0) + minutes;

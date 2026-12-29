@@ -3,7 +3,7 @@
  * and undoing puts back only those, on top of whatever has happened since.
  * XP, bosses and budget verdicts are not listed here: advance() works them out again from the facts.
  */
-const LISTS = ['quests', 'expenses', 'bills', 'workoutLogs'], DAYS = ['surprises', 'noSpend'], SINGLE = ['profile', 'timer', 'workout', 'budgetChecked'];
+const LISTS = ['quests', 'expenses', 'bills', 'workoutLogs', 'goals'], DAYS = ['surprises', 'noSpend'], SINGLE = ['profile', 'timer', 'workout', 'budgetChecked', 'person'];
 
 export function same(a, b) {
   if (a === b) return true;

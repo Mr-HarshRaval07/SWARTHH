@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { ALL, TODAY, bill, done, expense, memory, quest, state } from './helpers.mjs';
 import { editable, parseAmount, readAmount } from '../site/js/domain/budgetEngine.js';
 import { billsFromMarks, billsIn, pendingBills, stopBill, unlink } from '../site/js/domain/bills.js';
-import { habitsAtRisk, risksToday, trainHabits, unusualExpenses, WINDOW } from '../site/js/domain/mlModels.js';
+import { unusualExpenses } from '../site/js/domain/mlModels.js';
 import { recheckWorkout } from '../site/js/domain/workoutFilter.js';
 import { advance } from '../site/js/domain/game.js';
 import { addDays } from '../site/js/domain/dates.js';
@@ -68,15 +68,6 @@ test('B3: every injury clears every exercise; with nothing left the plan is empt
   assert.equal(none.plan.length, 0); assert.ok(none.swaps.every((s) => s.in === null));
 });
 
-test('B2: training ignores today and anything older than 120 days', () => {
-  const from = addDays(TODAY, -500), days = Array.from({ length: 500 }, (_, i) => addDays(from, i)), kept = (d) => (Number(d.slice(8)) * 7) % 10 < 7;
-  const quests = [quest('a', { schedule: [{ from, days: ALL }] }), quest('b', { schedule: [{ from, days: ALL }] })];
-  const s = state({ quests, completions: { a: done(...days.filter(kept)), b: done(...days.filter((d) => !kept(d))) } }), base = trainHabits(s, TODAY);
-  assert.ok(base.samples <= 2 * WINDOW);
-  assert.deepEqual(trainHabits(setCompletion(s, 'a', TODAY, { done: true }), TODAY), base);
-  assert.deepEqual(trainHabits(setCompletion(s, 'a', addDays(TODAY, -200), { done: true }), TODAY), base);
-  assert.deepEqual(risksToday(JSON.parse(JSON.stringify(base)), s, TODAY), habitsAtRisk(s, TODAY).risks);
-});
 test('B2: the faster unusual-expense check finds the same things as a plain one', () => {
   let r = 11; const random = () => (r = (r * 16807) % 2147483647) / 2147483647, mid = (xs) => { const s = [...xs].sort((a, b) => a - b), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
   const list = Array.from({ length: 300 }, (_, i) => expense(`e${i}`, addDays('2026-01-01', i), Math.round(1000 + random() * 500) * (random() > 0.95 ? 5 : 1), { category: ['Food', 'Fun', 'Study'][i % 3] }));
@@ -90,7 +81,7 @@ test('a version 2 store upgrades, keeps a copy of the original and keeps its tot
   delete old.bills;
   const raw = JSON.stringify(old), disk = memory(raw), store = createStore({ adapter: new LocalStorageAdapter(disk), today: () => TODAY });
   assert.equal(await store.open(), null);
-  assert.equal(store.state.version, 3); assert.equal(store.state.bills[0].name, 'Rent'); assert.equal(store.state.expenses[0].billId, store.state.bills[0].id); assert.deepEqual(store.state.ledger, old.ledger);
+  assert.equal(store.state.version, 4); assert.equal(store.state.bills[0].name, 'Rent'); assert.equal(store.state.expenses[0].billId, store.state.bills[0].id); assert.deepEqual(store.state.ledger, old.ledger);
   assert.equal(store.copyText(store.copies()[0].id), raw);
   const full = Object.assign(memory(raw), { room: 5 }), blocked = createStore({ adapter: new LocalStorageAdapter(full), today: () => TODAY });
   assert.equal((await blocked.open()).reason, 'space'); assert.equal(full.m.get('kept'), raw);

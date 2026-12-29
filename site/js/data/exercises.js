@@ -1,7 +1,7 @@
 /**
- * Instructions are written for Riseward, based on the linked page. "lastVerified" is the day that page was opened and read.
+ * Instructions are written for SWARTHH, based on the linked page. "lastVerified" is the day that page was opened and read.
  * An empty "mistakes" list means the source gives none.
- * "stresses" is Riseward's own cautious judgement of the joints involved. It does not come from the sources.
+ * "stresses" is SWARTHH's own cautious judgement of the joints involved. It does not come from the sources.
  */
 export const EXERCISES = [
   {

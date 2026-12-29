@@ -6,6 +6,7 @@ import { reminderStatus, waiting } from '../domain/reminders.js';
 import { timeLeft } from '../domain/timer.js';
 import { WEEKDAYS, weekday } from '../domain/dates.js';
 import { ICON, TINT, badge, button, countdown, dateText, esc } from './common.js';
+import { insightCards, mindCard } from './mind.js';
 
 const SOURCE = { workout: 'Workout', reading: 'Reading', meditation: 'Meditation', habit: 'Habits', surprise: 'Surprise quest', budget: 'Budget kept' };
 export const burnText = (rate, cash, today) => ({
@@ -64,19 +65,27 @@ function backupCard({ last, days, level, ask }) {
     <p>${last ? `Your last one was ${days} days ago, on ${dateText(last, { day: 'numeric', month: 'long' })}.` : "You haven't saved one yet."} Your data is only in this browser. If the browser clears it, a backup file is the only way to get it back.</p>
     <div class="row wrap start">${button('Save backup', 'backup', { cls: 'accent' })}${button('Later', 'backupLater')}</div></section>`;
 }
-export function todayScreen({ state, today, now, nowMinutes, cash, risk, backup }) {
+const hello = (m) => (m < 300 ? 'Hello' : m < 720 ? 'Good morning' : m < 1020 ? 'Good afternoon' : 'Good evening');
+const LINES = { gentle: 'One small step is enough today.', direct: "Let's make today count." };
+export function todayScreen(ctx) {
+  const { state, today, now, nowMinutes, cash, outlooks, backup } = ctx;
   const p = progress(state), due = state.quests.filter((q) => isDue(q, today)), late = waiting(state, today, nowMinutes)[0];
   const money = budgetToday(state, today), verdict = Object.keys(state.budgetDays).filter((d) => !state.budgetDays[d].noBudget).sort().at(-1);
-  const risky = new Set(risk.risks.map((r) => r.questId)), surprise = state.surprises[today] === true;
-  return `<header class="full"><h1>${dateText(today, { weekday: 'long', day: 'numeric', month: 'long' })}</h1></header>
-  ${late ? `<section class="card alert full row wrap"><p class="grow"><strong>${esc(late.quest.name)}</strong> ${late.status === 'due' ? 'is due' : 'is overdue'}. It was set for ${late.quest.reminder}.</p>
+  const looks = due.map((q) => outlooks.get(q.id)).filter((o) => o && o.chance !== null), risky = new Set(due.filter((q) => (outlooks.get(q.id)?.chance ?? 1) < 0.5).map((q) => q.id)), surprise = state.surprises[today] === true;
+  // MIND's first card already says it, so the reminder isn't shown twice.
+  const repeated = late && ctx.mind.items[0]?.action.data?.id === late.quest.id;
+  return `<header class="full hello"><span class="sunny">${nowMinutes >= 300 && nowMinutes < 1080 ? ICON.sun : ICON.moon}</span><div><h1>${hello(nowMinutes)}${state.person.name ? `, ${esc(state.person.name)}` : ''}</h1><p class="muted">${dateText(today, { weekday: 'long', day: 'numeric', month: 'long' })}. ${LINES[state.person.style]}</p></div></header>
+  ${late && !repeated ? `<section class="card alert full row wrap"><p class="grow"><strong>${esc(late.quest.name)}</strong> ${late.status === 'due' ? 'is due' : 'is overdue'}. It was set for ${late.quest.reminder}.</p>
     <span class="counter">${late.quest.type === 'habit' ? button('Done', 'tick', { data: { id: late.quest.id, day: today }, cls: 'accent' }) : late.quest.type === 'count' ? '' : late.quest.type === 'workout' ? '<a class="btn accent" href="#train">Open</a>' : state.timer?.questId === late.quest.id ? '' : button('Start', 'timerStart', { data: { id: late.quest.id }, cls: 'accent' })}${button('Add to calendar', 'ics', { data: { id: late.quest.id } })}</span></section>` : ''}
   ${checkCard(state, today, cash) || (state.demo ? '' : backupCard(backup))}
+  ${mindCard(ctx)}
+  <div class="twins full">${insightCards(ctx)}</div>
+  <nav class="quick full" aria-label="Quick access"><a href="#reset">${ICON.reset}<span><strong>RESET</strong>Take a break</span></a><a href="#health">${ICON.heart}<span><strong>Health</strong>BMI and recovery</span></a><a href="#goals">${ICON.goals}<span><strong>Goals</strong>Keep going</span></a></nav>
   <section class="hero full"><div class="row"><div><p class="muted">Level</p><p class="big num" data-n="${p.level}">${p.level}</p></div><div class="rank r-${p.rank}" aria-label="Rank ${p.rank}">${p.rank}</div></div>
     <div><div class="meter gold"><i style="width:${p.into / p.needed * 100}%"></i></div><p class="row small num under"><span>${p.needed - p.into} XP to level ${p.level + 1}</span><span class="muted">${Math.max(0, xpOn(state, today) - xpOn(state, today, 'boss'))} of ${DAILY_MAX} XP today</span></p></div></section>
   <div class="stack column"><section class="stack"><div class="row"><h2>Today's quests</h2><span class="muted num">${due.length ? `${due.filter((q) => isDone(state, q.id, today)).length} of ${due.length}` : ''}</span></div>
     ${due.length ? `<ul class="list">${due.map((q) => questRow(state, q, today, now, nowMinutes, risky.has(q.id))).join('')}</ul>${due.some((q) => q.type === 'habit' || q.type === 'count') ? rewardNote(state, today) : ''}
-      <p class="muted small">Easy-to-miss warnings: ${badge(risk.status)} ${risk.status === 'insufficient' ? `${risk.have} of ${risk.need} days recorded.` : ''}</p>`
+      <p class="muted small">Easy-to-miss warnings: ${badge(looks.some((o) => o.status === 'model') ? 'model' : looks.length ? 'average' : 'insufficient')}</p>`
     : state.quests.some((q) => !q.archived) ? '<p class="card muted">A rest day. Nothing is scheduled, and your streaks are safe.</p>'
     : `<div class="card stack"><p>Start with a few quests, then change them to suit you.</p><div class="row wrap start">${button('Add starter quests', 'starter', { cls: 'accent' })}${button('Create my own', 'quest')}${state.demo ? '' : button('See a demo', 'seeDemo')}</div></div>`}</section>
     <section class="stack"><h2>Surprise quest</h2><ul class="list"><li style="--c:var(--surprise)"><button class="item" data-do="surprise" data-k="surprise" aria-pressed="${surprise}"><span class="tick">${ICON.tick}</span><span class="grow name">${esc(surpriseFor(today))}</span><span class="num muted">+${XP.surprise}</span></button></li></ul></section></div>

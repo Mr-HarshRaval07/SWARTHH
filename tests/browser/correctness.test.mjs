@@ -62,16 +62,16 @@ check('B2: three years of history, and the model is trained only once a day', as
   const from = addDays(day, -1095), quests = Array.from({ length: 10 }, (_, i) => habit(`h${i}`, `Habit ${i}`, { schedule: [{ from, days: [1, 2, 3, 4, 5, 6, 7] }] })), completions = {};
   quests.forEach((q, i) => { completions[q.id] = {}; for (let d = from, n = 0; d < day; d = addDays(d, 1), n++) if ((n * 7 + i * 3) % 10 < 7) completions[q.id][d] = { done: true }; });
   const page = await start(seed({ startedDay: from, quests, completions }));
-  const first = await page.run(() => localStorage.getItem('kept-trained')); assert.ok(first);
+  const first = await page.wait(() => localStorage.getItem('kept-models'));
   const slowest = await page.run(async () => { let worst = 0; for (let i = 0; i < 8; i++) { const t = performance.now(); document.querySelector(`[data-do=tick][data-id=h${i}]`).click(); worst = Math.max(worst, performance.now() - t); await new Promise((r) => setTimeout(r, 30)); } return worst; });
-  assert.equal(await page.run(() => localStorage.getItem('kept-trained')), first);
+  assert.equal(await page.run(() => localStorage.getItem('kept-models')), first);
   // Generous, because other tests run at the same moment. The real figure comes from tools/bench.mjs.
   assert.ok(slowest < 400, `slowest tap ${slowest} ms`);
-  await page.reload(); assert.equal(await page.run(() => localStorage.getItem('kept-trained')), first);
+  await page.reload(); await page.run(() => new Promise((r) => setTimeout(r, 500))); assert.equal(await page.run(() => localStorage.getItem('kept-models')), first);
 });
 check('a version 2 save opens, upgrades and keeps a safety copy', async ({ start }) => {
   const { bills, ...old } = JSON.parse(seed()), { billId, ...e } = expense('r', 90000, 'Rent', { category: 'Bills' });
   const raw = JSON.stringify({ ...old, version: 2, expenses: [{ ...e, recurring: true }] }), page = await start(raw, '#money');
-  const s = await page.saved(); assert.equal(s.version, 3); assert.equal(s.bills[0].name, 'Rent');
+  const s = await page.saved(); assert.equal(s.version, 4); assert.equal(s.bills[0].name, 'Rent');
   assert.ok(await page.run((r) => Object.keys(localStorage).some((k) => k.startsWith('kept-copy:') && localStorage.getItem(k) === r), raw));
 });

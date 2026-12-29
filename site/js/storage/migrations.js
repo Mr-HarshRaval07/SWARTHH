@@ -36,6 +36,8 @@ const STEPS = {
     const usable = (Array.isArray(old.expenses) ? old.expenses : []).filter((e) => e && isDay(e.day) && typeof (e.note ?? '') === 'string');
     return { ...old, version: 3, ...billsFromMarks(usable, today) };
   },
+  // Adds goals, MIND, RESET, observed days and times of day. sanitize() fills them in empty, and nothing old changes.
+  3(old) { return { ...old, version: 4 }; },
 };
 
 /** reason: 'newer' for data from a later version, 'space' when a safety copy doesn't fit, otherwise 'unreadable'. */

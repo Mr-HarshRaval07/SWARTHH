@@ -10,7 +10,7 @@ const HISTORY = 10;
  * When the saved data can't be used as it is, the store is locked: { reason: 'newer' | 'unreadable' | 'space', message }.
  * A locked store refuses every change. Only recover(), which the user has to choose, unlocks it.
  */
-export function createStore({ adapter, today, firstState = emptyState }) {
+export function createStore({ adapter, today, firstState = emptyState, finish = (before, after) => after }) {
   let state = null, locked = null, history = [];
   const listeners = new Set();
   const tell = (event) => { for (const f of listeners) f(event); };
@@ -54,13 +54,13 @@ export function createStore({ adapter, today, firstState = emptyState }) {
     update(change) {
       if (!locked) catchUp();
       if (locked) return refuse();
-      state = advance(change(state), today()); tell({}); return save();
+      state = advance(finish(state, change(state)), today()); tell({}); return save();
     },
     /** Like update(), but remembered so that this one action can be reversed later. Returns its entry, or null if refused. */
     act(change, label) {
       if (!locked) catchUp();
       if (locked) { refuse(); return null; }
-      const before = state, facts = change(state), entry = { label, changes: changesBetween(before, facts) };
+      const before = state, facts = finish(state, change(state)), entry = { label, changes: changesBetween(before, facts) };
       if (entry.changes.length) history = [entry, ...history].slice(0, HISTORY);
       state = advance(facts, today()); tell({}); save();
       return entry;

@@ -5,7 +5,7 @@ const day = today(), yesterday = addDays(day, -1), EVIL = '<img src=x onerror="w
 check('B6: a first visit is an empty account with a way into the demo', async ({ start }) => {
   const page = await start(), s = await page.saved(), text = await page.text();
   assert.equal(s.demo, false); assert.equal(s.quests.length + s.expenses.length + s.workoutLogs.length, 0);
-  assert.match(text, /See a demo/); assert.match(text, /Add starter quests/);
+  assert.match(text, /See a demo/); await page.press('Skip and look around'); assert.match(await page.text(), /Add starter quests/);
   await page.press('Add starter quests'); assert.equal((await page.saved()).quests.length, 4);
 });
 check('B6: the demo never touches personal data, going in, using it and leaving', async ({ start }) => {

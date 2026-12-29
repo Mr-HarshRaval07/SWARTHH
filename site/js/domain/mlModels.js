@@ -1,5 +1,5 @@
 /**
- * Small models that train in the browser on the user's own data.
+ * Two small helpers for logging expenses. The habit and budget models live in js/ml/.
  *
  * Every prediction carries a status the screen must show:
  *   'model'        trained, and beat the simple average on this user's own past data
@@ -7,14 +7,10 @@
  *   'insufficient' not enough data, so there is no prediction
  * Backtests always train on earlier data and score on later data.
  */
-import { addDays, daysBetween, monthEnd, monthOf, weekday } from './dates.js';
-import { createdDay, isDone, isDue } from './quests.js';
-import { monthPlan, roughly, total } from './budgetEngine.js';
+import { roughly, total } from './budgetEngine.js';
 import { isBillPayment } from './bills.js';
 
-export const MIN = { expenses: 30, categoryExpenses: 8, spendDays: 21, averageDays: 7, habitDays: 21, habitSamples: 30 };
-/** Recent behaviour predicts better than old behaviour, and training time stays the same however long the history is. */
-export const WINDOW = 120;
+export const MIN = { expenses: 30, categoryExpenses: 8 };
 export const CONFIDENCE = 0.6;
 const mean = (xs) => xs.reduce((a, b) => a + b, 0) / xs.length;
 const median = (xs) => { const s = [...xs].sort((a, b) => a - b), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
@@ -72,54 +68,6 @@ export function suggestCategory(trained, note) {
   return { status: 'model', category: sure ? r.category : 'Other', sure };
 }
 
-// ---- Month-end spending: ridge regression on daily totals ----
-
-const spendFeatures = (day) => { const d = Number(day.slice(8)); return [1, d / 31, d <= 5 ? 1 : 0, weekday(day) >= 6 ? 1 : 0]; };
-/** Solves (X'X + kI) w = X'y. The intercept is not shrunk. */
-export function ridge(X, y, k = 1) {
-  const n = X[0].length;
-  const A = Array.from({ length: n }, (_, i) => [...Array.from({ length: n }, (_, j) =>
-    X.reduce((t, r) => t + r[i] * r[j], 0) + (i === j ? (i ? k : 1e-9) : 0)), X.reduce((t, r, m) => t + r[i] * y[m], 0)]);
-  for (let i = 0; i < n; i++) {
-    let p = i;
-    for (let r = i + 1; r < n; r++) if (Math.abs(A[r][i]) > Math.abs(A[p][i])) p = r;
-    [A[i], A[p]] = [A[p], A[i]];
-    for (let r = 0; r < n; r++) if (r !== i) { const f = A[r][i] / A[i][i]; for (let c = i; c <= n; c++) A[r][c] -= f * A[i][c]; }
-  }
-  return A.map((r, i) => r[n] / r[i]);
-}
-const dot = (a, b) => a.reduce((t, x, i) => t + x * b[i], 0);
-const fitSpend = (days) => ridge(days.map((d) => spendFeatures(d.day)), days.map((d) => d.spent));
-const sumDays = (w, days) => days.reduce((t, day) => t + Math.max(0, dot(w, spendFeatures(day))), 0);
-
-export function forecastMonth(state, today) {
-  // Bills are known amounts, so only day-to-day spending is predicted.
-  const plan = monthPlan(state, monthOf(today)), spent = plan.paid + plan.pending + total(plan.daily);
-  const daily = state.expenses.filter((e) => !isBillPayment(e));
-  const oldest = addDays(today, -WINDOW), earliest = daily.reduce((d, e) => (e.day < d ? e.day : d), today);
-  const first = daily.length ? (earliest < oldest ? oldest : earliest) : null;
-  const count = first && first < today ? daysBetween(first, today) : 0;
-  if (count < MIN.averageDays) return { status: 'insufficient', have: count, need: MIN.averageDays, spent };
-  const totals = new Map();
-  for (const e of daily) totals.set(e.day, (totals.get(e.day) ?? 0) + e.amount);
-  const history = Array.from({ length: count }, (_, i) => { const day = addDays(first, i); return { day, spent: totals.get(day) ?? 0 }; });
-  const last = monthEnd(monthOf(today));
-  const ahead = Array.from({ length: daysBetween(today, last) }, (_, i) => addDays(today, i + 1));
-  const usual = mean(history.map((d) => d.spent));
-  const average = { status: 'average', value: roughly(spent + usual * ahead.length), spent };
-  if (count < MIN.spendDays) return { ...average, reason: 'learning', have: count, need: MIN.spendDays };
-  // Backtest: stand at each past day, predict the following week, compare with what happened.
-  let model = 0, simple = 0;
-  for (let cut = 14; cut + 7 <= count; cut++) {
-    const past = history.slice(0, cut), week = history.slice(cut, cut + 7), truth = week.reduce((t, d) => t + d.spent, 0);
-    model += Math.abs(sumDays(fitSpend(past), week.map((d) => d.day)) - truth);
-    simple += Math.abs(mean(past.map((d) => d.spent)) * 7 - truth);
-  }
-  const improvement = simple ? 1 - model / simple : 0;
-  if (!(model < simple)) return { ...average, reason: 'lost', improvement };
-  return { status: 'model', value: roughly(spent + sumDays(fitSpend(history), ahead)), spent, improvement, samples: count };
-}
-
 // ---- Unusual expenses: median and MAD per category ----
 
 /** Where a value belongs in a sorted list. */
@@ -170,62 +118,3 @@ export function unusualExpenses(allExpenses) {
   }
   return { status, flags };
 }
-
-// ---- Habits at risk: logistic regression ----
-
-/** One row per scheduled day from 'start', described only by what was known before that day. */
-function habitRows(quest, state, start, end) {
-  const rows = [], recent = [], seen = Array(8).fill(0), kept = Array(8).fill(0);
-  const rate = (done, all) => (done + 1) / (all + 2);
-  let run = 0, all = 0, good = 0;
-  for (let day = createdDay(quest) > start ? createdDay(quest) : start; day <= end; day = addDays(day, 1)) {
-    if (!isDue(quest, day)) continue;
-    const done = isDone(state, quest.id, day), w = weekday(day);
-    if (all >= 3) rows.push({ day, missed: done ? 0 : 1, usual: 1 - rate(good, all), x: [1, rate(recent.filter(Boolean).length, recent.length), rate(kept[w], seen[w]), Math.min(run, 14) / 14, w >= 6 ? 1 : 0] });
-    all++; seen[w]++; if (done) { good++; kept[w]++; }
-    recent.push(done); if (recent.length > 7) recent.shift();
-    run = done ? run + 1 : 0;
-  }
-  return rows;
-}
-const sigmoid = (z) => 1 / (1 + Math.exp(-z));
-export function trainLogistic(rows, steps = 400, rate = 0.8, decay = 0.002) {
-  const w = rows[0].x.map(() => 0);
-  for (let s = 0; s < steps; s++) {
-    const g = w.map(() => 0);
-    for (const r of rows) { const err = sigmoid(dot(w, r.x)) - r.missed; r.x.forEach((x, i) => { g[i] += err * x; }); }
-    w.forEach((_, i) => { w[i] -= rate * (g[i] / rows.length + (i ? decay * w[i] : 0)); });
-  }
-  return w;
-}
-const brier = (rows, guess) => mean(rows.map((r) => (guess(r) - r.missed) ** 2));
-/**
- * The slow part: learns from the last 120 days up to yesterday. What happens today can't change it,
- * so once a day is enough. The result is plain JSON and can be stored.
- */
-export function trainHabits(state, today) {
-  const yesterday = addDays(today, -1), start = addDays(today, -WINDOW);
-  const rows = state.quests.filter((q) => !q.archived).flatMap((q) => habitRows(q, state, start, yesterday)).sort(byDay);
-  const span = rows.length ? daysBetween(rows[0].day, today) : 0, misses = rows.filter((r) => r.missed).length;
-  if (span < MIN.habitDays || rows.length < MIN.habitSamples) return { day: today, status: 'insufficient', have: span, need: MIN.habitDays };
-  const cutDay = rows[Math.floor(rows.length * 0.7)].day, past = rows.filter((r) => r.day < cutDay), later = rows.filter((r) => r.day >= cutDay);
-  const varied = (rs) => rs.filter((r) => r.missed).length >= 3 && rs.filter((r) => !r.missed).length >= 3;
-  let status = 'average', improvement = 0;
-  if (misses >= 5 && varied(past)) {
-    const trial = trainLogistic(past), simple = brier(later, (r) => r.usual), model = brier(later, (r) => sigmoid(dot(trial, r.x)));
-    improvement = simple ? 1 - model / simple : 0;
-    if (model < simple) status = 'model';
-  }
-  return { day: today, status, improvement, samples: rows.length, weights: status === 'model' ? trainLogistic(rows) : null };
-}
-/** The quick part: applies what was learned to the quests still open today. */
-export function risksToday(trained, state, today) {
-  if (trained.status === 'insufficient') return [];
-  return state.quests.filter((q) => !q.archived && isDue(q, today) && !isDone(state, q.id, today)).flatMap((q) => {
-    const row = habitRows(q, state, addDays(today, -WINDOW), today).at(-1);
-    if (row?.day !== today) return [];
-    const chance = trained.weights ? sigmoid(dot(trained.weights, row.x)) : row.usual;
-    return chance >= 0.5 ? [{ questId: q.id, chance }] : [];
-  });
-}
-export function habitsAtRisk(state, today) { const trained = trainHabits(state, today); return { ...trained, risks: risksToday(trained, state, today) }; }

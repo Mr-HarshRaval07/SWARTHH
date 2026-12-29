@@ -2,7 +2,7 @@ import { CATEGORIES, CURRENCIES } from '../domain/budgetEngine.js';
 import { isDay, isMonth } from '../domain/dates.js';
 import { QUEST_TYPES } from '../domain/quests.js';
 
-export const VERSION = 3;
+export const VERSION = 4;
 export const THEMES = ['system', 'light', 'dark'];
 export const OPTIONS = {
   goal: { muscle: 'Build muscle', fat_loss: 'Lose fat', strength: 'Get stronger', active: 'Stay active' },
@@ -11,6 +11,12 @@ export const OPTIONS = {
   injuries: { knee: 'Knee', lower_back: 'Lower back', shoulder: 'Shoulder', wrist: 'Wrist', neck: 'Neck', elbow: 'Elbow', hip: 'Hip', ankle: 'Ankle' },
   equipment: { chair: 'Sturdy chair', bench: 'Bench', dumbbells: 'Dumbbells', band: 'Resistance band', step: 'Sturdy step' },
 };
+export const PERSON = {
+  focus: { body: 'Body and training', mind: 'Mind and learning', money: 'Money', routine: 'Daily routine' },
+  minutes: { 15: '15 min', 30: '30 min', 60: '1 hour', 90: '1.5 hours' },
+  style: { gentle: 'Gentle', direct: 'Direct' },
+};
+export const newPerson = () => ({ name: '', focus: null, minutes: 30, style: 'gentle', asked: false });
 export const LIMITS = { age: [13, 100], height: [100, 250], weight: [25, 350], daysPerWeek: [1, 6] };
 
 export const emptyState = (today, currency = 'INR') => ({
@@ -23,9 +29,17 @@ export const emptyState = (today, currency = 'INR') => ({
   ledger: [], bosses: {},
   // The day of the last backup file the user confirmed, and of the last "Later".
   backup: { last: null, snoozed: null },
+  person: newPerson(),
+  /** Days SWARTHH was open. Without this, a day nobody recorded would look like a day of missed habits. */
+  seen: {},
+  goals: [],
+  /** answers: what the user said about recommendations. times: chosen times by recommendation. notes: evening reviews saved on purpose. */
+  mind: { answers: [], times: {}, notes: {} },
+  /** Favourites and writing the user asked to keep. Moods are never stored. */
+  reset: { kit: [], notes: [], messages: [] },
 });
 /** Whether there is anything a person would mind losing. */
-export const hasData = (s) => s.quests.length + s.expenses.length + s.workoutLogs.length + s.ledger.length > 0 || s.profile !== null || s.settings.budget > 0;
+export const hasData = (s) => s.quests.length + s.expenses.length + s.workoutLogs.length + s.ledger.length + s.goals.length + s.reset.notes.length > 0 || s.profile !== null || s.settings.budget > 0;
 export const newId = () => crypto.randomUUID().slice(0, 13);
 
 const obj = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
@@ -40,6 +54,11 @@ const dayMap = (v, fix) => Object.fromEntries(Object.entries(obj(v)).filter(([k]
 const pastDay = (v, today) => (isDay(v) && v <= today ? v : null);
 const weekdays = (v) => [...new Set(list(v).filter((d) => whole(d, 1, 7)))].sort();
 
+const recId = (v) => typeof v === 'string' && /^[a-z]+(:[\w-]{1,80})?$/.test(v);
+export function cleanPerson(p) {
+  const pick = (k, fallback) => (Object.hasOwn(PERSON[k], p?.[k]) ? p[k] : fallback);
+  return { name: text(p?.name, 40), focus: pick('focus', null), minutes: Number(pick('minutes', 30)), style: pick('style', 'gentle'), asked: p?.asked === true };
+}
 export function cleanProfile(p) {
   if (!p || typeof p !== 'object') return null;
   const num = (k) => (within(p[k], ...LIMITS[k]) ? p[k] : null);
@@ -70,7 +89,7 @@ export function sanitize(raw, today) {
     settings: { currency: CURRENCIES.includes(s.currency) ? s.currency : 'INR', theme: THEMES.includes(s.theme) ? s.theme : 'system', budget: whole(s.budget, 0, 1e13) ? s.budget : 0, chime: s.chime === true },
     profile: cleanProfile(raw.profile),
     quests,
-    completions: Object.fromEntries(quests.map((q) => [q.id, dayMap(obj(raw.completions)[q.id], (c) => (c && typeof c === 'object' ? { done: c.done === true, ...(whole(c.minutes, 0, 1440) ? { minutes: c.minutes } : {}), ...(whole(c.count, 1, 200) ? { count: c.count } : {}) } : null))])),
+    completions: Object.fromEntries(quests.map((q) => [q.id, dayMap(obj(raw.completions)[q.id], (c) => (c && typeof c === 'object' ? { done: c.done === true, ...(whole(c.at, 0, 1439) ? { at: c.at } : {}), ...(whole(c.minutes, 0, 1440) ? { minutes: c.minutes } : {}), ...(whole(c.count, 1, 200) ? { count: c.count } : {}) } : null))])),
     surprises: dayMap(raw.surprises, (x) => x === true),
     timer: quests.some((q) => q.id === t?.questId) && within(t.elapsed, 0, 1e9) && (t.startedAt === null || Number.isFinite(t.startedAt)) ? { questId: t.questId, startedAt: t.startedAt, elapsed: t.elapsed } : null,
     workout: w && isDay(w.day) && (cleanPlan(w.plan).length || list(w.swaps).length) ? { day: w.day, title: text(w.title, 60), plan: cleanPlan(w.plan), sets: list(w.sets).filter(cleanSet), swaps: list(w.swaps).filter((x) => idOk(x?.out)).map((x) => ({ out: x.out, in: idOk(x.in) ? x.in : null, joints: list(x.joints).filter((j) => Object.hasOwn(OPTIONS.injuries, j)) })) } : null,
@@ -86,6 +105,21 @@ export function sanitize(raw, today) {
     ledger: uniqueBy(list(raw.ledger).filter((e) => idOk(e?.id) && isDay(e.day) && isDay(e.ref) && whole(e.xp, -1000, 1000) && ['workout', 'reading', 'meditation', 'habit', 'surprise', 'budget', 'boss'].includes(e.source))
       .map(({ id, day, source, ref, xp }) => ({ id, day, source, ref, xp }))),
     bosses: dayMap(raw.bosses, (b) => (whole(b?.hp, 1, 10_000) ? { hp: b.hp, locked: b.locked === true } : null)),
+    person: cleanPerson(raw.person), seen: dayMap(raw.seen, (x) => x === true),
+    goals: uniqueBy(list(raw.goals).filter((g) => idOk(g?.id) && text(g.name, 80) && isDay(g.start)).map((g) => ({
+      id: g.id, name: text(g.name, 80), focus: Object.hasOwn(PERSON.focus, g.focus) ? g.focus : 'routine', start: g.start, due: isDay(g.due) && g.due >= g.start ? g.due : null, minutes: whole(g.minutes, 5, 180) ? g.minutes : 20,
+      stages: uniqueBy(list(g.stages).filter((x) => idOk(x?.id) && text(x.name, 100)).slice(0, 20).map((x) => ({ id: x.id, name: text(x.name, 100), done: isDay(x.done) ? x.done : null }))), closed: isDay(g.closed) ? g.closed : null,
+    })).filter((g) => g.stages.length)),
+    mind: {
+      answers: list(raw.mind?.answers).filter((a) => recId(a?.id) && isDay(a.day) && ['later', 'wrong'].includes(a.answer)).slice(-200).map(({ id, day, answer }) => ({ id, day, answer })),
+      times: Object.fromEntries(Object.entries(obj(raw.mind?.times)).filter(([k, v]) => recId(k) && isTime(v))),
+      notes: dayMap(raw.mind?.notes, (n) => { const note = { good: text(n?.good, 300), hard: text(n?.hard, 300), next: text(n?.next, 120) }; return note.good || note.hard || note.next ? note : null; }),
+    },
+    reset: {
+      kit: [...new Set(list(raw.reset?.kit).filter((k) => typeof k === 'string' && /^[a-z0-9-]{1,40}$/.test(k)))],
+      notes: uniqueBy(list(raw.reset?.notes).filter((n) => idOk(n?.id) && isDay(n.day) && text(n.text, 5000)).map((n) => ({ id: n.id, day: n.day, text: text(n.text, 5000) }))),
+      messages: uniqueBy(list(raw.reset?.messages).filter((n) => idOk(n?.id) && text(n.text, 200)).slice(0, 30).map((n) => ({ id: n.id, text: text(n.text, 200) }))),
+    },
     backup: { last: pastDay(raw.backup?.last, today), snoozed: pastDay(raw.backup?.snoozed, today) },
   };
 }

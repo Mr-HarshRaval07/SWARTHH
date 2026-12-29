@@ -4,7 +4,7 @@ import { ALL, TODAY, done, expense, quest, state } from './helpers.mjs';
 import { EXERCISES } from '../site/js/data/exercises.js';
 import { demoState } from '../site/js/data/demo.js';
 import { filterExercises, nextWorkout } from '../site/js/domain/workoutFilter.js';
-import { categoryModel, forecastMonth, habitsAtRisk, suggestCategory, unusualExpenses } from '../site/js/domain/mlModels.js';
+import { categoryModel, suggestCategory, unusualExpenses } from '../site/js/domain/mlModels.js';
 import { fold, toCsv, toIcs } from '../site/js/domain/exporters.js';
 import { addDays } from '../site/js/domain/dates.js';
 import { OPTIONS, sanitize } from '../site/js/storage/schema.js';
@@ -44,28 +44,11 @@ test('category: falls back when it cannot beat the most common guess', () => {
   const m = categoryModel(Array.from({ length: 40 }, (_, i) => expense(`e${i}`, addDays('2026-10-01', i), 100, { note: `word${String.fromCharCode(97 + i % 26)}${String.fromCharCode(97 + i / 26)}` })));
   assert.equal(m.status, 'average'); assert.equal(suggestCategory(m, 'anything').status, 'average');
 });
-test('forecast: all three states, and a model only when it wins', () => {
-  const spend = (days, f) => state({ expenses: Array.from({ length: days }, (_, i) => { const d = addDays(TODAY, i - days); return expense(`e${i}`, d, f(d, i)); }) });
-  assert.equal(forecastMonth(spend(3, () => 100), TODAY).status, 'insufficient');
-  assert.equal(forecastMonth(spend(10, () => 100), TODAY).reason, 'learning');
-  assert.equal(forecastMonth(spend(40, () => 10000), TODAY).status, 'average');
-  const early = forecastMonth(spend(75, (d) => (Number(d.slice(8)) <= 5 ? 90000 : 5000)), TODAY);
-  assert.equal(early.status, 'model'); assert.ok(early.improvement > 0);
-});
 test('unusual: flags a real outlier, not steady prices', () => {
   const list = Array.from({ length: 40 }, (_, i) => expense(`e${i}`, addDays('2026-10-01', i), [900, 1000, 1100, 1050][i % 4]));
   assert.equal(unusualExpenses(list.slice(0, 29)).status, 'insufficient'); assert.equal(unusualExpenses(list).flags.size, 0);
   assert.deepEqual([...unusualExpenses([...list, expense('big', '2026-12-01', 9000)]).flags.keys()], ['big']);
 });
-test('habit risk: insufficient, then never a model unless it beats the average', () => {
-  assert.equal(habitsAtRisk(state({ quests: [quest('a', { schedule: [{ from: '2026-12-25', days: ALL }] })] }), TODAY).status, 'insufficient');
-  const from = '2026-10-01', days = Array.from({ length: 90 }, (_, i) => addDays(from, i)), a = quest('a', { schedule: [{ from, days: ALL }] });
-  const perfect = habitsAtRisk(state({ quests: [a], completions: { a: done(...days) } }), TODAY);
-  assert.equal(perfect.status, 'average'); assert.equal(perfect.risks.length, 0);
-  const weekends = habitsAtRisk(state({ quests: [a], completions: { a: done(...days.filter((d) => ![0, 6].includes(new Date(`${d}T12:00`).getDay()))) } }), '2026-12-26');
-  assert.equal(weekends.status, 'model'); assert.equal(weekends.risks.length, 1);
-});
-
 test('.ics: weekly rule, alarm, escaping, CRLF and byte-safe folding', () => {
   const ics = toIcs([quest('a', { name: 'Read, then; rest', reminder: '07:30', schedule: [{ from: '2026-12-01', days: [1, 5] }] }), quest('b')], TODAY, new Date(Date.UTC(2026, 11, 30, 1, 2, 3)));
   for (const line of ['DTSTART:20270101T073000', 'RRULE:FREQ=WEEKLY;BYDAY=MO,FR', 'SUMMARY:Read\\, then\\; rest', 'DTSTAMP:20261230T010203Z', 'BEGIN:VALARM']) assert.ok(ics.includes(`${line}\r\n`), line);
@@ -88,7 +71,7 @@ test('demo data passes validation unchanged and repeats exactly', () => {
 });
 test('the first draft\'s data is upgraded without free XP', async () => {
   const { store } = await open(JSON.stringify({ habits: [{ id: 'h', name: 'Read', days: ALL, done: ['2026-12-29'] }], expenses: [{ id: 'e', amount: 500, category: 'Food', note: '', day: '2026-12-29' }], budget: 9000, currency: '$' }));
-  assert.equal(store.state.version, 3); assert.equal(store.state.settings.currency, 'USD'); assert.equal(store.state.quests[0].schedule[0].from, '2026-12-29'); assert.equal(store.state.expenses.length, 1);
+  assert.equal(store.state.version, 4); assert.equal(store.state.settings.currency, 'USD'); assert.equal(store.state.quests[0].schedule[0].from, '2026-12-29'); assert.equal(store.state.expenses.length, 1);
 });
 test('unreadable data stays where it is until the user chooses, and newer data is never overwritten', async () => {
   const broken = await open('{oops');
@@ -109,7 +92,7 @@ test('backups round-trip; bad files are refused and bad records dropped', async 
   await store.replace({ ...demoState(TODAY, 'INR'), demo: false });
   assert.deepEqual(store.parseBackup(store.exportJson()), { ...store.state, backup: { last: TODAY, snoozed: null } });
   for (const bad of ['nope', '[]', '{"a":1}', 'null', '{"version":99}']) assert.throws(() => store.parseBackup(bad), DataError, bad);
-  assert.equal(sanitize({ version: 3, quests: [null, { id: '__proto__', name: 'x', type: 'habit' }], expenses: [{ id: 'a', amount: -1, day: TODAY }] }, TODAY).expenses.length, 0);
+  assert.equal(sanitize({ version: 4, quests: [null, { id: '__proto__', name: 'x', type: 'habit' }], expenses: [{ id: 'a', amount: -1, day: TODAY }] }, TODAY).expenses.length, 0);
   assert.throws(() => migrate({ version: 1, habits: 'x' }, TODAY), DataError);
 });
 test('the cloud adapter is an honest stub', async () => { await assert.rejects(new FirestoreAdapter().load(), /not set up/); });

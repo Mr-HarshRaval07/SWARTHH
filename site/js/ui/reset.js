@@ -1,0 +1,90 @@
+import { newId } from '../storage/schema.js';
+import { ALL, AWAY, EXERCISES, GAMES, KIND_WORDS, MOODS, PROMPTS, SUPPORT, find, soundsUrgent, suggestions } from '../reset/content.js';
+import { bubbles } from '../reset/games/bubbles.js';
+import { firefly } from '../reset/games/firefly.js';
+import { sorting } from '../reset/games/sorting.js';
+import { tree } from '../reset/games/tree.js';
+import { zen } from '../reset/games/zen.js';
+import { $, ICON, button, countdown, dayText, esc } from './common.js';
+
+const PLAY = { bubbles, firefly, zen, sorting, tree };
+/** Choices live only here, in memory. A mood is never written to storage. */
+const now = { mood: null, support: null, open: false };
+export function choose(values) { Object.assign(now, values); }
+
+export const HELP = `<p><strong>If you might hurt yourself, or you are in danger, please get help from a person right now.</strong></p>
+  <ul class="plain"><li><a class="btn" href="tel:112">Call 112</a> <span class="small">Emergency number in India</span></li><li><a class="btn" href="tel:14416">Call 14416</a> <span class="small">Tele-MANAS, free mental health support in India, day and night</span></li></ul>
+  <p class="small">In another country, call your local emergency number. If you can, stay near someone you trust and tell them how bad it is.</p>`;
+const heart = (kit, id) => `<button type="button" class="icon heart" data-do="keep" data-id="${id}" data-k="keep${id}" aria-pressed="${kit.includes(id)}" aria-label="${kit.includes(id) ? 'Remove from' : 'Add to'} My Reset Kit: ${esc(find(id).name)}">${ICON.heart}</button>`;
+const tile = (g) => `<li><button type="button" class="tile" data-do="resetOpen" data-id="${g.id}"><img src="art/${g.art}.svg" alt="" width="320" height="400"><span class="play">${ICON.play}</span><span class="caption"><strong>${g.name}</strong><span>${g.line}</span></span></button></li>`;
+const row = (x, kit) => `<li class="row"><button type="button" class="grow plainrow" data-do="${x.kind === 'away' ? 'resetAway' : 'resetOpen'}" data-id="${x.id}"><strong>${esc(x.name)}</strong><br><span class="muted small">${esc(x.line)}</span></button>${heart(kit, x.id)}</li>`;
+const withKind = (list) => list.map((x) => find(x.id));
+
+export function resetScreen({ state, today }) {
+  const { kit, notes, messages } = state.reset, offered = now.support ? suggestions(now.support, now.mood).map(find) : [];
+  return `<section class="scene full" style="--art:url(art/reset.svg)"><div class="scene-text"><p class="eyebrow">${ICON.reset} RESET</p><h1>Need a moment for yourself?</h1><p>You don't have to be productive right now. Let's help you feel a little better first.</p>
+      <p class="small">Nothing here gives points, and nothing you choose here is saved unless you ask.</p></div></section>
+  <section class="card stack full"><h2>How are you feeling? <span class="muted small">Optional</span></h2><div class="chips" role="group" aria-label="Mood">${Object.entries(MOODS).map(([id, name]) => `<button type="button" class="btn" data-do="resetMood" data-id="${id}" data-k="mood${id}" aria-pressed="${now.mood === id}">${name}</button>`).join('')}</div>
+      ${now.mood ? `<p>${KIND_WORDS[now.mood]}</p>` : ''}
+      <h2>What would help?</h2><div class="chips" role="group" aria-label="Support">${Object.entries(SUPPORT).map(([id, name]) => `<button type="button" class="btn" data-do="resetSupport" data-id="${id}" data-k="sup${id}" aria-pressed="${now.support === id}">${name}</button>`).join('')}</div>
+      ${offered.length ? `<ul class="plain" id="offered">${offered.slice(0, 4).map((x) => row(x, kit)).join('')}</ul>` : ''}</section>
+  <section class="stack full"><h2>Play</h2><ul class="tiles">${GAMES.map(tile).join('')}</ul></section>
+  <div class="stack column"><section class="card stack"><h2>Relax</h2><ul class="plain">${withKind(EXERCISES).map((x) => row(x, kit)).join('')}</ul><p class="muted small">Simple exercises for a calm minute. They aren't medical treatment.</p></section>
+    <section class="card stack"><h2>Let it out</h2><p>${PROMPTS.out.line} Closing the page erases it, unless you choose to keep it.</p><div class="row wrap start">${button('Write', 'resetWrite', { data: { id: 'out' } })}${button('Help me figure it out', 'resetWrite', { data: { id: 'figure' } })}</div></section></div>
+  <div class="stack column"><section class="card stack"><h2>Step away</h2><ul class="plain">${withKind(AWAY).map((x) => row(x, kit)).join('')}</ul></section>
+    <section class="card stack" id="kit"><h2>My Reset Kit</h2>${kit.length || messages.length ? `<ul class="plain">${kit.map(find).filter(Boolean).map((x) => row(x, kit)).join('')}${messages.map((m) => `<li class="row"><p class="grow">“${esc(m.text)}”</p><button class="link" data-do="resetDropMessage" data-id="${esc(m.id)}" aria-label="Remove message">Remove</button></li>`).join('')}</ul>` : '<p class="muted">Tap a heart to keep what helps you here.</p>'}<div>${button('Add a comforting message', 'resetMessage')}</div>
+      ${notes.length ? `<details id="kept-notes"><summary>Writing you kept (${notes.length})</summary><ul class="plain">${notes.toReversed().map((x) => `<li class="stack tight"><p class="muted small">${dayText(x.day, today)}</p><p class="prose">${esc(x.text)}</p><div>${button('Delete', 'resetDropNote', { data: { id: x.id }, cls: 'danger' })}</div></li>`).join('')}</ul></details>` : ''}</section></div>
+  <details class="card full" id="help"><summary>Need help from a person now?</summary>${HELP}</details>
+  <p class="muted small full">RESET can't diagnose or treat anything. If this has lasted a while, a doctor, a counsellor or someone you trust can help.</p>`;
+}
+
+// ---- The full-screen place where games, exercises and writing happen ----
+const stage = $('#stage');
+let stop = null, after = null;
+// The browser reports a close a moment later. If something new is open by then, it must be left alone.
+stage.addEventListener('close', () => { if (stage.open) return; stop?.(); stop = null; stage.innerHTML = ''; const f = after; after = null; f?.(); });
+function openStage(name, body, cls, then) {
+  stop?.(); stop = null; stage.className = cls; stage.setAttribute('aria-label', name); after = then;
+  stage.innerHTML = `<header class="row"><h2>${name}</h2><button type="button" class="btn" data-close>Stop</button></header>${body}`;
+  $('[data-close]', stage).onclick = () => stage.close(); stage.showModal();
+}
+export function play(id, then) {
+  const g = GAMES.find((x) => x.id === id);
+  openStage(g.name, `<div class="play-space"></div><p class="small hint-line">${g.help}</p>`, 'game', then);
+  stop = PLAY[id]($('.play-space', stage));
+}
+export function guide(id, then) {
+  const x = EXERCISES.find((e) => e.id === id), steps = x.steps ?? Array.from({ length: x.rounds }, () => x.breath).flat();
+  openStage(x.name, `<div class="guide"><div class="breath ${x.breath ? '' : 'still'}" aria-hidden="true"></div><p class="step" role="status"></p><p class="num muted" data-left aria-hidden="true"></p>${x.note ? `<p class="small muted">${x.note}</p>` : ''}</div><div class="tools"><button type="button" class="btn" data-pause>Pause</button><button type="button" class="btn" data-skip>${x.breath ? 'Finish' : 'Next'}</button></div>`, 'guide-stage', then);
+  let at = 0, left = steps[0][1] * 1000, last = Date.now(), paused = false;
+  const step = $('.step', stage), time = $('[data-left]', stage), orb = $('.breath', stage), pause = $('[data-pause]', stage);
+  const show = () => { step.textContent = steps[at][0]; if (x.breath) { orb.style.transitionDuration = `${steps[at][1]}s`; orb.classList.toggle('in', at % 2 === 0); } };
+  function next() {
+    at++;
+    if (at < steps.length) { left = steps[at][1] * 1000; show(); return; }
+    clearInterval(timer); step.textContent = 'That was all. Stay as long as you like.'; time.textContent = ''; $('.tools', stage).remove(); orb.classList.remove('in');
+  }
+  const timer = setInterval(() => { const t = Date.now(); if (!paused) left -= t - last; last = t; if (left <= 0) next(); if (at < steps.length) time.textContent = x.breath ? Math.max(1, Math.ceil(left / 1000)) : countdown(left); }, 200);
+  pause.onclick = () => { paused = !paused; pause.textContent = paused ? 'Continue' : 'Pause'; if (paused) orb.classList.remove('in'); else show(); };
+  $('[data-skip]', stage).onclick = () => { if (x.breath) at = steps.length; next(); };
+  stop = () => clearInterval(timer); requestAnimationFrame(show);
+}
+export function write(id, { save, then }) {
+  const p = PROMPTS[id];
+  openStage(p.title, `<div class="write stack"><p>${p.line} <strong>Nothing is saved unless you tap Keep.</strong></p>${p.ask.map((q, i) => `<label class="field"><span>${q}</span><textarea rows="${id === 'out' ? 4 : 3}" data-i="${i}" autocomplete="off"></textarea></label>`).join('')}<section class="card alert stack" id="urgent" hidden>${HELP}<p class="small">Some words here suggested you may be in danger. This was noticed on this device only, and nobody was told.</p></section>
+    <div class="row wrap start"><button type="button" class="btn accent" data-letgo>Let it go</button><button type="button" class="btn" data-keepnote>Keep it on this device</button></div><p class="small muted">Kept writing is stored on this device without a password, and it is part of your backup files. You can delete it at any time.</p></div>`, 'writing', then);
+  const boxes = [...stage.querySelectorAll('textarea')], text = () => boxes.map((b) => (b.value.trim() ? `${p.ask[b.dataset.i]}\n${b.value.trim()}` : '')).filter(Boolean).join('\n\n');
+  const check = () => { $('#urgent', stage).hidden = !soundsUrgent(boxes.map((b) => b.value).join('\n')); };
+  stage.oninput = check; stop = () => { stage.oninput = null; };
+  $('[data-keepnote]', stage).onclick = () => { const t = text(); if (!t) { boxes[0].focus(); return; } save({ id: newId(), text: t }); stage.close(); };
+  $('[data-letgo]', stage).onclick = () => { boxes.forEach((b) => { b.value = ''; }); stage.close(); };
+}
+/** An optional goodbye. Closing it any way is fine, and the answer is not stored. */
+export function gentleReturn({ go }) {
+  openStage('Back again', `<div class="guide"><p class="step">How do you feel now?</p><div class="chips" role="group" aria-label="How you feel"><button type="button" class="btn" data-feel="better">I feel a little better</button><button type="button" class="btn" data-feel="same">No difference</button><button type="button" class="btn" data-feel="worse">I feel worse</button><button type="button" class="btn" data-feel="skip">I don't want to answer</button></div><div class="stack" data-answer></div>
+    <div class="tools"><button type="button" class="btn accent" data-go="today">Continue my day</button><button type="button" class="btn" data-go="reset">Take more time</button><button type="button" class="btn" data-go="done">Done for today</button></div></div>`, 'guide-stage', null);
+  const words = { better: "Good. You don't need to do anything with that.", same: "That's okay. Some moments don't change quickly.", worse: "Thank you for being honest. Be kind to yourself now, and consider talking to someone you trust.", skip: 'No problem at all.' };
+  stage.querySelectorAll('[data-feel]').forEach((b) => { b.onclick = () => { $('[data-answer]', stage).innerHTML = `<p role="status">${words[b.dataset.feel]}</p>${b.dataset.feel === 'worse' ? `<div class="card alert stack">${HELP}</div>` : ''}`; }; });
+  stage.querySelectorAll('[data-go]').forEach((b) => { b.onclick = () => { stage.close(); go(b.dataset.go); }; });
+}
+export const inKit = (id) => ALL.some((x) => x.id === id);

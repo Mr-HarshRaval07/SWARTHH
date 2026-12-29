@@ -6,10 +6,10 @@ import { burnText } from './today.js';
 
 function forecastCard({ state, cash, forecast }) {
   const f = forecast, pct = Math.round(f.improvement * 100), over = state.settings.budget && f.value > state.settings.budget;
-  const why = { model: `Closer than a simple average when tested on your past weeks${pct >= 1 ? `, by ${pct}%` : ''}.`,
-    average: f.reason === 'learning' ? `The trained model starts at ${f.need} days. You have ${f.have}.` : 'The trained model did no better than an average on your past weeks, so the average is used.',
+  const why = { model: `Closer than your plain average when tested on past months${pct >= 1 ? `, by ${pct}%` : ''}.`,
+    average: f.reason === 'few' ? `At your current spending rate. The trained model needs ${f.need} finished months, and you have ${f.have}.` : 'At your current spending rate. The trained model did no better than this on your past months, so it is not used.',
     insufficient: `Needs ${f.need} days of expenses. You have ${f.have}.` }[f.status];
-  return `<section class="card stack"><div class="row wrap"><h2>Month-end forecast</h2>${badge(f.status)}</div>${f.status === 'insufficient' ? '' : `<p class="total num ${over ? 'over' : ''}">${cash(f.value)}</p>${state.settings.budget ? `<p>${over ? `${cash(f.value - state.settings.budget)} over budget` : `${cash(state.settings.budget - f.value)} under budget`}</p>` : ''}`}<p class="muted small">${why}</p></section>`;
+  return `<section class="card stack"><div class="row wrap"><h2>Month-end forecast</h2>${badge(f.status)}</div>${f.status === 'insufficient' ? '' : `<p class="total num ${over ? 'over' : ''}">${cash(f.value)}</p>${state.settings.budget ? `<p>${over ? `${cash(f.value - state.settings.budget)} over budget` : `${cash(state.settings.budget - f.value)} under budget`}</p>` : ''}`}${f.error ? `<p class="small">In past months this was typically off by about ${cash(f.error)} at this point.</p>` : ''}<p class="muted small">${why}${f.status === 'insufficient' ? '' : ' It is an estimate, and your budget rules never depend on it.'}</p></section>`;
 }
 function billsCard({ state, today, cash }) {
   const bills = billsIn(state, monthOf(today));

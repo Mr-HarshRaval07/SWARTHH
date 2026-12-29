@@ -4,8 +4,13 @@ import { amountLocale, defaultCurrency, money } from './domain/budgetEngine.js';
 import { pendingBills } from './domain/bills.js';
 import { addMonths, dayKey, monthOf } from './domain/dates.js';
 import { toCsv, toIcs } from './domain/exporters.js';
-import { categoryModel, forecastMonth, risksToday, trainHabits, unusualExpenses } from './domain/mlModels.js';
-import { addCount, isDone, isDue, knowsDays, restore, setCompletion } from './domain/quests.js';
+import { categoryModel, unusualExpenses } from './domain/mlModels.js';
+import { forecastMonth } from './domain/financeEngine.js';
+import { createModels } from './ml/service.js';
+import { answer, outlooksFor, recommend } from './mind/orchestrator.js';
+import { weeklyReview } from './mind/review.js';
+import { find as resetItem } from './reset/content.js';
+import { addCount, isDone, isDue, knowsDays, restore, setCompletion, stampTimes } from './domain/quests.js';
 import { waiting } from './domain/reminders.js';
 import { backupStatus } from './domain/backup.js';
 import { streaks } from './domain/streakEngine.js';
@@ -14,17 +19,24 @@ import { canFinish, nextWorkout } from './domain/workoutFilter.js';
 import { bossView } from './domain/bossEngine.js';
 import { XP, progress } from './domain/xpEngine.js';
 import { LocalStorageAdapter } from './storage/adapters.js';
-import { emptyState, newId } from './storage/schema.js';
+import { emptyState, hasData, newId } from './storage/schema.js';
 import { createStore } from './storage/store.js';
 import { createApp } from './pwa.js';
 import { saveFile } from './ui/files.js';
 import { copiesCard, recoveryScreen } from './ui/recovery.js';
-import { $, ICON, LOGO, button, countdown, esc, memo } from './ui/common.js';
+import { emblem, wordmark } from './ui/logo.js';
+import { goalsScreen } from './ui/goals.js';
+import { healthScreen } from './ui/health.js';
+import { mindScreen } from './ui/mind.js';
+import { modelsScreen } from './ui/models.js';
+import { welcomeScreen } from './ui/welcome.js';
+import { choose, gentleReturn, guide, play, resetScreen, write } from './ui/reset.js';
+import { $, ICON, button, countdown, esc, memo } from './ui/common.js';
 import { celebrate, enter, floatXp, hitBoss, pop, settle, snapshot } from './ui/effects.js';
 import { moneyScreen } from './ui/money.js';
 import { profileScreen } from './ui/profile.js';
 import { questsScreen } from './ui/quests.js';
-import { NUTRITION, billSheet, budgetSheet, confirmSheet, expenseSheet, nutritionSheet, profileSheet, questSheet } from './ui/sheets.js';
+import { NUTRITION, billSheet, budgetSheet, confirmSheet, expenseSheet, goalSheet, messageSheet, nutritionSheet, personSheet, profileSheet, questSheet, reflectSheet, timeSheet } from './ui/sheets.js';
 import { todayScreen } from './ui/today.js';
 import { trainScreen } from './ui/train.js';
 
@@ -38,32 +50,24 @@ function safeStorage() { try { const s = DEMO ? globalThis.sessionStorage : glob
  */
 const DEMO = new URLSearchParams(location.search).has('demo'), KEY = DEMO ? 'swarthh-demo' : 'kept';
 const storage = safeStorage();
-const store = createStore({ adapter: new LocalStorageAdapter(storage, KEY), today, firstState: (day) => (DEMO ? demoState(day, homeCurrency) : emptyState(day, homeCurrency)) });
+let started = false;
+const store = createStore({ adapter: new LocalStorageAdapter(storage, KEY), today, firstState: (day) => (DEMO ? demoState(day, homeCurrency) : emptyState(day, homeCurrency)), finish: (before, after) => stampTimes(before, after, today(), minutesNow()) });
 
-const SCREENS = { today: ['Today', todayScreen], train: ['Train', trainScreen], quests: ['Quests', questsScreen], money: ['Money', moneyScreen], profile: ['Profile', profileScreen] };
+/** `side` screens are in the sidebar on wide screens only. Phones reach them from Today and the header. `null` has no tab. */
+const SCREENS = { today: ['Today', todayScreen], quests: ['Quests', questsScreen], train: ['Train', trainScreen], money: ['Money', moneyScreen], goals: ['Goals', goalsScreen, 'side'], reset: ['RESET', resetScreen], profile: ['Profile', profileScreen, 'side'], mind: ['MIND', mindScreen, null], health: ['Health', healthScreen, null], models: ['Models', modelsScreen, null] };
 const main = $('#main'), toast = $('#toast');
 let month = monthOf(today()), rest = null;
+function minutesNow() { return new Date().getHours() * 60 + new Date().getMinutes(); }
 const tab = () => (Object.hasOwn(SCREENS, location.hash.slice(1)) ? location.hash.slice(1) : 'today');
-const minutesNow = () => new Date().getHours() * 60 + new Date().getMinutes();
 
 // Streaks and models depend on few fields, so ticking a habit doesn't retrain the expense models.
 const getStreaks = memo((quests, completions, day) => streaks({ quests, completions }, day));
-/** Learned at most once a day and kept outside the main data, so opening the page again doesn't train again. */
-const TRAINED = `${KEY}-trained`;
-let trained = null;
-function trainedFor(day) {
-  if (trained?.day === day) return trained;
-  try { trained = JSON.parse(storage.getItem(TRAINED)); } catch { trained = null; }
-  if (trained?.day !== day || !trained.status) {
-    trained = trainHabits(store.state, day);
-    try { storage.setItem(TRAINED, JSON.stringify(trained)); } catch { /* it is only a cache */ }
-  }
-  return trained;
-}
-function forgetTraining() { trained = null; try { storage.removeItem(TRAINED); } catch { /* nothing to forget */ } }
-const getRisk = memo((quests, completions, day) => { const t = trainedFor(day); return { ...t, risks: risksToday(t, { quests, completions }, day) }; });
+/** Trained parameters live beside the data under their own key, and training happens in the background. */
+const models = createModels({ storage, key: `${KEY}-models`, onChange: () => { if (started && !store.locked && ['today', 'money', 'models'].includes(tab())) render(); } });
+const getOutlooks = memo((quests, completions, seen, model, day, part) => outlooksFor(store.state, model, day, part));
+const getReview = memo((quests, completions, expenses, workoutLogs, mind, day) => weeklyReview(store.state, day));
 const getModel = memo(categoryModel), getUnusual = memo(unusualExpenses);
-const getForecast = memo((expenses, bills, budget, day) => forecastMonth({ expenses, bills, settings: { budget } }, day));
+const getForecast = memo((expenses, bills, budget, model, day) => forecastMonth({ expenses, bills, settings: { budget } }, day, model));
 
 function context() {
   const { state } = store, day = today();
@@ -71,8 +75,12 @@ function context() {
     state, today: day, now: Date.now(), nowMinutes: minutesNow(), month,
     cash: (n) => esc(money(n, state.settings.currency, navigator.language)),
     get streaks() { return getStreaks(state.quests, state.completions, day); },
-    get risk() { return getRisk(state.quests, state.completions, day); },
-    get forecast() { return getForecast(state.expenses, state.bills, state.settings.budget, day); },
+    models,
+    // The outlook only changes with the part of the day, not with every minute.
+    get outlooks() { const now = minutesNow(); return getOutlooks(state.quests, state.completions, state.seen, models.current?.habit, day, now < 720 ? 0 : now < 1020 ? 720 : 1020); },
+    get forecast() { return getForecast(state.expenses, state.bills, state.settings.budget, models.current?.budget, day); },
+    get review() { return getReview(state.quests, state.completions, state.expenses, state.workoutLogs, state.mind, day); },
+    get mind() { return recommend({ state, today: day, nowMinutes: minutesNow(), streaks: this.streaks, outlooks: this.outlooks, forecast: this.forecast, cash: (n) => money(n, state.settings.currency, navigator.language) }); },
     get unusual() { return getUnusual(state.expenses); },
     get storageSize() { return `${Math.ceil((store.original()?.length ?? 0) / 1024)} KB`; },
     get copies() { return copiesCard(store.copies()); },
@@ -88,6 +96,14 @@ function notices() {
     + (app.update === 'reload' ? bar('SWARTHH was updated in another tab.', button('Reload', 'applyUpdate', { cls: 'accent' })) : '')
     + (app.online ? '' : bar("You're offline. Everything here still works and is saved on this device."));
 }
+const dark = () => document.documentElement.dataset.theme === 'dark';
+/** Name, day/night switch and profile. On wide screens the name is in the sidebar instead. */
+function topbar() {
+  const name = store.state.person.name, night = dark();
+  return `<div class="topbar full"><a href="#today" class="home" aria-label="SWARTHH, go to Today">${wordmark}</a><span class="grow"></span><button type="button" class="icon round" data-do="theme" data-k="theme" aria-label="${night ? 'Switch to day mode' : 'Switch to night mode'}" title="${night ? 'Day mode' : 'Night mode'}">${night ? ICON.sun : ICON.moon}</button><a class="icon round avatar" href="#profile" aria-label="Profile">${name ? esc([...name][0].toUpperCase()) : ICON.profile}</a></div>`;
+}
+/** A first visit, before anything exists. */
+const isNew = () => !DEMO && !store.state.person.asked && !hasData(store.state);
 const darkMode = matchMedia('(prefers-color-scheme: dark)');
 function render() {
   const { state } = store, current = tab(), same = main.dataset.tab === current;
@@ -96,7 +112,9 @@ function render() {
   const open = new Set([...main.querySelectorAll('details[open]')].map((d) => d.id)), typed = new Map([...main.querySelectorAll('[data-keep]')].map((i) => [i.id, i.value]));
   const before = same ? snapshot(main) : null;
   if (store.locked) { main.innerHTML = recoveryScreen(store.locked); main.dataset.tab = 'locked'; $('#tabs').innerHTML = ''; document.title = 'SWARTHH'; return; }
-  main.innerHTML = notices() + SCREENS[current][1](context());
+  const first = current === 'today' && isNew();
+  main.classList.toggle('first', first);
+  main.innerHTML = notices() + topbar() + (first ? welcomeScreen() : SCREENS[current][1](context()));
   if (same) {
     main.querySelectorAll('details').forEach((d) => { d.open = open.has(d.id); });
     main.querySelectorAll('[data-keep]').forEach((i) => { if (typed.has(i.id)) i.value = typed.get(i.id); });
@@ -105,12 +123,13 @@ function render() {
   main.dataset.tab = current;
   settle(main, before);
   if (!same) enter(main);
-  $('#tabs').innerHTML = `<p class="brand">${LOGO}<span>Riseward</span></p>` + Object.entries(SCREENS).map(([id, [name]]) => `<a href="#${id}" ${id === current ? 'aria-current="page"' : ''}>${ICON[id]}<span>${name}</span></a>`).join('');
+  $('#tabs').innerHTML = `<p class="brand">${emblem}${wordmark}</p>` + Object.entries(SCREENS).filter(([, x]) => x[2] !== null).map(([id, [name, , side]]) => `<a href="#${id}" class="${side ?? ''}" ${id === current ? 'aria-current="page"' : ''}>${ICON[id]}<span>${name}</span></a>`).join('')
+    + `<p class="net"><span class="${app.online ? 'on' : 'off'}">${app.online ? 'Online' : 'Offline'}</span>${app.online ? 'Saved on this device' : 'Changes saved on this device'}</p>`;
   showTitle();
 }
 function showTitle() {
   const n = waiting(store.state, today(), minutesNow()).length;
-  document.title = `${n ? `(${n}) ` : ''}${SCREENS[tab()][0]} · Riseward`;
+  document.title = `${n ? `(${n}) ` : ''}${SCREENS[tab()][0]} · SWARTHH`;
 }
 
 // ---- Messages, undo and sound ----
@@ -129,8 +148,7 @@ function undoable(change, label, more = '') { const entry = store.act(change, la
 function undo(entry) { say(store.undo(entry) ?? `Undone: ${entry.label}`); }
 /** Big swaps can't be undone piece by piece, so they keep a safety copy instead. */
 function swap(next, reason, message) {
-  forgetTraining();
-  try { quietly(() => store.replace(next, reason)); say(message); return true; } catch (error) { say(error.message); return false; }
+  try { quietly(() => store.replace(next, reason)); models.forget(); models.refresh(store.state, today()); say(message); return true; } catch (error) { say(error.message); return false; }
 }
 let audio;
 function chime() {
@@ -159,8 +177,14 @@ async function saveForSure(name, text) {
     $('#sheet').addEventListener('close', () => done(yes), { once: true });
   });
 }
+/** After RESET: an optional question, then wherever the user wants to go. */
+function comeBack() { gentleReturn({ go: (to) => { choose({ mood: null, support: null }); if (to === 'today') location.hash = 'today'; else if (to === 'done') say('Take care. Everything here can wait until tomorrow.'); render(); } }); }
+/** MIND and RESET keep small lists instead of records, so their Undo puts back just that part. */
+function undoMind(change, message) { const { mind, reset } = store.state; store.update(change); const after = store.state; say(message, () => { if (store.state.mind !== after.mind || store.state.reset !== after.reset) return say("That changed again since, so it can't be undone."); store.update((s) => ({ ...s, mind, reset })); say('Undone.'); }); }
+/** Remembers that SWARTHH was open today, so habits left undone count as missed and other days don't. */
+function markSeen() { const day = today(); if (!store.locked && !store.state.seen[day]) store.update((s) => ({ ...s, seen: { ...s.seen, [day]: true } })); }
 let originalSaved = false;
-function recover(next, message) { try { quietly(() => store.recover(next, { originalSaved })); say(message); forgetTraining(); location.hash = 'today'; } catch (error) { say(error.message); } }
+function recover(next, message) { try { quietly(() => store.recover(next, { originalSaved })); models.forget(); say(message); location.hash = 'today'; markSeen(); } catch (error) { say(error.message); } }
 
 // ---- Actions ----
 const sheetContext = () => ({ store, today: today(), currency: store.state.settings.currency, model: getModel(store.state.expenses), undoable, locale: amountLocale(store.state.settings.currency, navigator.language), show: (n) => money(n, store.state.settings.currency, navigator.language), saved: (m) => { month = m; } });
@@ -174,6 +198,26 @@ const actions = {
   count({ id, by }) { store.update((s) => addCount(s, quest(id), today(), Number(by))); },
   surprise() { const day = today(); store.update((s) => { const { [day]: done, ...others } = s.surprises; return { ...s, surprises: done ? others : { ...others, [day]: true } }; }); },
   noSpend() { const day = today(); store.update((s) => { const { [day]: on, ...others } = s.noSpend; return { ...s, noSpend: on ? others : { ...others, [day]: true } }; }); },
+  theme() { const next = dark() ? 'light' : 'dark'; store.update((s) => ({ ...s, settings: { ...s.settings, theme: next } })); },
+  go({ to }) { location.hash = to; },
+  person: () => personSheet(sheetContext()), skipWelcome() { store.update((s) => ({ ...s, person: { ...s.person, asked: true } })); },
+  mindLater({ id }) { const day = today(); undoMind((s) => answer(s, id, day, 'later'), 'OK, not today.'); },
+  mindWrong({ id }) { const day = today(); undoMind((s) => answer(s, id, day, 'wrong'), "Thanks. It won't be suggested for two weeks."); },
+  mindTime: (data) => timeSheet(sheetContext(), data),
+  reflect: () => reflectSheet(sheetContext()),
+  dropReflection({ day }) { undoMind((s) => { const { [day]: _, ...notes } = s.mind.notes; return { ...s, mind: { ...s.mind, notes } }; }, 'Note deleted.'); },
+  goal: (data) => goalSheet(sheetContext(), data),
+  stage({ id, stage }) { const day = today(); store.update((s) => ({ ...s, goals: s.goals.map((g) => (g.id === id ? { ...g, stages: g.stages.map((x) => (x.id === stage ? { ...x, done: x.done ? null : day } : x)) } : g)) })); },
+  closeGoal({ id }) { const day = today(); undoable((s) => ({ ...s, goals: s.goals.map((g) => (g.id === id ? { ...g, closed: day } : g)) }), 'Goal finished. Well done'); },
+  dropHealth() { confirmSheet('Delete your health details?', 'Age, height, weight and painful areas are removed from this device. Exercises will no longer be left out for injuries. Older safety copies and backup files still contain them.', 'Delete details', () => undoable((s) => ({ ...s, profile: s.profile && { ...s.profile, age: null, height: null, weight: null, injuries: [] } }), 'Health details deleted')); },
+  retrain() { models.refresh(store.state, today(), true); render(); },
+  resetMood({ id }) { choose({ mood: id }); render(); }, resetSupport({ id }) { if (id === 'out' || id === 'figure') { choose({ support: id }); actions.resetWrite({ id }); } else choose({ support: id }); render(); },
+  resetOpen({ id }) { (resetItem(id).kind === 'game' ? play : guide)(id, comeBack); }, resetAway({ id }) { say(`${resetItem(id).name}. SWARTHH will be here when you return.`); },
+  resetWrite({ id }) { write(id, { then: comeBack, save: (n) => { const day = today(); store.update((s) => ({ ...s, reset: { ...s.reset, notes: [...s.reset.notes, { ...n, day }] } })); say('Kept on this device.'); } }); },
+  resetMessage: () => messageSheet(sheetContext()),
+  keep({ id }) { store.update((s) => ({ ...s, reset: { ...s.reset, kit: s.reset.kit.includes(id) ? s.reset.kit.filter((x) => x !== id) : [...s.reset.kit, id] } })); },
+  resetDropMessage({ id }) { undoMind((s) => ({ ...s, reset: { ...s.reset, messages: s.reset.messages.filter((m) => m.id !== id) } }), 'Message removed.'); },
+  resetDropNote({ id }) { confirmSheet('Delete this writing?', "It can't be brought back from here.", 'Delete', () => { store.update((s) => ({ ...s, reset: { ...s.reset, notes: s.reset.notes.filter((n) => n.id !== id) } })); say('Deleted.'); }); },
   timerStart({ id }) { store.update((s) => startTimer(s, id, Date.now())); },
   timerPause() { store.update((s) => pauseTimer(s, Date.now())); },
   timerStop() { undoable((s) => stopTimer(s, Date.now()), 'Timer stopped. Whole minutes were saved.'); },
@@ -189,7 +233,7 @@ const actions = {
   closeDay({ day }) { store.update((s) => ({ ...s, budgetChecked: day })); const v = store.state.budgetDays[day]; if (v) say(v.kept ? `Day closed. Within budget, +${XP.budget} XP.` : 'Day closed. Over the safe amount, so no budget XP.'); },
   seeDemo() { location.href = './?demo'; },
   leaveDemo() { location.href = './'; },
-  restartDemo() { sessionStorage.removeItem(KEY); sessionStorage.removeItem(TRAINED); location.reload(); },
+  restartDemo() { sessionStorage.removeItem(KEY); models.forget(); location.reload(); },
   async recoverSave() { originalSaved = await saveForSure(`swarthh-original-${today()}.json`, store.original() ?? ''); say(originalSaved ? 'Original saved as a file.' : 'Not confirmed. Your data is still stored here, unchanged.'); },
   async recoverUpdate() {
     say('Looking for an update…');
@@ -276,7 +320,7 @@ function beat() {
   const now = Date.now(), { state } = store, day = today(), minute = minutesNow();
   showRest();
   if (state.timer?.startedAt && timeLeft(state, now) <= 0) { const name = quest(state.timer.questId).name; store.update((s) => stopTimer(s, now)); say(`${name}: time's up. Well done.`); chime(); }
-  if (day !== shownDay) { if (month === monthOf(shownDay)) month = monthOf(day); shownDay = day; store.update((s) => s); }
+  if (day !== shownDay) { if (month === monthOf(shownDay)) month = monthOf(day); shownDay = day; store.update((s) => s); markSeen(); models.refresh(store.state, day); }
   if (minute !== shownMinute) {
     shownMinute = minute;
     const late = waiting(state, day, minute), fresh = late.filter((w) => !known.has(`${day}${w.quest.id}`));
@@ -304,7 +348,6 @@ function react(now) {
   else if (levelled) celebrate(now.level, `Level ${now.level} reached`, now.nextRank ? `${(now.nextRank.xp - now.xp).toLocaleString()} XP to Rank ${now.nextRank.rank}` : '', now.rank);
 }
 // Set up before the data opens, because a locked screen also needs to look for updates.
-let started = false;
 const app = createApp(() => { if (started) { if (app.online !== wasOnline) { wasOnline = app.online; say(app.online ? "You're back online." : "You're offline. SWARTHH still works."); } render(); } });
 let wasOnline = app.online;
 await store.open();
@@ -319,7 +362,8 @@ store.subscribe((event) => {
 });
 shownDay = today(); shownMinute = minutesNow();
 known = new Set(waiting(store.state, shownDay, shownMinute).map((w) => `${shownDay}${w.quest.id}`));
-render(); started = true;
+markSeen(); render(); started = true;
+if (!store.locked) models.refresh(store.state, today());
 addEventListener('hashchange', () => { month = monthOf(today()); render(); scrollTo(0, 0); });
 darkMode.addEventListener('change', render);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) beat(); });

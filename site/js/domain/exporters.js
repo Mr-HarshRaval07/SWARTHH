@@ -28,7 +28,7 @@ export function toIcs(quests, today, stamp = new Date()) {
       `RRULE:FREQ=WEEKLY;BYDAY=${daysOn(q, today).map((d) => CODES[d - 1]).join(',')}`, `SUMMARY:${escapeText(q.name)}`,
       'BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${escapeText(q.name)}`, 'TRIGGER:PT0M', 'END:VALARM', 'END:VEVENT'];
   });
-  return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Riseward//Quests//EN', 'CALSCALE:GREGORIAN', ...events, 'END:VCALENDAR'].map(fold).join('\r\n') + '\r\n';
+  return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//SWARTHH//Quests//EN', 'CALSCALE:GREGORIAN', ...events, 'END:VCALENDAR'].map(fold).join('\r\n') + '\r\n';
 }
 
 const cell = (value) => {

@@ -1,8 +1,8 @@
 {
-  "name": "riseward",
+  "name": "swarthh",
   "version": "1.0.0",
   "private": true,
-  "description": "A self-discipline website: quests, workouts, budget and honest predictions.",
+  "description": "Be selfish enough to build yourself. Quests, training, money, goals and calm, offline and on your own device.",
   "type": "module",
   "engines": { "node": ">=22" },
   "scripts": {

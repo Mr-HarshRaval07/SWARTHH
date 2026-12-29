@@ -43,7 +43,14 @@ export function nextWorkout(catalog, profile, finished) {
     used.add(x.id);
     plan.push({ exerciseId: x.id, ...dose(x, profile) });
   }
-  return { title: day.title, plan, missing: [...new Set(missing)] };
+  // With little equipment a split day can end up with one or two exercises. Other suitable movements fill it to four, and it is then a whole-body day.
+  const LEAST = 4, short = plan.length < 3;
+  if (short) for (const x of allowed.filter((x) => !used.has(x.id)).sort((a, b) => RANK[b.level] - RANK[a.level])) {
+    if (plan.length >= LEAST) break;
+    const same = plan.filter((p) => catalog.find((c) => c.id === p.exerciseId).pattern === x.pattern).length;
+    if (same < 2) { used.add(x.id); plan.push({ exerciseId: x.id, ...dose(x, profile) }); }
+  }
+  return { title: short && plan.length >= 3 ? 'Full body' : day.title, plan, missing: [...new Set(missing)] };
 }
 
 /**

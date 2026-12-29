@@ -1,5 +1,6 @@
 import { EXERCISES, exercise } from '../data/exercises.js';
 import { canFinish, filterExercises, nextWorkout, plannedSets } from '../domain/workoutFilter.js';
+import { RECOVERY_TEXT, recovery } from '../domain/healthEngine.js';
 import { XP } from '../domain/xpEngine.js';
 import { OPTIONS } from '../storage/schema.js';
 import { button, dateText, dayText, esc, plural } from './common.js';
@@ -49,11 +50,12 @@ export function trainScreen({ state, today }) {
       <div class="stack full">${button(`Finish workout, +${XP.workout} XP`, 'finishWorkout', { cls: 'accent wide', attrs: canFinish(w) ? '' : 'disabled' })}
       ${canFinish(w) ? '' : w.plan.length ? `<p class="muted small">Log at least ${need} sets to finish.</p>` : ''}${button('Discard workout', 'discardWorkout', { cls: 'wide danger' })}</div>${DISCLAIMER}`;
   }
-  const next = nextWorkout(EXERCISES, profile, state.workoutLogs.length), doneToday = state.workoutLogs.some((l) => l.day === today);
+  const ready = recovery(state, today), next = nextWorkout(EXERCISES, profile, state.workoutLogs.length), doneToday = state.workoutLogs.some((l) => l.day === today);
   return `<header class="full row"><h1>Train</h1>${button('Edit details', 'profile')}</header>
     <p class="muted full">${OPTIONS.goal[profile.goal]}, ${OPTIONS.experience[profile.experience].toLowerCase()}, ${profile.place === 'gym' ? 'at the gym' : 'at home'}, ${plural(profile.daysPerWeek, 'day')} a week</p>
     ${profile.age !== null && profile.age < 18 ? '<p class="card full">If you are under 18, learn these with a trained adult watching.</p>' : ''}${note}
-    ${next.plan.length ? `<section class="stack full"><div class="row wrap"><div><h2>Next: ${next.title}</h2><p class="muted">${doneToday ? "You've earned today's workout XP. Extra sessions are logged without XP." : `${plural(plannedSets(next.plan), 'set')} in total`}</p></div>${button('Start workout', 'startWorkout', { cls: 'accent' })}</div>
+    ${ready.status === 'rest' ? `<section class="card alert full" id="recover"><p><strong>A rest day is a good idea.</strong> ${RECOVERY_TEXT[ready.reason](ready)} You can still train if you feel well.</p></section>` : ''}
+    ${next.plan.length ? `<section class="stack full"><div class="row wrap"><div><h2>Next: ${next.title}</h2><p class="muted">${doneToday ? "You've earned today's workout XP. Extra sessions are logged without XP." : `${plural(plannedSets(next.plan), 'set')} in total`}</p></div>${button('Start workout', 'startWorkout', { cls: ready.status === 'rest' ? '' : 'accent' })}</div>
       ${next.missing.length ? `<p class="muted small">No ${next.missing.map((m) => PATTERN[m]).join(' or ')} exercise fits your details, so it is left out.${profile.place === 'home' && !profile.equipment.some((e) => e === 'band' || e === 'dumbbells') ? ' A resistance band or dumbbells would add more choice.' : ''}</p>` : ''}</section>
       ${next.plan.map((p) => { const x = exercise(p.exerciseId); return `<section class="card stack"><div><h2>${esc(x.name)}</h2><p class="muted small num">${target(p)}</p></div>${how(x)}</section>`; }).join('')}`
     : '<section class="card full"><p>No exercise in the catalog fits these details. A doctor or physiotherapist can suggest movements for you.</p></section>'}

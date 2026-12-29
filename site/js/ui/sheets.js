@@ -3,7 +3,8 @@ import { billFrom, stopBill, unlink } from '../domain/bills.js';
 import { WEEKDAYS, isDay, monthOf } from '../domain/dates.js';
 import { suggestCategory } from '../domain/mlModels.js';
 import { archive, daysOn, isTimed, reschedule, restore } from '../domain/quests.js';
-import { LIMITS, OPTIONS, cleanProfile, isTime, newId } from '../storage/schema.js';
+import { STAGE_IDEAS } from '../domain/goals.js';
+import { LIMITS, OPTIONS, PERSON, cleanPerson, cleanProfile, isTime, newId } from '../storage/schema.js';
 import { $, badge, chips, esc } from './common.js';
 
 const el = $('#sheet');
@@ -160,5 +161,62 @@ export function nutritionSheet({ store, today, undoable }) {
       else if (old && !old.archived) quests = put(quests, archive(old, today));
     }
     undoable((s) => ({ ...s, quests }), 'Nutrition habits changed');
+  });
+}
+
+/** Four questions at most. Everything else is asked where it is needed. */
+export function personSheet({ store, undoable }) {
+  const p = store.state.person;
+  openSheet(p.asked ? 'Your focus and time' : 'Welcome to SWARTHH', `${input('name', 'What should we call you? (optional)', p.name, 'maxlength="40"')}
+    <fieldset><legend>What do you want to build first?</legend>${chips('focus', PERSON.focus, p.focus)}</fieldset>
+    <fieldset><legend>Realistic time for yourself each day</legend>${chips('minutes', PERSON.minutes, String(p.minutes))}</fieldset>
+    <fieldset><legend>How should SWARTHH talk to you?</legend>${chips('style', PERSON.style, p.style)}</fieldset>
+    <p class="muted small">Your focus and time decide what MIND suggests first. It stays on this device, and you can change it at any time.</p>`, (data) => {
+    const person = cleanPerson({ name: data.get('name'), focus: data.get('focus'), minutes: data.get('minutes'), style: data.get('style'), asked: true });
+    undoable((s) => ({ ...s, person }), 'Focus and time saved');
+  });
+}
+const lines = (text) => text.split('\n').map((x) => x.trim().slice(0, 100)).filter(Boolean);
+export function goalSheet({ store, today, undoable }, { id } = {}) {
+  const old = store.state.goals.find((g) => g.id === id), focus = old?.focus ?? store.state.person.focus ?? 'mind';
+  let typed = !!old;
+  const form = openSheet(old ? 'Edit goal' : 'New goal', `${input('name', 'What do you want to reach?', old?.name, 'maxlength="80" placeholder="Pass the DBMS exam"')}
+    <fieldset><legend>Part of life</legend>${chips('focus', PERSON.focus, focus)}</fieldset>
+    ${input('due', 'By when? (optional)', old?.due, `type="date" min="${old?.start ?? today}"`)}
+    ${input('minutes', 'Minutes at a time', old?.minutes ?? 20, 'inputmode="numeric"')}
+    <label class="field"><span>Stages, one per line</span><textarea name="stages" rows="5">${esc((old?.stages.map((s) => s.name) ?? STAGE_IDEAS[focus]).join('\n'))}</textarea></label><p class="muted small">${old ? 'Stages that keep their exact words stay ticked.' : 'These are only a starting point. Rewrite them in your own words.'}</p>`, (data) => {
+    const name = data.get('name').trim(), due = data.get('due') || null, minutes = Number(data.get('minutes')), stages = lines(data.get('stages')).slice(0, 20);
+    if (!name) return 'Give the goal a name.';
+    if (due && (!isDay(due) || due < (old?.start ?? today))) return 'Choose a date from today on, or leave it empty.';
+    if (!(Number.isInteger(minutes) && minutes >= 5 && minutes <= 180)) return 'Enter 5 to 180 minutes.';
+    if (!stages.length) return 'Add at least one stage.';
+    const left = [...(old?.stages ?? [])], keep = (text) => { const i = left.findIndex((s) => s.name === text); return i < 0 ? { id: newId(), name: text, done: null } : left.splice(i, 1)[0]; };
+    const goal = { id: old?.id ?? newId(), name, focus: data.get('focus'), start: old?.start ?? today, due, minutes, stages: stages.map(keep), closed: old?.closed ?? null };
+    undoable((s) => ({ ...s, goals: put(s.goals, goal) }), `${old ? 'Goal changed' : 'Goal added'}: ${name}`);
+  }, { remove: old && 'Delete goal' });
+  form.elements.stages.addEventListener('input', () => { typed = true; });
+  form.addEventListener('change', (e) => { if (e.target.name === 'focus' && !typed) form.elements.stages.value = STAGE_IDEAS[e.target.value].join('\n'); });
+  form.addEventListener('click', (e) => { if (e.target.closest('[data-remove]')) { el.close(); undoable((s) => ({ ...s, goals: s.goals.filter((g) => g.id !== id) }), `Goal deleted: ${old.name}`); } });
+}
+export function timeSheet({ store }, { id }) {
+  const form = openSheet('A better time', `${input('time', 'When suits you?', store.state.mind.times[id] ?? '', 'type="time"')}<p class="muted small">MIND uses this from now on. Leave it empty to forget it.</p>`, (data) => {
+    const time = data.get('time');
+    store.update((s) => { const { [id]: _, ...times } = s.mind.times; return { ...s, mind: { ...s.mind, times: isTime(time) ? { ...times, [id]: time } : times } }; });
+  });
+  return form;
+}
+export function reflectSheet({ store, today }) {
+  const n = store.state.mind.notes[today] ?? { good: '', hard: '', next: '' };
+  openSheet('Look back on today', `${input('good', 'What went well?', n.good, 'maxlength="300"')}${input('hard', 'What got in the way?', n.hard, 'maxlength="300"')}${input('next', 'One small first step for tomorrow', n.next, 'maxlength="120"')}<p class="muted small">All optional. It is saved on this device only, and tomorrow's Today screen shows your first step.</p>`, (data) => {
+    const note = Object.fromEntries(['good', 'hard', 'next'].map((k) => [k, data.get(k).trim()]));
+    if (!note.good && !note.hard && !note.next) return 'Write something, or tap Cancel.';
+    store.update((s) => ({ ...s, mind: { ...s.mind, notes: { ...s.mind.notes, [today]: note } } }));
+  });
+}
+export function messageSheet({ store }) {
+  openSheet('A comforting message', input('text', 'Something kind to read on a hard day', '', 'maxlength="200" placeholder="This will pass, like the last time."'), (data) => {
+    const text = data.get('text').trim();
+    if (!text) return 'Write a few words.';
+    store.update((s) => ({ ...s, reset: { ...s.reset, messages: [...s.reset.messages, { id: newId(), text }].slice(-30) } }));
   });
 }
