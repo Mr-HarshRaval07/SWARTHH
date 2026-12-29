@@ -40,7 +40,7 @@ import { healthScreen } from './ui/health.js';
 import { mindScreen } from './ui/mind.js';
 import { modelsScreen } from './ui/models.js';
 import { welcomeScreen } from './ui/welcome.js';
-import { choose, gentleReturn, guide, play, resetScreen, write } from './ui/reset.js';
+import { choose, gentleReturn, guide, play, resetScreen, useSound, write } from './ui/reset.js';
 import { $, setDateOrder, ICON, button, countdown, esc, memo } from './ui/common.js';
 import { celebrate, enter, floatXp, hitBoss, pop, settle, snapshot } from './ui/effects.js';
 import { moneyScreen } from './ui/money.js';
@@ -321,6 +321,7 @@ const life = lifeActions(kit);
 /** One sound player for the whole site. A redraw keeps its buttons right. */
 const ambient = createAmbient({ volume: 50, onChange: () => { if (started && !typing()) render(); } });
 const timer = timerActions(kit), workout = workoutActions(kit), calm = meditateActions({ ...kit, timer, ambient });
+useSound(ambient, () => store.state.settings.sound);
 Object.assign(actions, life.actions, timer.actions, workout.actions, calm.actions);
 let touched = null;
 main.addEventListener('click', (e) => { const target = e.target.closest('[data-do]'); if (!target) return; const box = target.getBoundingClientRect(); touched = { x: box.left + Math.min(box.width / 2, 120), y: box.top, key: target.dataset.k, at: Date.now() }; actions[target.dataset.do]({ ...target.dataset }); });

@@ -85,7 +85,7 @@ test('units: kg stays exact, lb comes back as typed, and nothing stored changes 
   const s = sanitize({ ...state(), settings: { currency: 'INR', theme: 'dark', budget: 5, chime: true } }, TODAY).settings; assert.deepEqual([s.units, s.dates, s.budget], ['metric', 'day', 5]);
 });
 test('RESET: every kind of support leads somewhere real, and ids stay unique', () => {
-  assert.equal(new Set(RESET.map((x) => x.id)).size, RESET.length); assert.equal(GAMES.length, 5);
+  assert.equal(new Set(RESET.map((x) => x.id)).size, RESET.length); assert.equal(GAMES.length, 7);
   for (const k of Object.keys(SUPPORT)) { const list = suggestions(k); assert.ok(list.length && list.every(find), k); }
   for (const x of EXERCISES) assert.ok((x.steps ?? x.breath).every(([t, s]) => t && s > 0));
 });

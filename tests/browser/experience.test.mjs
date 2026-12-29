@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { sleep } from './driver.mjs';
 import { check, expense, habit, seed, today } from './setup.mjs';
 
-const GAMES = ['bubbles', 'firefly', 'zen', 'sorting', 'tree'], SCREENS = ['today', 'quests', 'train', 'money', 'goals', 'reset', 'profile', 'mind', 'health', 'models'];
+const GAMES = ['bubbles', 'firefly', 'zen', 'rain', 'waves', 'sorting', 'tree'], SCREENS = ['life', 'timer', 'meditate', 'today', 'quests', 'train', 'money', 'goals', 'reset', 'profile', 'mind', 'health', 'models'];
 const person = { name: 'Harsh', focus: 'mind', minutes: 60, style: 'gentle', asked: true };
 async function tapGame(p) {
   const at = await p.wait(() => { const r = document.querySelector('.play-space canvas')?.getBoundingClientRect(); return r?.width > 50 && { x: r.x + r.width / 2, y: r.y + r.height / 2 }; });
@@ -115,10 +115,16 @@ check('health: details can be deleted, and Undo brings them back', async ({ star
   await p.click('[data-do="dropHealth"]'); await p.press('Delete details'); await p.wait(() => JSON.parse(localStorage.kept).profile.weight === null); assert.deepEqual((await p.saved()).profile.injuries, []);
   await p.press('Undo'); await p.wait(() => JSON.parse(localStorage.kept).profile.weight === 53.8);
 });
-check('RESET: all five games answer to touch, close cleanly and give no points', async ({ start }) => {
+check('RESET: all seven games answer to touch, close cleanly and give no points', async ({ start }) => {
   const p = await start(seed({ person }), '#reset'), before = await p.saved();
   for (const id of GAMES) { await playOne(p, id); await p.press('Stop'); await p.wait(() => /How do you feel now/.test(document.querySelector('#stage').innerText)); await p.press('Take more time'); await p.wait(() => !document.querySelector('#stage').open); }
   const after = await p.saved(); assert.deepEqual(after.ledger, before.ledger); const { played, ...rest } = after.reset, { played: none, ...was } = before.reset; assert.deepEqual(rest, was); assert.ok(played.ms > 0 && !none?.ms);
+});
+check('RESET: sound is off until tapped, ends with the game, and a reason or hobby shows only when asked for help', async ({ start }) => {
+  const p = await start(seed({ person, life: [{ id: 'r1', kind: 'reason', text: 'For my future self' }, { id: 'h1', kind: 'hobby', text: 'Sketching' }] }), '#reset'), pressed = () => p.run(() => document.querySelector('[data-stage-sound]').getAttribute('aria-pressed'));
+  assert.doesNotMatch(await p.text(), /future self|Sketching/); await p.click('[data-do="resetOpen"][data-id="rain"]'); await p.wait(() => document.querySelector('[data-stage-sound]')); assert.equal(await pressed(), 'false');
+  await p.click('[data-stage-sound]'); await p.wait(() => document.querySelector('.topbar [data-do="soundStop"]')); assert.equal(await pressed(), 'true'); await p.press('Stop'); await p.wait(() => !document.querySelector('[data-do="soundStop"]')); await p.press('Take more time'); await p.wait(() => !document.querySelector('#stage').open);
+  await p.click('[data-do="resetMood"][data-id="skip"]'); await p.click('[data-do="resetSupport"][data-id="space"]'); await p.wait(() => /You like Sketching/.test(document.querySelector('#main').innerText)); await p.click('[data-do="lifeReason"]'); await p.wait(() => /For my future self/.test(document.querySelector('#main').innerText));
 });
 check('RESET: an exercise can be paused, skipped and stopped', async ({ start }) => {
   const p = await start(seed({ person }), '#reset'), step = () => p.run(() => document.querySelector('#stage .step').innerText);

@@ -1,15 +1,22 @@
 import { playLeft } from '../reset/limit.js';
 import { elapsed, isRunning, newClock, pause as hold, position, resume } from '../domain/clock.js';
+import { lifeOf } from '../domain/life.js';
 import { newId } from '../storage/schema.js';
 import { ALL, AWAY, EXERCISES, GAMES, KIND_WORDS, MOODS, PROMPTS, SUPPORT, find, soundsUrgent, suggestions } from '../reset/content.js';
 import { bubbles } from '../reset/games/bubbles.js';
 import { firefly } from '../reset/games/firefly.js';
+import { rain } from '../reset/games/rain.js';
 import { sorting } from '../reset/games/sorting.js';
+import { waves } from '../reset/games/waves.js';
 import { tree } from '../reset/games/tree.js';
 import { zen } from '../reset/games/zen.js';
 import { $, ICON, button, countdown, dayText, esc } from './common.js';
 
-const PLAY = { bubbles, firefly, zen, sorting, tree };
+const PLAY = { bubbles, firefly, zen, rain, waves, sorting, tree };
+/** The sound that suits each game. It plays only when asked for, and stops with the game. */
+const FITS = { rain: 'rain', waves: 'ocean', tree: 'forest', zen: 'stream', firefly: 'night', bubbles: 'drift', sorting: 'drift', breathing: 'breath' };
+let sound = null;
+export function useSound(player, favourite) { sound = { player, favourite, mine: false }; }
 /** Choices live only here, in memory. A mood is never written to storage. */
 const now = { mood: null, support: null, open: false };
 export function choose(values) { Object.assign(now, values); }
@@ -22,16 +29,17 @@ const tile = (g, closed) => `<li><button type="button" class="tile" ${closed ? '
 const row = (x, kit) => `<li class="row"><button type="button" class="grow plainrow" data-do="${x.kind === 'away' ? 'resetAway' : 'resetOpen'}" data-id="${x.id}"><strong>${esc(x.name)}</strong><br><span class="muted small">${esc(x.line)}</span></button>${heart(kit, x.id)}</li>`;
 const withKind = (list) => list.map((x) => find(x.id));
 
-export function resetScreen({ state, today }) {
+export function resetScreen({ state, today, reason }) {
+  const hobbies = [...lifeOf(state, 'hobby'), ...lifeOf(state, 'relax')];
   const { kit, notes, messages } = state.reset, left = playLeft(state, today), offered = now.support ? suggestions(now.support, now.mood).map(find) : [];
   return `<section class="scene full" style="--art:url(art/reset.svg)"><div class="scene-text"><p class="eyebrow">${ICON.reset} RESET</p><h1>Need a moment for yourself?</h1><p>You don't have to be productive right now. Let's help you feel a little better first.</p>
       <p class="small">Nothing here gives points, and what you choose here isn't saved unless you ask. Only today's total playing time is counted.</p></div></section>
   <section class="card stack full"><h2>How are you feeling? <span class="muted small">Optional</span></h2><div class="chips" role="group" aria-label="Mood">${Object.entries(MOODS).map(([id, name]) => `<button type="button" class="btn" data-do="resetMood" data-id="${id}" data-k="mood${id}" aria-pressed="${now.mood === id}">${name}</button>`).join('')}</div>
       ${now.mood ? `<p>${KIND_WORDS[now.mood]}</p>` : ''}
       <h2>What would help?</h2><div class="chips" role="group" aria-label="Support">${Object.entries(SUPPORT).map(([id, name]) => `<button type="button" class="btn" data-do="resetSupport" data-id="${id}" data-k="sup${id}" aria-pressed="${now.support === id}">${name}</button>`).join('')}</div>
-      ${offered.length ? `<ul class="plain" id="offered">${offered.filter((x) => left || x.kind !== 'game').slice(0, 4).map((x) => row(x, kit)).join('')}</ul>` : ''}</section>
+      ${reason ? `<p class="quote" role="status">${esc(reason.text)}</p>` : ''}${lifeOf(state, 'reason').length && now.support ? `<div>${button(reason ? 'Another of my reasons' : 'Show me one of my reasons', 'lifeReason')}</div>` : ''}${hobbies.length && ['distract', 'move', 'space'].includes(now.support) ? `<p>You like ${new Intl.ListFormat('en-GB').format(hobbies.slice(0, 3).map((x) => esc(x.text)))}. Ten minutes of that counts as a break too.</p>` : ''}${offered.length ? `<ul class="plain" id="offered">${offered.filter((x) => left || x.kind !== 'game').slice(0, 4).map((x) => row(x, kit)).join('')}</ul>` : ''}</section>
   <section class="stack full"><div class="row wrap"><h2>Play</h2><span class="muted small num" id="play-left">${left ? `${Math.ceil(left / 60_000)} of 30 minutes left today, for all games together` : 'Done for today'}</span></div>${left ? '' : '<p class="card alert">You have played for 30 minutes today. The games open again tomorrow. The exercises, writing and help below are always here.</p>'}<ul class="tiles">${GAMES.map((g) => tile(g, !left)).join('')}</ul></section>
-  <div class="stack column"><section class="card stack"><h2>Relax</h2><ul class="plain">${withKind(EXERCISES).map((x) => row(x, kit)).join('')}</ul><p class="muted small">Simple exercises for a calm minute. They aren't medical treatment.</p></section>
+  <div class="stack column"><section class="card stack"><h2>Relax</h2><p><a class="link" href="#meditate">Meditate, 1 to 30 minutes</a></p><ul class="plain">${withKind(EXERCISES).map((x) => row(x, kit)).join('')}</ul><p class="muted small">Simple exercises for a calm minute. They aren't medical treatment.</p></section>
     <section class="card stack"><h2>Let it out</h2><p>${PROMPTS.out.line} Closing the page erases it, unless you choose to keep it.</p><div class="row wrap start">${button('Write', 'resetWrite', { data: { id: 'out' } })}${button('Help me figure it out', 'resetWrite', { data: { id: 'figure' } })}</div></section></div>
   <div class="stack column"><section class="card stack"><h2>Step away</h2><ul class="plain">${withKind(AWAY).map((x) => row(x, kit)).join('')}</ul></section>
     <section class="card stack" id="kit"><h2>My Reset Kit</h2>${kit.length || messages.length ? `<ul class="plain">${kit.map(find).filter(Boolean).map((x) => row(x, kit)).join('')}${messages.map((m) => `<li class="row"><p class="grow">“${esc(m.text)}”</p><button class="link" data-do="resetDropMessage" data-id="${esc(m.id)}" aria-label="Remove message">Remove</button></li>`).join('')}</ul>` : '<p class="muted">Tap a heart to keep what helps you here.</p>'}<div>${button('Add a comforting message', 'resetMessage')}</div>
@@ -44,17 +52,21 @@ export function resetScreen({ state, today }) {
 const stage = $('#stage');
 let stop = null, after = null;
 // The browser reports a close a moment later. If something new is open by then, it must be left alone.
-stage.addEventListener('close', () => { if (stage.open) return; stop?.(); stop = null; stage.innerHTML = ''; const f = after; after = null; f?.(); });
-function openStage(name, body, cls, then) {
+/** Sound that was started here ends here. Sound that was already playing goes on. */
+function quiet() { if (sound?.mine) { sound.mine = false; sound.player.stop(); } }
+stage.addEventListener('close', () => { if (stage.open) return; quiet(); stop?.(); stop = null; stage.innerHTML = ''; const f = after; after = null; f?.(); });
+function openStage(name, body, cls, then, fits = null) {
   stop?.(); stop = null; stage.className = cls; stage.setAttribute('aria-label', name); after = then;
-  stage.innerHTML = `<header class="row"><h2>${name}</h2><button type="button" class="btn" data-close>Stop</button></header>${body}`;
+  stage.innerHTML = `<header class="row"><h2>${name}</h2>${fits && sound ? '<button type="button" class="btn" data-stage-sound aria-pressed="false">Sound</button>' : ''}<button type="button" class="btn" data-close>Stop</button></header>${body}`;
+  const noise = $('[data-stage-sound]', stage);
+  if (noise) { const paint = () => noise.setAttribute('aria-pressed', String(sound.player.playing !== null || sound.player.loading)); paint(); noise.onclick = async () => { if (sound.player.playing || sound.player.loading) { sound.player.stop(); sound.mine = false; } else { sound.mine = true; const started = sound.player.play(FITS[fits] ?? sound.favourite() ?? 'rain'); paint(); if (!await started) noise.disabled = true; else if (sound.mine && !stage.open) quiet(); } paint(); }; }
   $('[data-close]', stage).onclick = () => stage.close(); stage.showModal();
 }
 /** `clock` counts playing time: left() in milliseconds, add(ms). Time counts only while the game is on screen. */
 export function play(id, then, clock) {
   if (clock.left() <= 0) return;
   const g = GAMES.find((x) => x.id === id);
-  openStage(g.name, `<div class="play-space"></div><p class="small hint-line">${g.help}</p>`, 'game', then);
+  openStage(g.name, `<div class="play-space"></div><p class="small hint-line">${g.help}</p>`, 'game', then, id);
   const end = PLAY[id]($('.play-space', stage)), hint = $('.hint-line', stage), about = document.createElement('p');
   about.className = 'small hint-line num'; about.setAttribute('role', 'status'); hint.after(about);
   let last = Date.now(), unsaved = 0, told = '';
@@ -77,7 +89,7 @@ function finished() {
 }
 export function guide(id, then) {
   const x = EXERCISES.find((e) => e.id === id), steps = x.steps ?? Array.from({ length: x.rounds }, () => x.breath).flat();
-  openStage(x.name, `<div class="guide"><div class="breath ${x.breath ? '' : 'still'}" aria-hidden="true"></div><p class="step" role="status"></p><p class="num muted" data-left aria-hidden="true"></p>${x.note ? `<p class="small muted">${x.note}</p>` : ''}</div><div class="tools"><button type="button" class="btn" data-pause>Pause</button><button type="button" class="btn" data-skip>${x.breath ? 'Finish' : 'Next'}</button></div>`, 'guide-stage', then);
+  openStage(x.name, `<div class="guide"><div class="breath ${x.breath ? '' : 'still'}" aria-hidden="true"></div><p class="step" role="status"></p><p class="num muted" data-left aria-hidden="true"></p>${x.note ? `<p class="small muted">${x.note}</p>` : ''}</div><div class="tools"><button type="button" class="btn" data-pause>Pause</button><button type="button" class="btn" data-skip>${x.breath ? 'Finish' : 'Next'}</button></div>`, 'guide-stage', then, id);
   const parts = steps.map(([name, seconds]) => ({ name, ms: seconds * 1000 }));
   let clock = newClock(Date.now()), at = 0;
   const step = $('.step', stage), time = $('[data-left]', stage), orb = $('.breath', stage), pause = $('[data-pause]', stage);
