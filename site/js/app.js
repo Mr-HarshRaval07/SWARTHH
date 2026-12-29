@@ -7,6 +7,7 @@ import { toCsv, toIcs } from './domain/exporters.js';
 import { categoryModel, forecastMonth, risksToday, trainHabits, unusualExpenses } from './domain/mlModels.js';
 import { addCount, isDone, isDue, knowsDays, restore, setCompletion } from './domain/quests.js';
 import { waiting } from './domain/reminders.js';
+import { backupStatus } from './domain/backup.js';
 import { streaks } from './domain/streakEngine.js';
 import { pauseTimer, startTimer, stopTimer, timeLeft } from './domain/timer.js';
 import { canFinish, nextWorkout } from './domain/workoutFilter.js';
@@ -15,6 +16,7 @@ import { XP, progress } from './domain/xpEngine.js';
 import { LocalStorageAdapter } from './storage/adapters.js';
 import { emptyState, newId } from './storage/schema.js';
 import { createStore } from './storage/store.js';
+import { createApp } from './pwa.js';
 import { saveFile } from './ui/files.js';
 import { copiesCard, recoveryScreen } from './ui/recovery.js';
 import { $, ICON, LOGO, button, countdown, esc, memo } from './ui/common.js';
@@ -74,8 +76,17 @@ function context() {
     get unusual() { return getUnusual(state.expenses); },
     get storageSize() { return `${Math.ceil((store.original()?.length ?? 0) / 1024)} KB`; },
     get copies() { return copiesCard(store.copies()); },
-    history: store.history,
+    history: store.history, app, backup: backupStatus(state, day),
   };
+}
+/** What the user should know about the site itself, above every screen. */
+function notices() {
+  const bar = (text, action = '') => `<div class="demo full row wrap"><span class="grow">${text}</span>${action}</div>`;
+  return (DEMO ? bar("This is a demo with invented data. Your own data isn't touched.", button('Leave demo', 'leaveDemo')) : '')
+    + (app.update === 'ready' ? bar('A new version of SWARTHH is ready.', button('Update now', 'applyUpdate', { cls: 'accent' })) : '')
+    + (app.update === 'working' ? bar('Updating SWARTHH…') : '')
+    + (app.update === 'reload' ? bar('SWARTHH was updated in another tab.', button('Reload', 'applyUpdate', { cls: 'accent' })) : '')
+    + (app.online ? '' : bar("You're offline. Everything here still works and is saved on this device."));
 }
 const darkMode = matchMedia('(prefers-color-scheme: dark)');
 function render() {
@@ -85,7 +96,7 @@ function render() {
   const open = new Set([...main.querySelectorAll('details[open]')].map((d) => d.id)), typed = new Map([...main.querySelectorAll('[data-keep]')].map((i) => [i.id, i.value]));
   const before = same ? snapshot(main) : null;
   if (store.locked) { main.innerHTML = recoveryScreen(store.locked); main.dataset.tab = 'locked'; $('#tabs').innerHTML = ''; document.title = 'SWARTHH'; return; }
-  main.innerHTML = `${DEMO ? `<div class="demo full row wrap"><span class="grow">This is a demo with invented data. Your own data isn't touched.</span>${button('Leave demo', 'leaveDemo')}</div>` : ''}${SCREENS[current][1](context())}`;
+  main.innerHTML = notices() + SCREENS[current][1](context());
   if (same) {
     main.querySelectorAll('details').forEach((d) => { d.open = open.has(d.id); });
     main.querySelectorAll('[data-keep]').forEach((i) => { if (typed.has(i.id)) i.value = typed.get(i.id); });
@@ -138,13 +149,13 @@ function chime() {
 // Browsers only allow sound after a tap, so get ready on the first one.
 addEventListener('pointerdown', () => { if (store.state?.settings.chime) { audio ??= new AudioContext(); audio.resume(); } }, { once: true });
 
-/** Saves the data exactly as stored. True only when the file is known to exist. */
-async function saveOriginal() {
-  const result = await saveFile(`swarthh-original-${today()}.json`, store.original() ?? '', 'application/json');
+/** Saves a data file. True only when the file is known to exist: the browser proved it, or the user saw it. */
+async function saveForSure(name, text) {
+  const result = await saveFile(name, text, 'application/json');
   if (result !== 'unknown') return result === 'saved';
   return new Promise((done) => {
     let yes = false;
-    confirmSheet('Did the file save?', "Your browser doesn't tell SWARTHH whether it did. Look for it in your downloads before you continue.", "Yes, I can see the file", () => { yes = true; });
+    confirmSheet('Did the file save?', `Your browser doesn't tell SWARTHH whether it did. Look for ${name} before you answer.`, "Yes, I can see the file", () => { yes = true; }, { danger: false });
     $('#sheet').addEventListener('close', () => done(yes), { once: true });
   });
 }
@@ -179,8 +190,12 @@ const actions = {
   seeDemo() { location.href = './?demo'; },
   leaveDemo() { location.href = './'; },
   restartDemo() { sessionStorage.removeItem(KEY); sessionStorage.removeItem(TRAINED); location.reload(); },
-  async recoverSave() { originalSaved = await saveOriginal(); say(originalSaved ? 'Original saved as a file.' : 'Not confirmed. Your data is still stored here, unchanged.'); },
-  recoverUpdate() { location.reload(); },
+  async recoverSave() { originalSaved = await saveForSure(`swarthh-original-${today()}.json`, store.original() ?? ''); say(originalSaved ? 'Original saved as a file.' : 'Not confirmed. Your data is still stored here, unchanged.'); },
+  async recoverUpdate() {
+    say('Looking for an update…');
+    if (await app.check()) app.applyUpdate(); else say(app.online ? 'This is the newest version available here.' : "You're offline, so SWARTHH can't look for an update.");
+  },
+  applyUpdate() { app.applyUpdate(); }, install() { app.install(); },
   recoverUpgrade() { if (!originalSaved) return say('Save the original as a file first.'); recover(store.parseBackup(store.original()), 'Your data was upgraded.'); },
   recoverFresh() { confirmSheet('Start with empty data?', 'A safety copy of the data you have now stays in this browser, in Profile.', 'Start with empty data', () => recover(emptyState(today(), homeCurrency), 'Started fresh. The old data is under Safety copies in Profile.')); },
   copySave({ id }) { saveFile(`swarthh-safety-copy-${id.match(/\d{4}-\d\d-\d\d/)?.[0] ?? 'older'}.json`, store.copyText(id), 'application/json'); },
@@ -211,7 +226,12 @@ const actions = {
   },
   bill: (data) => billSheet(sheetContext(), data),
   csv() { saveFile(`swarthh-expenses-${today()}.csv`, toCsv(store.state.expenses, store.state.settings.currency), 'text/csv'); },
-  backup() { saveFile(`swarthh-backup-${today()}.json`, store.exportJson(), 'application/json'); },
+  async backup() {
+    const day = today();
+    if (!await saveForSure(`swarthh-backup-${day}.json`, store.exportJson())) return say("Not confirmed, so this doesn't count as a backup.");
+    store.update((s) => ({ ...s, backup: { last: day, snoozed: null } })); say('Backup saved.');
+  },
+  backupLater() { const day = today(); store.update((s) => ({ ...s, backup: { ...s.backup, snoozed: day } })); say("OK. You'll be reminded in a week."); },
   expense: (data) => expenseSheet(sheetContext(), data), budget: () => budgetSheet(sheetContext()), quest: (data) => questSheet(sheetContext(), data),
   profile: () => profileSheet(sheetContext()), nutrition: () => nutritionSheet(sheetContext()),
   wipe() { confirmSheet('Start fresh?', 'This clears your quests, workouts, expenses and XP. A safety copy stays in this browser, in Profile, until you delete it. Save a backup file too if you want to keep this data.', 'Start fresh', () => { if (swap(emptyState(today(), store.state.settings.currency), 'before-start-fresh', 'Started fresh. Your old data is under Safety copies in Profile.')) { month = monthOf(today()); location.hash = 'today'; } }); },
@@ -283,6 +303,10 @@ function react(now) {
   else if (beaten) celebrate('★', `${now.boss.name} defeated`, `+100 XP${levelled ? `, and you reached level ${now.level}` : ''}`, now.rank);
   else if (levelled) celebrate(now.level, `Level ${now.level} reached`, now.nextRank ? `${(now.nextRank.xp - now.xp).toLocaleString()} XP to Rank ${now.nextRank.rank}` : '', now.rank);
 }
+// Set up before the data opens, because a locked screen also needs to look for updates.
+let started = false;
+const app = createApp(() => { if (started) { if (app.online !== wasOnline) { wasOnline = app.online; say(app.online ? "You're back online." : "You're offline. SWARTHH still works."); } render(); } });
+let wasOnline = app.online;
 await store.open();
 last = standing();
 store.subscribe((event) => {
@@ -295,7 +319,7 @@ store.subscribe((event) => {
 });
 shownDay = today(); shownMinute = minutesNow();
 known = new Set(waiting(store.state, shownDay, shownMinute).map((w) => `${shownDay}${w.quest.id}`));
-render();
+render(); started = true;
 addEventListener('hashchange', () => { month = monthOf(today()); render(); scrollTo(0, 0); });
 darkMode.addEventListener('change', render);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) beat(); });

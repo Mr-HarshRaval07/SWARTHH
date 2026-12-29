@@ -5,7 +5,7 @@ import { OPTIONS } from '../storage/schema.js';
 import { button, dateText, dayText, esc, plural } from './common.js';
 
 const PATTERN = { squat: 'leg', push: 'pushing', hinge: 'hip', pull: 'pulling', core: 'core', calf: 'calf', arms: 'arm' };
-const joints = (xs) => xs.map((j) => OPTIONS.injuries[j].toLowerCase()).join(', ');
+const joints = (xs) => new Intl.ListFormat('en-GB').format(xs.map((j) => OPTIONS.injuries[j].toLowerCase()));
 const lastSet = (state, id) => state.workoutLogs.toReversed().flatMap((l) => l.sets.filter((s) => s.exerciseId === id).toReversed())[0];
 const how = (x) => `<details id="how-${x.id}"><summary>How to do it</summary><ol>${x.steps.map((s) => `<li>${esc(s)}</li>`).join('')}</ol>
   <div><h4>Common mistakes</h4>${x.mistakes.length ? `<ul>${x.mistakes.map((m) => `<li>${esc(m)}</li>`).join('')}</ul>` : '<p class="muted">The source lists none.</p>'}</div>

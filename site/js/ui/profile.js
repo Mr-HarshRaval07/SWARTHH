@@ -1,9 +1,27 @@
 import { RANKS, progress, stats } from '../domain/xpEngine.js';
 import { CURRENCIES } from '../domain/budgetEngine.js';
 import { OPTIONS, VERSION } from '../storage/schema.js';
-import { button, chips, esc, plural } from './common.js';
+import { button, chips, dateText, esc, plural } from './common.js';
+import { savePlace } from './files.js';
 
-export function profileScreen({ state, storageSize, copies, history }) {
+function backupCard({ last, days, level }) {
+  const on = last && dateText(last, { day: 'numeric', month: 'long', year: 'numeric' }), ago = days === 0 ? 'today' : days === 1 ? 'yesterday' : `${days} days ago`;
+  return `<section class="card stack" id="backup"><h2>Backup</h2>
+    <p>${last ? `Last backup: <strong>${on}</strong>, ${ago}.` : '<strong>No backup saved yet.</strong>'}</p>
+    ${level === 'late' ? `<p class="over">${last ? "That's a long time." : `You've been using SWARTHH for ${days} days without one.`} If this browser's data is cleared, everything ${last ? 'since then' : ''} is lost.</p>` : ''}
+    <div class="row wrap start">${button('Save backup', 'backup', { cls: level === 'late' || level === 'due' ? 'accent' : '' })}<label class="btn file">Restore backup<input type="file" accept=".json,application/json" data-restore></label></div>
+    <p class="muted small">The file is saved ${savePlace()}${last ? `. The last one was named swarthh-backup-${last}.json` : ''}. Keep a copy somewhere else too, such as a cloud drive, in case you lose this device. SWARTHH reminds you once a month while it's open.</p></section>`;
+}
+function appCard(app) {
+  const separate = "It may start empty, because some devices keep an installed app's data apart from the browser's. Save a backup first, then restore it there.";
+  return `<section class="card stack" id="app"><h2>Use as an app</h2>
+    <p>${app.ready ? 'Ready to work offline.' : app.supported ? 'Getting ready to work offline. Stay online for a moment.' : "This browser can't use SWARTHH offline."}</p>
+    ${app.installed ? '<p>You are using the installed app.</p>' : app.canInstall ? `<div>${button('Install SWARTHH', 'install')}</div>`
+    : app.apple ? `<p>To install it, open this page in Safari, tap Share, then "Add to Home Screen". ${separate}</p>` : `<p>To install it, look for "Install" or "Add to Home screen" in your browser's menu. ${separate}</p>`}
+    <p class="muted small">Installing doesn't protect your data. Clearing browser data can still erase it, so keep saving backups.</p></section>`;
+}
+
+export function profileScreen({ state, storageSize, copies, history, app, backup }) {
   const p = progress(state), st = stats(state), profile = state.profile, most = Math.max(10, ...Object.values(st));
   const food = ['water', 'protein', 'wholefood'].map((id) => state.quests.find((q) => q.id === id && !q.archived)).filter(Boolean);
   const facts = profile && [['Goal', OPTIONS.goal[profile.goal]], ['Experience', OPTIONS.experience[profile.experience]], ['Trains', `${OPTIONS.place[profile.place]}, ${plural(profile.daysPerWeek, 'day')} a week`],
@@ -17,7 +35,7 @@ export function profileScreen({ state, storageSize, copies, history }) {
   <div class="stack column"><section class="card stack"><h2>Settings</h2><fieldset data-setting="theme"><legend>Theme</legend>${chips('theme', { system: 'Same as device', light: 'Light', dark: 'Dark' }, state.settings.theme)}</fieldset>
       <fieldset data-setting="currency"><legend>Currency</legend>${chips('currency', Object.fromEntries(CURRENCIES.map((c) => [c, c])), state.settings.currency)}</fieldset><p class="muted small">Changing currency doesn't convert amounts.</p>
       <label class="check"><input type="checkbox" name="chime" data-setting="chime" ${state.settings.chime ? 'checked' : ''}><span>Play a soft chime when a quest is due<br><span class="muted small">Works only while Riseward is open.</span></span></label></section>
-    ${state.demo ? '<section class="card stack"><h2>Backup</h2><p>Backups are switched off in the demo. Leave the demo to back up your own data.</p></section>' : `<section class="card stack"><h2>Backup</h2><p>Everything is stored in this browser only. Clearing browser data erases it, so save a backup now and then.</p><div class="row wrap start">${button('Save backup', 'backup')}<label class="btn file">Restore backup<input type="file" accept=".json,application/json" data-restore></label></div></section>`}
+    ${state.demo ? '<section class="card stack"><h2>Backup</h2><p>Backups are switched off in the demo. Leave the demo to back up your own data.</p></section>' : backupCard(backup) + appCard(app)}
     ${copies}
     ${history.length ? `<section class="card stack"><h2>Recent changes</h2><p class="muted small">Undo reverses only that change and keeps everything else. This list clears when you close the page.</p><ul class="plain">${history.map((h, i) => `<li class="row"><span class="grow">${esc(h.label)}</span>${button('Undo', 'undoEntry', { data: { index: i } })}</li>`).join('')}</ul></section>` : ''}
     <section class="card stack"><h2>Cloud sync</h2><p class="muted">Coming soon with Google login. For now, use a backup to move to another device.</p></section>

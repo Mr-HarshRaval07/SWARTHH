@@ -107,7 +107,7 @@ test('B6: version 2 demo data is taken out and real entries made in it are kept'
 test('backups round-trip; bad files are refused and bad records dropped', async () => {
   const { store } = await open();
   await store.replace({ ...demoState(TODAY, 'INR'), demo: false });
-  assert.deepEqual(store.parseBackup(store.exportJson()), store.state);
+  assert.deepEqual(store.parseBackup(store.exportJson()), { ...store.state, backup: { last: TODAY, snoozed: null } });
   for (const bad of ['nope', '[]', '{"a":1}', 'null', '{"version":99}']) assert.throws(() => store.parseBackup(bad), DataError, bad);
   assert.equal(sanitize({ version: 3, quests: [null, { id: '__proto__', name: 'x', type: 'habit' }], expenses: [{ id: 'a', amount: -1, day: TODAY }] }, TODAY).expenses.length, 0);
   assert.throws(() => migrate({ version: 1, habits: 'x' }, TODAY), DataError);

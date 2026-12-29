@@ -1,0 +1,2 @@
+# The service worker checks every site file by its bytes, so Git must not change line endings.
+site/** -text

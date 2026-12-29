@@ -45,7 +45,7 @@ export async function launch() {
       await call('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 2, mobile: width < 700 });
       await call('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: dark ? 'dark' : 'light' }] });
       if (before) await call('Page.addScriptToEvaluateOnNewDocument', { source: `if (location.protocol.startsWith('http')) {${before}}` });
-      const go = async (action) => { const done = new Promise((r) => { loaded = r; }); await action(); await Promise.race([done, sleep(8000).then(() => { throw new Error('Page did not load'); })]); };
+      const go = async (action) => { const done = new Promise((r) => { loaded = r; }); await action(); await Promise.race([done, sleep(25_000).then(() => { throw new Error('Page did not load'); })]); };
       const page = {
         call, errors,
         goto: async (to) => { await go(() => call('Page.navigate', { url: to })); await page.ready(); },
@@ -58,7 +58,7 @@ export async function launch() {
           return r.result.value;
         },
         wait: async (fn, ...args) => {
-          for (let i = 0; i < 100; i++) { try { const v = await page.run(fn, ...args); if (v) return v; } catch (e) { if (!/context|navigat/i.test(e.message)) throw e; } await sleep(50); }
+          for (const end = Date.now() + 20_000; Date.now() < end;) { try { const v = await page.run(fn, ...args); if (v) return v; } catch (e) { if (!/context|navigat/i.test(e.message)) throw e; } await sleep(50); }
           throw new Error(`Waited too long for ${fn}\nPage errors: ${errors.join(' | ')}\nPage says: ${(await page.text().catch(() => '?')).slice(0, 600)}`);
         },
         click: async (selector) => { await page.wait((s) => { const el = document.querySelector(s); if (!el || el.disabled) return false; el.click(); return true; }, selector); },

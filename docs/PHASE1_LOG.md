@@ -25,3 +25,41 @@ The old test expecting damaged data to move to `kept-unreadable` was changed, be
 
 A bill marked in version 2 and unpaid for more than three months is imported as stopped, so long-forgotten bills don't all return at once.
 If someone had already renamed a bill in version 2, both names are imported. Nothing proves they are the same, and stopping one takes two taps.
+
+## Batch 3: daily use
+
+| Issue | Root cause | What changed | Tests |
+|---|---|---|---|
+| B6 Demo mixed with real data | The first visit saved demo data as the user's own | A first visit is empty. The demo is the same site at `?demo`, under another key in the tab's temporary storage. Old demo records are taken out by their ids during the version 3 upgrade, after a safety copy | `data.test.mjs`, `browser/daily.test.mjs` |
+| B9 Weekdays lost on restore | Archiving wrote an empty weekday list over that day's schedule | The weekdays are remembered as `resumeDays`. Quests archived before this fix can't know theirs, so they come back as every day and the app says so | `game.test.mjs`, `browser/daily.test.mjs` |
+| B10 Silent habit limit | Only the first few habits a day earn XP, and nothing said so | Today shows how many rewards are earned and left | same files |
+| B11 Boss health | Health was fixed when the week was first opened, before quests were planned | It follows the plan until the end of the first day with a hit | `game.test.mjs` |
+| B12 Forgotten spending | The budget result was final at midnight | Today asks about the day before. The day closes when the user says so, or after 7 days | same files |
+| B13 Escaping | Some restored values went into the page as HTML | They are escaped, and ids are checked on import | `browser/daily.test.mjs` |
+| B16 Logo type | The preview server had no SVG type | Added | `browser/daily.test.mjs` |
+
+Closing a day is final, so it has no Undo. Days that were already decided before this change keep their result.
+
+## Batch 4: offline, installing and backups
+
+| Issue | Root cause | What changed | Tests |
+|---|---|---|---|
+| B5 No offline use | Every file came from the network on each visit | `site/sw.js` saves one whole version. `manifest.webmanifest`, icons and `offline.html` make it installable. `js/pwa.js` handles updates, the install button and the offline notice | `offline.test.mjs`, `browser/offline.test.mjs` |
+| Backup reliability | A backup was called done without knowing that a file existed | It counts only when the browser proves the file exists or the user confirms seeing it. Profile shows the last date, the file name and where it is. Today reminds after 7 days without any backup, then monthly. "Later" waits a week. The warning gets stronger after 30 days with none, or 60 days since the last | `offline.test.mjs`, `browser/backup.test.mjs` |
+
+How updates stay safe:
+
+- `tools/stamp.mjs` writes a fingerprint of every site file into `sw.js`. A test fails if that list is out of date. `npm start` refreshes it.
+- A new version is downloaded and checked in full before anything is saved. If one file doesn't match, the working version stays.
+- It waits for "Update now", or for every SWARTHH tab to close. Other open tabs get a "Reload" notice, so nothing being typed is lost.
+- User data is never part of the offline files. An update can't touch it.
+
+A host that rewrites files, for example by adding scripts to pages, would make every update fail its check. `.gitattributes` stops Git from changing line endings for the same reason.
+
+Recurring test errors in this batch, and their causes:
+
+1. **404 for `/favicon.ico`** (about half of the runs of one test). `offline.html` had no icon link, so the browser guessed an address when the server came back. A real defect, now fixed.
+2. **"Update now" seemed to do nothing** (once, under heavy load). Switching versions could take longer than 5 seconds with no sign of life. The page now says "Updating SWARTHH…" at once and reloads by itself after 10 seconds if the browser never answers.
+3. **"Page did not load"** (twice, five browsers at once). This was the test setup and not the site: one page loads in about 0.2 seconds and is ready for offline use in about 0.3. Two browsers now run at a time and slow steps get more time.
+
+After these fixes the whole browser suite passed 4 times out of 4 (32 tests each).

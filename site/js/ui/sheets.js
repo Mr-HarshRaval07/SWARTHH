@@ -18,7 +18,7 @@ export function openSheet(title, body, onSubmit, { save = 'Save', remove = '', d
   el.showModal();
   return form;
 }
-export const confirmSheet = (title, text, save, onYes) => openSheet(title, `<p>${text}</p>`, () => { onYes(); }, { save, danger: true });
+export const confirmSheet = (title, text, save, onYes, { danger = true } = {}) => openSheet(title, `<p>${text}</p>`, () => { onYes(); }, { save, danger });
 const put = (list, item) => (list.some((x) => x.id === item.id) ? list.map((x) => (x.id === item.id ? item : x)) : [...list, item]);
 const input = (name, label, value = '', attrs = '') => `<label class="field"><span>${label}</span><input name="${name}" autocomplete="off" value="${esc(value ?? '')}" ${attrs}></label>`;
 

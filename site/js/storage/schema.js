@@ -21,6 +21,8 @@ export const emptyState = (today, currency = 'INR') => ({
   workout: null, workoutLogs: [],
   expenses: [], bills: [], noSpend: {}, budgetDays: {}, budgetChecked: null,
   ledger: [], bosses: {},
+  // The day of the last backup file the user confirmed, and of the last "Later".
+  backup: { last: null, snoozed: null },
 });
 /** Whether there is anything a person would mind losing. */
 export const hasData = (s) => s.quests.length + s.expenses.length + s.workoutLogs.length + s.ledger.length > 0 || s.profile !== null || s.settings.budget > 0;
@@ -35,6 +37,7 @@ const idOk = (v) => typeof v === 'string' && /^[\w:-]{1,80}$/.test(v) && v !== '
 export const isTime = (v) => typeof v === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(v);
 const uniqueBy = (xs) => [...new Map(xs.map((x) => [x.id, x])).values()];
 const dayMap = (v, fix) => Object.fromEntries(Object.entries(obj(v)).filter(([k]) => isDay(k)).map(([k, x]) => [k, fix(x)]).filter(([, x]) => x));
+const pastDay = (v, today) => (isDay(v) && v <= today ? v : null);
 const weekdays = (v) => [...new Set(list(v).filter((d) => whole(d, 1, 7)))].sort();
 
 export function cleanProfile(p) {
@@ -83,5 +86,6 @@ export function sanitize(raw, today) {
     ledger: uniqueBy(list(raw.ledger).filter((e) => idOk(e?.id) && isDay(e.day) && isDay(e.ref) && whole(e.xp, -1000, 1000) && ['workout', 'reading', 'meditation', 'habit', 'surprise', 'budget', 'boss'].includes(e.source))
       .map(({ id, day, source, ref, xp }) => ({ id, day, source, ref, xp }))),
     bosses: dayMap(raw.bosses, (b) => (whole(b?.hp, 1, 10_000) ? { hp: b.hp, locked: b.locked === true } : null)),
+    backup: { last: pastDay(raw.backup?.last, today), snoozed: pastDay(raw.backup?.snoozed, today) },
   };
 }

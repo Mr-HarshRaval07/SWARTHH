@@ -126,6 +126,7 @@ fieldset { border: 0; padding: 0; min-width: 0; }
 .error { color: var(--over); font-weight: 600; } .error:empty { display: none; }
 
 #tabs { position: fixed; z-index: 2; inset: auto 0 0; background: var(--surface); border-top: 1px solid var(--line); display: flex; justify-content: center; padding: .3rem .3rem calc(env(safe-area-inset-bottom) + .3rem); }
+#tabs:empty { display: none; }
 #tabs a { flex: 1; max-width: 8rem; min-height: 3.1rem; display: grid; justify-items: center; align-content: center; gap: .1rem; font-size: .75rem; text-decoration: none; color: var(--muted); border-radius: .75rem; }
 #tabs a[aria-current] { color: var(--ink); font-weight: 700; } #tabs a[aria-current] svg { stroke-width: 2.4; }
 dialog { width: 100%; max-width: 34rem; margin: auto auto 0; border: 0; border-radius: 1.25rem 1.25rem 0 0; color: inherit; background: var(--bg); padding: 1.25rem 1.25rem calc(env(safe-area-inset-bottom) + 1.25rem); max-height: 92dvh; overflow-y: auto; }

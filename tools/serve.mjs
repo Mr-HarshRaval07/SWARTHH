@@ -21,4 +21,8 @@ export function serve(root = SITE, port = 4173) {
   });
   return new Promise((done, fail) => server.once('error', fail).listen(port, '127.0.0.1', () => done(server)));
 }
-if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) await serve();
+if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
+  const { stamp } = await import('./stamp.mjs');
+  await stamp(); await serve();
+  console.log('SWARTHH is running at http://localhost:4173');
+}

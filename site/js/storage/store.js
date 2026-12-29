@@ -89,7 +89,8 @@ export function createStore({ adapter, today, firstState = emptyState }) {
       locked = null;
       return swap(next ?? emptyState(today()));
     },
-    exportJson: () => JSON.stringify(state, null, 2),
+    /** The file knows its own date, so restoring it also restores when the last backup was made. */
+    exportJson: () => JSON.stringify({ ...state, backup: { last: today(), snoozed: null } }, null, 2),
     /** Exactly what is stored, even when this version can't read it. */
     original: () => adapter.original(),
     copies: () => adapter.copies(),

@@ -58,14 +58,20 @@ function checkCard(state, today, cash) {
   return `<section class="card alert full stack" id="check"><h2>Anything to add for ${name}?</h2><p>You logged ${cash(spent)}, and the safe amount was ${cash(allowance)}. Once you close the day, its budget result is final.</p>
     <div class="row wrap start">${button('Nothing to add, close the day', 'closeDay', { data: { day }, cls: 'accent' })}${button('Add an expense', 'expense', { data: { day } })}</div></section>`;
 }
-export function todayScreen({ state, today, now, nowMinutes, cash, risk }) {
+function backupCard({ last, days, level, ask }) {
+  if (!ask) return '';
+  return `<section class="card alert full stack" id="backup"><h2>${level === 'late' ? 'Your data has no recent backup' : 'Time to save a backup'}</h2>
+    <p>${last ? `Your last one was ${days} days ago, on ${dateText(last, { day: 'numeric', month: 'long' })}.` : "You haven't saved one yet."} Your data is only in this browser. If the browser clears it, a backup file is the only way to get it back.</p>
+    <div class="row wrap start">${button('Save backup', 'backup', { cls: 'accent' })}${button('Later', 'backupLater')}</div></section>`;
+}
+export function todayScreen({ state, today, now, nowMinutes, cash, risk, backup }) {
   const p = progress(state), due = state.quests.filter((q) => isDue(q, today)), late = waiting(state, today, nowMinutes)[0];
   const money = budgetToday(state, today), verdict = Object.keys(state.budgetDays).filter((d) => !state.budgetDays[d].noBudget).sort().at(-1);
   const risky = new Set(risk.risks.map((r) => r.questId)), surprise = state.surprises[today] === true;
   return `<header class="full"><h1>${dateText(today, { weekday: 'long', day: 'numeric', month: 'long' })}</h1></header>
   ${late ? `<section class="card alert full row wrap"><p class="grow"><strong>${esc(late.quest.name)}</strong> ${late.status === 'due' ? 'is due' : 'is overdue'}. It was set for ${late.quest.reminder}.</p>
     <span class="counter">${late.quest.type === 'habit' ? button('Done', 'tick', { data: { id: late.quest.id, day: today }, cls: 'accent' }) : late.quest.type === 'count' ? '' : late.quest.type === 'workout' ? '<a class="btn accent" href="#train">Open</a>' : state.timer?.questId === late.quest.id ? '' : button('Start', 'timerStart', { data: { id: late.quest.id }, cls: 'accent' })}${button('Add to calendar', 'ics', { data: { id: late.quest.id } })}</span></section>` : ''}
-  ${checkCard(state, today, cash)}
+  ${checkCard(state, today, cash) || (state.demo ? '' : backupCard(backup))}
   <section class="hero full"><div class="row"><div><p class="muted">Level</p><p class="big num" data-n="${p.level}">${p.level}</p></div><div class="rank r-${p.rank}" aria-label="Rank ${p.rank}">${p.rank}</div></div>
     <div><div class="meter gold"><i style="width:${p.into / p.needed * 100}%"></i></div><p class="row small num under"><span>${p.needed - p.into} XP to level ${p.level + 1}</span><span class="muted">${Math.max(0, xpOn(state, today) - xpOn(state, today, 'boss'))} of ${DAILY_MAX} XP today</span></p></div></section>
   <div class="stack column"><section class="stack"><div class="row"><h2>Today's quests</h2><span class="muted num">${due.length ? `${due.filter((q) => isDone(state, q.id, today)).length} of ${due.length}` : ''}</span></div>
