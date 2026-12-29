@@ -4,6 +4,7 @@
 
 ![Today and Money on a desktop](docs/images/desktop.png)
 ![Phone screens](docs/images/phone.png)
+![Four of the six themes](docs/images/themes.png)
 
 *Screenshots show the built-in demo with invented data.*
 
@@ -38,6 +39,8 @@ npm run test:all
 Needs Node 22 or newer. Open `http://localhost:4173/?demo` for a demo with invented data. It never touches your own.
 
 More: [features and limits](docs/FEATURES.md), [data and privacy](docs/DATA_AND_PRIVACY.md), [requirements audit](docs/REQUIREMENTS_AUDIT.md), [architecture](docs/ARCHITECTURE.md), [themes and sound](docs/LOOK_AND_SOUND.md), [GitHub Pages](docs/GITHUB_PAGES.md), [models](docs/ML_DOCUMENTATION.md), [offline use](docs/OFFLINE_GUIDE.md), [costs and sign-in](docs/ZERO_COST.md), [changes](CHANGELOG.md), [repair log](docs/PHASE1_LOG.md).
+
+Built with an AI coding assistant (Claude). Idea, requirements and decisions by Harsh Raval.
 
 ## Trade-offs
 
