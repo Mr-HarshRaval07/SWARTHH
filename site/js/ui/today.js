@@ -90,7 +90,6 @@ export function todayScreen(ctx) {
   ${state.session ? `<a class="card alert full row" id="running" href="#${state.session.kind === 'meditation' ? 'meditate' : 'timer'}"><span class="grow"><strong>${esc(state.session.title)}</strong> ${view(state.session, now).done ? 'has ended' : state.session.startedAt === null ? 'is paused' : 'is running'}</span><span class="num" data-session-clock>${bigClock(state.session, now)}</span></a>` : ''}
   ${mindCard(ctx)}
   ${winsCard(state, today)}
-  <div class="twins full">${insightCards(ctx)}</div>
   <nav class="quick full" aria-label="Quick access"><a href="#reset">${ICON.reset}<span><strong>RESET</strong>Take a break</span></a><a href="#health">${ICON.heart}<span><strong>Health</strong>BMI and recovery</span></a><a href="#goals">${ICON.goals}<span><strong>Goals</strong>Keep going</span></a><a href="#meditate">${ICON.sit}<span><strong>Meditate</strong>1 to 30 minutes</span></a><a href="#timer">${ICON.run}<span><strong>Timer</strong>Run, study, read</span></a><a href="#life">${ICON.life}<span><strong>My Life</strong>What matters to me</span></a><a href="#code">${ICON.code}<span><strong>Daily Code</strong>Small lessons</span></a><a href="#mind">${ICON.mind}<span><strong>My week</strong>Looking back</span></a></nav>
   <section class="hero full"><div class="row"><div><p class="muted">Level</p><p class="big num" data-n="${p.level}">${p.level}</p></div><div class="rank r-${p.rank}" aria-label="Rank ${p.rank}">${p.rank}</div></div>
     <div><div class="meter gold"><i style="width:${p.into / p.needed * 100}%"></i></div><p class="row small num under"><span>${p.needed - p.into} XP to level ${p.level + 1}</span><span class="muted">${Math.max(0, xpOn(state, today) - xpOn(state, today, 'boss'))} of ${DAILY_MAX} XP today</span></p></div></section>
@@ -107,5 +106,6 @@ export function todayScreen(ctx) {
       <p class="muted small">${money.tracked ? `Finish the day within ${cash(money.allowance)} to earn +${XP.budget} XP. Tomorrow you can add anything you forgot before it counts.` : `Log an expense or mark a no-spend day to be in for +${XP.budget} XP.`}</p>
       ${money.spent === 0 ? button(state.noSpend[today] ? 'No-spend day marked. Undo' : 'I spent nothing today', 'noSpend', { key: 'nospend' }) : ''}
       ${verdict ? `<p class="muted small">${dateText(verdict, { weekday: 'long' })}: ${state.budgetDays[verdict].kept ? `within budget, +${XP.budget} XP.` : 'over the allowance, no XP.'}</p>` : ''}`
-    : `<p>${cash(money.spent)} spent today. Set a monthly budget to get a safe amount for each day.</p>${button('Set budget', 'budget')}`}</section></div>`;
+    : `<p>${cash(money.spent)} spent today. Set a monthly budget to get a safe amount for each day.</p>${button('Set budget', 'budget')}`}</section></div>
+  <div class="twins full">${insightCards(ctx)}</div>`;
 }

@@ -128,7 +128,7 @@ form { display: grid; gap: 1.1rem; } form > * { min-width: 0; }
 fieldset { border: 0; padding: 0; min-width: 0; }
 .field { display: grid; gap: .4rem; min-width: 0; } .field.short { width: 6rem; flex: none; }
 .field > span, legend { font-size: .875rem; font-weight: 600; } legend { margin-bottom: .4rem; }
-.field input { width: 100%; min-width: 0; min-height: 3rem; padding: 0 .8rem; border-radius: .9rem; border: 1px solid var(--edge); background: var(--surface); -webkit-appearance: none; appearance: none; }
+.field input:not([type="range"]) { width: 100%; min-width: 0; min-height: 3rem; padding: 0 .8rem; border-radius: .9rem; border: 1px solid var(--edge); background: var(--surface); -webkit-appearance: none; appearance: none; }
 .field input.amount { font-size: 1.75rem; font-weight: 700; min-height: 3.75rem; }
 .three { display: grid; grid-template-columns: repeat(3, 1fr); gap: .6rem; align-items: end; }
 .chips { display: flex; flex-wrap: wrap; gap: .5rem; } .chips label { position: relative; }
@@ -198,7 +198,7 @@ img.receipt { display: block; max-width: 100%; max-height: 9rem; border-radius: 
 
 /* ---- Timers ---- */
 .timing { background: linear-gradient(120deg, var(--next1), var(--next2)); } .timing .muted { color: var(--ink); }
-.clock { font-size: clamp(3rem, 16vw, 4.5rem); font-weight: 700; line-height: 1.1; letter-spacing: -.02em; } .choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: .6rem; } .choices .btn { border-radius: 1rem; min-height: 3.5rem; }
+.clock { font-size: clamp(3rem, 16vw, 4.5rem); font-weight: 700; line-height: 1.1; letter-spacing: -.02em; } .choices { display: grid; grid-template-columns: repeat(3, 1fr); gap: .6rem; } .choices .btn { border-radius: 1rem; min-height: 3.5rem; padding-inline: .4rem; }
 .workbar { position: sticky; top: .5rem; z-index: 2; box-shadow: 0 6px 20px #0003; gap: .6rem; } .card.here { outline: 2px solid var(--accent); } main .card[id^="do-"] { scroll-margin-top: 11rem; } a.card { text-decoration: none; }
 select { font: inherit; color: inherit; width: 100%; min-height: 3rem; padding: .4rem .8rem; border-radius: .9rem; border: 1px solid var(--edge); background: var(--surface); }
 
@@ -277,7 +277,7 @@ details[open] > :not(summary) { animation: fade .3s; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::backdrop { animation: none !important; transition: none !important; } }
 
 @media (min-width: 40rem) {
-  .twins { grid-template-columns: 1fr 1fr; } .quick a { grid-template-columns: auto 1fr; justify-items: start; gap: .7rem; padding: .9rem; text-align: left; } .quick span { font-size: .8125rem; } .quick strong { font-size: 1rem; } .tiles { grid-template-columns: repeat(5, 1fr); } .tiles li:first-child { grid-column: auto; } .tiles li:first-child .tile { aspect-ratio: 4 / 5; }
+  .twins { grid-template-columns: 1fr 1fr; } .quick a { grid-template-columns: auto 1fr; justify-items: start; gap: .7rem; padding: .9rem; text-align: left; } .quick span { font-size: .8125rem; } .quick strong { font-size: 1rem; } .tiles { grid-template-columns: repeat(4, 1fr); } .tiles li:first-child { grid-column: span 2; } .tiles li:first-child .tile { aspect-ratio: auto; height: 100%; }
   section.next { grid-template-columns: 1fr auto; align-items: center; background-position: right 10rem bottom, 0 0; background-size: 20rem, auto; } .pillars { grid-template-columns: repeat(4, 1fr); }
 }
 @media (min-width: 56rem) {

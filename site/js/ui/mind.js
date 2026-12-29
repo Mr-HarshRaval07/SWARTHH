@@ -1,7 +1,6 @@
-import { WEEKDAYS } from '../domain/dates.js';
 import { RECOVERY_TEXT, recovery } from '../domain/healthEngine.js';
 import { PERSON } from '../storage/schema.js';
-import { ICON, badge, button, dateText, esc, plural } from './common.js';
+import { ICON, badge, button, dateText, esc, longDay, plural } from './common.js';
 
 const FROM = { you: 'you chose', reminder: 'your reminder', history: 'when you usually do it' };
 const BASIS = { rule: 'A fixed rule', model: 'Trained on your data', average: 'Simple average' };
@@ -43,7 +42,7 @@ export function mindScreen({ state, review: v, cash, today }) {
     <dl><dt>Focused minutes</dt><dd class="num">${v.minutes}</dd><dt>Workouts</dt><dd class="num">${v.workouts}</dd><dt>Everyday spending</dt><dd class="num">${cash(v.spent)}</dd></dl>
     ${spendChange === null ? '' : `<p class="muted small">The week before: ${cash(v.spentBefore)}.${v.top ? ` Most of last week's money went to ${v.top[0]}.` : ''}</p>`}</section>
   <section class="card stack"><h2>What stands out</h2><ul>${[v.best && `<strong>${esc(v.best.quest.name)}</strong> went best: ${v.best.kept} of ${v.best.due}.`, v.weakest && `<strong>${esc(v.weakest.quest.name)}</strong> was hardest: ${v.weakest.kept} of ${v.weakest.due}. A smaller target or another time may help.`,
-    v.pattern && `Over four weeks, ${WEEKDAYS.indexOf(v.pattern.low.name) >= 5 ? 'weekends like ' : ''}${v.pattern.low.name} were hardest (${pct(v.pattern.low.share)}) and ${v.pattern.high.name} easiest (${pct(v.pattern.high.share)}).`, rest.status === 'rest' && RECOVERY_TEXT[rest.reason](rest)].filter(Boolean).map((x) => `<li>${x}</li>`).join('') || '<li>Not enough recorded yet to say anything honest.</li>'}</ul>
+    v.pattern && `Over four weeks, ${longDay(v.pattern.low.name)}s were hardest (${pct(v.pattern.low.share)}) and ${longDay(v.pattern.high.name)}s easiest (${pct(v.pattern.high.share)}).`, rest.status === 'rest' && RECOVERY_TEXT[rest.reason](rest)].filter(Boolean).map((x) => `<li>${x}</li>`).join('') || '<li>Not enough recorded yet to say anything honest.</li>'}</ul>
     <p class="muted small">These are plain counts from your own records.</p><div>${button('Change focus and time', 'person')}</div></section>
   <section class="card stack full"><div class="row wrap"><h2>Evening notes</h2>${button(state.mind.notes[today] ? "Edit today's note" : 'Look back on today', 'reflect')}</div>${notes.length ? `<ul class="plain">${notes.slice(0, 14).map(([d, n]) => `<li><p class="muted small">${dateText(d, { weekday: 'long', day: 'numeric', month: 'long' })}</p>${n.good ? `<p>Went well: ${esc(n.good)}</p>` : ''}${n.hard ? `<p>Got in the way: ${esc(n.hard)}</p>` : ''}${n.next ? `<p>Next: ${esc(n.next)}</p>` : ''}<div>${button('Delete', 'dropReflection', { data: { day: d }, cls: 'link small', attrs: `aria-label="Delete the note from ${dateText(d, { day: 'numeric', month: 'long' })}"` })}</div></li>`).join('')}</ul>` : '<p class="muted">Optional. Notes stay on this device.</p>'}</section>
   <section class="card stack full"><h2>How MIND decides</h2><p>Health rules come first, then your own answers, then scores. Two small models learn only from your habits and spending on this device. Weight, age, injuries and moods are never used for learning.</p><p><a href="#models">Developer: model evaluation</a></p></section>`;

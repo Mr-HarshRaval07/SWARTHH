@@ -26,6 +26,9 @@ let order = 'en-GB';
 export const setDateOrder = (dates) => { order = dates === 'month' ? 'en-US' : 'en-GB'; };
 export const dateText = (day, opts) => toDate(day).toLocaleDateString(order, opts);
 export const dayText = (day, today) => (day === today ? 'Today' : day === addDays(today, -1) ? 'Yesterday' : dateText(day, { weekday: 'short', day: 'numeric', month: 'short' }));
+/** Week days are stored short. Sentences use the whole word. */
+const LONG = { Mon: 'Monday', Tue: 'Tuesday', Wed: 'Wednesday', Thu: 'Thursday', Fri: 'Friday', Sat: 'Saturday', Sun: 'Sunday' };
+export const longDay = (name) => LONG[name] ?? name;
 export const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 export function countdown(ms) {
   const s = Math.max(0, Math.ceil(ms / 1000));
