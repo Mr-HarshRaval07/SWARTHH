@@ -25,6 +25,11 @@ export function stats(state) {
     [name, Math.floor(Math.max(0, add(state.ledger.filter((e) => e.source === source))) / 10)]));
 }
 
+/** How many of the day's habit rewards are used. */
+export function habitRewards(state, day) {
+  const done = state.quests.filter((q) => (q.type === 'habit' || q.type === 'count') && completion(state, q.id, day)?.done).length, earned = Math.min(XP.habitsPerDay, done);
+  return { done, earned, left: XP.habitsPerDay - earned };
+}
 /** What the facts recorded for a day are worth, after caps. Budget and boss XP have their own rules. */
 export function earnedOn(state, day) {
   let reading = 0, meditation = 0, habits = 0;

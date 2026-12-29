@@ -2,6 +2,19 @@ import { isDay } from '../domain/dates.js';
 import { billsFromMarks } from '../domain/bills.js';
 import { emptyState, VERSION } from './schema.js';
 
+/**
+ * Version 2 kept demo data and real entries in one place. Demo records are known by their ids, and everything else is the user's.
+ * XP, streaks and bosses earned in the demo are left behind. The safety copy still holds all of it.
+ */
+export function withoutDemo(old, today) {
+  const all = (v) => (Array.isArray(v) ? v.filter((x) => x && typeof x.id === 'string') : []), mine = (x) => !x.id.startsWith('demo-');
+  const quests = all(old.quests).filter((q) => mine(q) && !(q.id === 'water' && q.schedule?.[0]?.from === old.startedDay)), expenses = all(old.expenses).filter(mine), workoutLogs = all(old.workoutLogs).filter(mine);
+  const p = old.profile, demoProfile = p && p.age === 21 && p.height === 172 && p.weight === 68 && p.goal === 'muscle' && p.injuries?.join() === 'knee';
+  const days = [...expenses.map((e) => e.day), ...workoutLogs.map((l) => l.day), ...quests.map((q) => q.schedule?.[0]?.from)].filter(isDay);
+  return { ...emptyState(today, old.settings?.currency), settings: { ...old.settings, budget: old.settings?.budget === 900_000 ? 0 : old.settings?.budget }, startedDay: [...days, today].sort()[0],
+    profile: demoProfile ? null : p, quests, expenses, workoutLogs, noSpend: old.noSpend, completions: Object.fromEntries(quests.map((q) => [q.id, old.completions?.[q.id] ?? {}])) };
+}
+
 const SYMBOLS = { '₹': 'INR', $: 'USD', '€': 'EUR', '£': 'GBP' };
 /** Each entry upgrades from the version in its key to the next one. */
 const STEPS = {
@@ -18,7 +31,8 @@ const STEPS = {
     return next;
   },
   // Monthly bills were marks on expenses. They become records of their own.
-  2(old, today) {
+  2(saved, today) {
+    const old = saved.demo === true ? withoutDemo(saved, today) : saved;
     const usable = (Array.isArray(old.expenses) ? old.expenses : []).filter((e) => e && isDay(e.day) && typeof (e.note ?? '') === 'string');
     return { ...old, version: 3, ...billsFromMarks(usable, today) };
   },

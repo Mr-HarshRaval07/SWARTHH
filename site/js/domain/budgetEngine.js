@@ -54,8 +54,18 @@ export function byCategory(expenses) {
 /** Tracked means an expense was entered on the day itself, or the day was marked as no-spend. Ignoring money earns nothing. */
 export const isTracked = (state, day) => state.noSpend[day] === true || state.expenses.some((e) => e.day === day && e.createdDay === day);
 
+/** Forgotten spending can be added for a week. After that a day closes by itself. */
+const WAIT = 7;
+const isWaiting = (state, day, today) => day >= addDays(today, -WAIT) && !(state.budgetChecked && day <= state.budgetChecked);
+/** Past days whose budget result waits for the user to say that everything is in. Oldest first. */
+export function daysToCheck(state, today) {
+  if (!state.settings.budget) return [];
+  const days = new Set([...Object.keys(state.noSpend), ...state.expenses.filter((e) => e.day === e.createdDay).map((e) => e.day)]);
+  return [...days].filter((day) => day < today && !state.budgetDays[day] && isWaiting(state, day, today) && isTracked(state, day)).sort();
+}
+
 /**
- * Budget XP is decided once, after the day ends. The verdict is stored with the numbers it used,
+ * Budget XP is decided once, after the day ends and the user has closed it. The verdict is stored with the numbers it used,
  * so later edits to old expenses change reports but can never re-award or take back XP.
  */
 export function settleBudgetDays(state, today) {
@@ -66,6 +76,7 @@ export function settleBudgetDays(state, today) {
     const { set, allowance, spent } = budgetToday(next, day);
     // Closed with no verdict, so setting a budget later can't pay out for old days.
     if (!set) { next = { ...next, budgetDays: { ...next.budgetDays, [day]: { allowance: 0, spent, kept: false, noBudget: true } } }; continue; }
+    if (isWaiting(next, day, today)) continue;
     const kept = spent <= allowance;
     next = { ...next, budgetDays: { ...next.budgetDays, [day]: { allowance, spent, kept } } };
     if (kept) next = payTo(next, day, 'budget', XP.budget);

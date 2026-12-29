@@ -9,7 +9,7 @@ export function daysText(days) {
 export function questsScreen({ state, today, streaks }) {
   const active = state.quests.filter((q) => !q.archived), archived = state.quests.filter((q) => q.archived), week = lastDays(today, 7);
   const saved = Object.values(streaks.shields).at(-1);
-  const card = (q) => { const s = streaks.quests[q.id], detail = [daysText(daysOn(q, today)), isTimed(q) && `${q.target} min`, q.type === 'count' && `${q.target} ${q.unit}`, q.reminder].filter(Boolean).join(' · ');
+  const card = (q) => { const s = streaks.quests[q.id], detail = [daysText(daysOn(q, today)), isTimed(q) && `${q.target} min`, q.type === 'count' && `${q.target} ${esc(q.unit)}`, q.reminder].filter(Boolean).join(' · ');
     return `<li class="habit" style="--c:var(--${TINT[q.type]})"><div class="row"><div class="grow"><h2>${esc(q.name)}</h2><p class="muted small num">${detail}</p><p class="small num">${s.current >= 3 ? ICON.flame : ''}<strong data-n="${s.current}">${s.current}</strong> in a row · best ${s.best}</p></div>
       <button class="link" data-do="quest" data-id="${esc(q.id)}" data-k="e${esc(q.id)}" aria-label="Edit ${esc(q.name)}">Edit</button></div>
       <div class="week">${week.map((d) => { const shielded = streaks.shields && Object.values(streaks.shields).some((x) => x.questId === q.id && x.day === d) && !isDone(state, q.id, d);

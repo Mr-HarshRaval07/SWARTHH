@@ -5,13 +5,13 @@ import { pendingBills } from './domain/bills.js';
 import { addMonths, dayKey, monthOf } from './domain/dates.js';
 import { toCsv, toIcs } from './domain/exporters.js';
 import { categoryModel, forecastMonth, risksToday, trainHabits, unusualExpenses } from './domain/mlModels.js';
-import { addCount, isDone, isDue, reschedule, setCompletion } from './domain/quests.js';
+import { addCount, isDone, isDue, knowsDays, restore, setCompletion } from './domain/quests.js';
 import { waiting } from './domain/reminders.js';
 import { streaks } from './domain/streakEngine.js';
 import { pauseTimer, startTimer, stopTimer, timeLeft } from './domain/timer.js';
 import { canFinish, nextWorkout } from './domain/workoutFilter.js';
 import { bossView } from './domain/bossEngine.js';
-import { progress } from './domain/xpEngine.js';
+import { XP, progress } from './domain/xpEngine.js';
 import { LocalStorageAdapter } from './storage/adapters.js';
 import { emptyState, newId } from './storage/schema.js';
 import { createStore } from './storage/store.js';
@@ -29,9 +29,14 @@ import { trainScreen } from './ui/train.js';
 const today = () => dayKey(new Date());
 const homeCurrency = defaultCurrency(navigator.language, Intl.DateTimeFormat().resolvedOptions().timeZone);
 /** Storage can be switched off completely in some browsers, and even reading it then throws. */
-function safeStorage() { try { return globalThis.localStorage; } catch { const fail = () => { throw new Error('Storage is blocked'); }; return { length: 0, key: () => null, getItem: () => null, setItem: fail, removeItem() {} }; } }
+function safeStorage() { try { const s = DEMO ? globalThis.sessionStorage : globalThis.localStorage; s.getItem('x'); return s; } catch { const fail = () => { throw new Error('Storage is blocked'); }; return { length: 0, key: () => null, getItem: () => null, setItem: fail, removeItem() {} }; } }
+/**
+ * The demo is the same site opened with ?demo. It uses another key in the tab's own temporary storage,
+ * so it never even opens the user's data, and it disappears with the tab.
+ */
+const DEMO = new URLSearchParams(location.search).has('demo'), KEY = DEMO ? 'swarthh-demo' : 'kept';
 const storage = safeStorage();
-const store = createStore({ adapter: new LocalStorageAdapter(storage), today, firstState: (day) => demoState(day, homeCurrency) });
+const store = createStore({ adapter: new LocalStorageAdapter(storage, KEY), today, firstState: (day) => (DEMO ? demoState(day, homeCurrency) : emptyState(day, homeCurrency)) });
 
 const SCREENS = { today: ['Today', todayScreen], train: ['Train', trainScreen], quests: ['Quests', questsScreen], money: ['Money', moneyScreen], profile: ['Profile', profileScreen] };
 const main = $('#main'), toast = $('#toast');
@@ -42,7 +47,7 @@ const minutesNow = () => new Date().getHours() * 60 + new Date().getMinutes();
 // Streaks and models depend on few fields, so ticking a habit doesn't retrain the expense models.
 const getStreaks = memo((quests, completions, day) => streaks({ quests, completions }, day));
 /** Learned at most once a day and kept outside the main data, so opening the page again doesn't train again. */
-const TRAINED = 'kept-trained';
+const TRAINED = `${KEY}-trained`;
 let trained = null;
 function trainedFor(day) {
   if (trained?.day === day) return trained;
@@ -80,7 +85,7 @@ function render() {
   const open = new Set([...main.querySelectorAll('details[open]')].map((d) => d.id)), typed = new Map([...main.querySelectorAll('[data-keep]')].map((i) => [i.id, i.value]));
   const before = same ? snapshot(main) : null;
   if (store.locked) { main.innerHTML = recoveryScreen(store.locked); main.dataset.tab = 'locked'; $('#tabs').innerHTML = ''; document.title = 'SWARTHH'; return; }
-  main.innerHTML = `${state.demo ? `<div class="demo full row wrap"><span>You're looking at demo data.</span>${button('Start fresh', 'fresh')}</div>` : ''}${SCREENS[current][1](context())}`;
+  main.innerHTML = `${DEMO ? `<div class="demo full row wrap"><span class="grow">This is a demo with invented data. Your own data isn't touched.</span>${button('Leave demo', 'leaveDemo')}</div>` : ''}${SCREENS[current][1](context())}`;
   if (same) {
     main.querySelectorAll('details').forEach((d) => { d.open = open.has(d.id); });
     main.querySelectorAll('[data-keep]').forEach((i) => { if (typed.has(i.id)) i.value = typed.get(i.id); });
@@ -109,7 +114,7 @@ function say(message, undo) {
 let quiet = false;
 function quietly(run) { quiet = true; try { run(); } finally { quiet = false; } }
 /** Runs one action and offers to reverse just that action. Anything done in the meantime stays. */
-function undoable(change, message) { const entry = store.act(change, message); if (entry) say(message, () => undo(entry)); }
+function undoable(change, label, more = '') { const entry = store.act(change, label); if (entry) say(more ? `${label}. ${more}` : label, () => undo(entry)); }
 function undo(entry) { say(store.undo(entry) ?? `Undone: ${entry.label}`); }
 /** Big swaps can't be undone piece by piece, so they keep a safety copy instead. */
 function swap(next, reason, message) {
@@ -162,10 +167,18 @@ const actions = {
   timerPause() { store.update((s) => pauseTimer(s, Date.now())); },
   timerStop() { undoable((s) => stopTimer(s, Date.now()), 'Timer stopped. Whole minutes were saved.'); },
   starter() {
-    const from = today(), q = (name, type, target, days = ALL) => ({ id: newId(), name, type, target, unit: '', reminder: null, archived: false, schedule: [{ from, days }] });
-    store.update((s) => ({ ...s, quests: [...s.quests, q('Read a book', 'reading', 10), q('Meditate', 'meditation', 5), q('Workout', 'workout', 10, [1, 3, 5]), ...(s.quests.some((x) => x.id === 'water') ? [] : [{ id: 'water', ...NUTRITION.water, archived: false, reminder: null, schedule: [{ from, days: ALL }] }])] }));
+    const from = today(), q = (name, type, target, days = ALL) => ({ id: newId(), name, type, target, unit: '', reminder: null, archived: false, resumeDays: null, schedule: [{ from, days }] });
+    store.update((s) => ({ ...s, quests: [...s.quests, q('Read a book', 'reading', 10), q('Meditate', 'meditation', 5), q('Workout', 'workout', 10, [1, 3, 5]), ...(s.quests.some((x) => x.id === 'water') ? [] : [{ id: 'water', ...NUTRITION.water, archived: false, resumeDays: null, reminder: null, schedule: [{ from, days: ALL }] }])] }));
   },
-  restoreQuest({ id }) { const day = today(); store.update((s) => ({ ...s, quests: s.quests.map((q) => (q.id === id ? { ...reschedule(q, q.schedule.findLast((e) => e.days.length)?.days ?? ALL, day), archived: false } : q)) })); },
+  restoreQuest({ id }) {
+    const day = today(), q = quest(id), known = knowsDays(q);
+    undoable((s) => ({ ...s, quests: s.quests.map((x) => (x.id === id ? restore(x, day) : x)) }), `Quest restored: ${q.name}`, known ? '' : "Its weekdays were never saved, so it's set to every day. Please check them.");
+  },
+  /** Final on purpose, so there is no Undo. */
+  closeDay({ day }) { store.update((s) => ({ ...s, budgetChecked: day })); const v = store.state.budgetDays[day]; if (v) say(v.kept ? `Day closed. Within budget, +${XP.budget} XP.` : 'Day closed. Over the safe amount, so no budget XP.'); },
+  seeDemo() { location.href = './?demo'; },
+  leaveDemo() { location.href = './'; },
+  restartDemo() { sessionStorage.removeItem(KEY); sessionStorage.removeItem(TRAINED); location.reload(); },
   async recoverSave() { originalSaved = await saveOriginal(); say(originalSaved ? 'Original saved as a file.' : 'Not confirmed. Your data is still stored here, unchanged.'); },
   recoverUpdate() { location.reload(); },
   recoverUpgrade() { if (!originalSaved) return say('Save the original as a file first.'); recover(store.parseBackup(store.original()), 'Your data was upgraded.'); },
@@ -201,11 +214,6 @@ const actions = {
   backup() { saveFile(`swarthh-backup-${today()}.json`, store.exportJson(), 'application/json'); },
   expense: (data) => expenseSheet(sheetContext(), data), budget: () => budgetSheet(sheetContext()), quest: (data) => questSheet(sheetContext(), data),
   profile: () => profileSheet(sheetContext()), nutrition: () => nutritionSheet(sheetContext()),
-  fresh() { swap({ ...emptyState(today(), store.state.settings.currency), settings: { ...store.state.settings, budget: 0 } }, 'before-start-fresh', 'Demo data cleared'); location.hash = 'today'; },
-  demo() {
-    const load = () => swap(demoState(today(), homeCurrency), 'before-restore', 'Demo data loaded');
-    if (store.state.demo) load(); else confirmSheet('Load demo data?', 'This replaces what you have now. A safety copy is kept in Profile.', 'Replace with demo data', load);
-  },
   wipe() { confirmSheet('Start fresh?', 'This clears your quests, workouts, expenses and XP. A safety copy stays in this browser, in Profile, until you delete it. Save a backup file too if you want to keep this data.', 'Start fresh', () => { if (swap(emptyState(today(), store.state.settings.currency), 'before-start-fresh', 'Started fresh. Your old data is under Safety copies in Profile.')) { month = monthOf(today()); location.hash = 'today'; } }); },
 };
 let touched = null;

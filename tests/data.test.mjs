@@ -96,9 +96,17 @@ test('unreadable data stays where it is until the user chooses, and newer data i
   const newer = await open('{"version":99}');
   await newer.store.update((s) => ({ ...s, demo: true })); assert.equal(newer.disk.m.get('kept'), '{"version":99}');
 });
+test('B6: version 2 demo data is taken out and real entries made in it are kept', async () => {
+  const { bills, budgetChecked, ...old } = demoState(TODAY, 'INR'), plain = (e) => { const { billId, ...rest } = e; return { ...rest, recurring: !!billId }; };
+  const mixed = { ...old, version: 2, expenses: [...old.expenses.map(plain), plain(expense('real', TODAY, 4200, { note: 'Mine' }))], quests: [...old.quests, quest('mine', { schedule: [{ from: TODAY, days: ALL }] })], completions: { ...old.completions, mine: done(TODAY) } };
+  const { store } = await open(JSON.stringify(mixed)), s = store.state;
+  assert.equal(s.demo, false); assert.deepEqual(s.expenses.map((e) => e.id), ['real']); assert.deepEqual(s.quests.map((q) => q.id), ['mine']); assert.equal(s.profile, null); assert.equal(s.settings.budget, 0); assert.equal(s.bills.length, 0);
+  assert.equal(s.ledger.reduce((t, e) => t + e.xp, 0), 10); assert.equal(JSON.parse(store.copyText(store.copies()[0].id)).expenses.length, mixed.expenses.length);
+  assert.throws(() => store.parseBackup(JSON.stringify(demoState(TODAY, 'INR'))), /demo data/);
+});
 test('backups round-trip; bad files are refused and bad records dropped', async () => {
   const { store } = await open();
-  await store.replace(demoState(TODAY, 'INR'));
+  await store.replace({ ...demoState(TODAY, 'INR'), demo: false });
   assert.deepEqual(store.parseBackup(store.exportJson()), store.state);
   for (const bad of ['nope', '[]', '{"a":1}', 'null', '{"version":99}']) assert.throws(() => store.parseBackup(bad), DataError, bad);
   assert.equal(sanitize({ version: 3, quests: [null, { id: '__proto__', name: 'x', type: 'habit' }], expenses: [{ id: 'a', amount: -1, day: TODAY }] }, TODAY).expenses.length, 0);

@@ -20,6 +20,13 @@ export const reschedule = (quest, days, today) => ({
   ...quest, schedule: [...quest.schedule.filter((e) => e.from < today), { from: today, days }],
 });
 
+/** Archiving remembers the weekdays separately, because a quest made and archived on one day has no older entry to go back to. */
+export const archive = (quest, today) => ({ ...reschedule(quest, [], today), archived: true, resumeDays: daysOn(quest, today) });
+const oldDays = (quest) => (quest.resumeDays?.length ? quest.resumeDays : quest.schedule.findLast((e) => e.days.length)?.days ?? null);
+/** False only for quests archived by early versions on the day they were made. Their weekdays were never saved. */
+export const knowsDays = (quest) => oldDays(quest) !== null;
+export const restore = (quest, today) => ({ ...reschedule(quest, oldDays(quest) ?? [1, 2, 3, 4, 5, 6, 7], today), archived: false, resumeDays: null });
+
 export const completion = (state, questId, day) => state.completions[questId]?.[day] ?? null;
 export const isDone = (state, questId, day) => completion(state, questId, day)?.done === true;
 export function setCompletion(state, questId, day, value) {

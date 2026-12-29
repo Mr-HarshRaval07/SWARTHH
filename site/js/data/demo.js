@@ -20,7 +20,7 @@ const SPENDING = [
 /** Sixty-three invented days, replayed through the real rules so XP, bosses and streaks are genuine results. */
 export function demoState(today, currency) {
   const rand = random(20), start = addDays(today, 1 - DAYS), all = [1, 2, 3, 4, 5, 6, 7];
-  const quest = (id, name, type, days, target = 10, reminder = null, unit = '') => ({ id, name, type, target, reminder, unit, archived: false, schedule: [{ from: start, days }] });
+  const quest = (id, name, type, days, target = 10, reminder = null, unit = '') => ({ id, name, type, target, reminder, unit, archived: false, resumeDays: null, schedule: [{ from: start, days }] });
   let s = {
     ...emptyState(start, currency), demo: true,
     settings: { currency, theme: 'system', budget: 900_000, chime: false },
@@ -52,7 +52,7 @@ export function demoState(today, currency) {
       spend(day, category, notes[Math.floor(rand() * notes.length)], usual * (0.7 + rand() * 0.7) * (weekend && category === 'Food' ? 2 : 1));
     }
     if (day === addDays(today, -4)) spend(day, 'Food', 'Birthday dinner', 1450);
-    s = advance(s, day);
+    s = advance({ ...s, budgetChecked: addDays(day, -1) }, day);
   }
   return s;
 }

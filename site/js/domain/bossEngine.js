@@ -28,12 +28,16 @@ export function damageLog(state, monday) {
 }
 export const damage = (state, monday) => Math.max(0, damageLog(state, monday).reduce((t, e) => t + e.xp, 0));
 
-/** HP follows plan changes until the first hit, then locks, so dropping quests can't weaken a boss mid-fight. */
+const firstHit = (state, monday) => damageLog(state, monday).reduce((first, e) => (e.xp > 0 && e.day < first ? e.day : first), addDays(monday, 7));
+/**
+ * HP follows the quest plan until the end of the first day with a hit, then locks. That leaves a whole day to set quests up,
+ * so an early tick can't fix it too low, and after that dropping quests can't weaken a boss mid-fight. A beaten boss stays beaten.
+ */
 export function updateBoss(state, day) {
   const monday = weekStart(day), known = state.bosses[monday], dealt = damage(state, monday);
   let next = state;
   if (!known?.locked) {
-    const boss = { hp: bossHp(state, monday), locked: dealt > 0 };
+    const hp = bossHp(state, monday), boss = { hp, locked: dealt > 0 && (firstHit(state, monday) < day || dealt >= hp) };
     if (known?.hp !== boss.hp || known?.locked !== boss.locked) next = { ...state, bosses: { ...state.bosses, [monday]: boss } };
   }
   return payTo(next, day, 'boss', dealt >= next.bosses[monday].hp ? XP.boss : 0, monday);
@@ -44,5 +48,5 @@ export function bossView(state, day) {
   const perDay = weekDays(monday).map((d) => ({ day: d, xp: Math.max(0, damageLog(state, monday).filter((e) => e.day === d).reduce((t, e) => t + e.xp, 0)) }));
   let n = 0;
   for (const c of monday) n = (n * 31 + c.charCodeAt(0)) >>> 0;
-  return { monday, name: NAMES[n % NAMES.length], hp: boss.hp, dealt, left: Math.max(0, boss.hp - dealt), defeated: dealt >= boss.hp, perDay };
+  return { monday, name: NAMES[n % NAMES.length], hp: boss.hp, locked: boss.locked === true, dealt, left: Math.max(0, boss.hp - dealt), defeated: dealt >= boss.hp, perDay };
 }

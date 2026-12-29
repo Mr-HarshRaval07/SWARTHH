@@ -1,7 +1,7 @@
 import { completion, isDone, isDue, isTimed, surpriseFor } from '../domain/quests.js';
-import { DAILY_MAX, XP, progress, xpOn } from '../domain/xpEngine.js';
+import { DAILY_MAX, XP, habitRewards, progress, xpOn } from '../domain/xpEngine.js';
 import { bossView, damageLog } from '../domain/bossEngine.js';
-import { budgetToday, burnRate } from '../domain/budgetEngine.js';
+import { budgetToday, burnRate, daysToCheck } from '../domain/budgetEngine.js';
 import { reminderStatus, waiting } from '../domain/reminders.js';
 import { timeLeft } from '../domain/timer.js';
 import { WEEKDAYS, weekday } from '../domain/dates.js';
@@ -25,7 +25,7 @@ function bossCard(state, today) {
   const boss = bossView(state, today), log = damageLog(state, boss.monday).reduce((m, e) => m.set(`${e.day}|${e.source}`, (m.get(`${e.day}|${e.source}`) ?? 0) + e.xp), new Map());
   const rows = [...log].filter(([, xp]) => xp > 0).sort((a, b) => (a[0] < b[0] ? 1 : -1));
   return `<section class="card stack"><div class="row start">${monster(boss)}<div class="grow"><p class="muted small">Boss of the week, until Sunday</p><h2>${esc(boss.name)}</h2>
-    <p class="num">${boss.defeated ? `Defeated. +${XP.boss} XP.` : `<span data-n="${boss.left}">${boss.left}</span> of ${boss.hp} HP left`}</p></div></div>
+    <p class="num">${boss.defeated ? `Defeated. +${XP.boss} XP.` : `<span data-n="${boss.left}">${boss.left}</span> of ${boss.hp} HP left`}</p>${boss.locked ? '' : '<p class="muted small">Health follows your quest plan until the end of the first day you land a hit.</p>'}</div></div>
     <div class="hp" role="img" aria-label="${boss.dealt} damage dealt of ${boss.hp}">${boss.perDay.filter((d) => d.xp).map((d) => `<i style="flex:${d.xp}">${d.xp / Math.max(boss.hp, boss.dealt) > 0.09 ? WEEKDAYS[weekday(d.day) - 1] : ''}</i>`).join('')}${boss.left ? `<b style="flex:${boss.left}"></b>` : ''}</div>
     <details id="damage"><summary>Damage log</summary>${rows.length ? `<ul class="plain">${rows.map(([key, xp]) => `<li class="row"><span>${dateText(key.slice(0, 10), { weekday: 'short' })}, ${SOURCE[key.slice(11)]}</span><span class="num">−${xp} HP</span></li>`).join('')}</ul>` : '<p class="muted">No hits yet this week. Every 1 XP deals 1 damage.</p>'}</details></section>`;
 }
@@ -38,13 +38,26 @@ export function questControl(state, q, today, now) {
 }
 function questRow(state, q, today, now, nowMinutes, risky) {
   const done = isDone(state, q.id, today), status = reminderStatus(state, q, today, nowMinutes), c = completion(state, q.id, today);
-  const notes = [q.type === 'count' && q.unit, isTimed(q) && `${c?.minutes ?? 0} of ${q.target} min`,
+  const notes = [q.type === 'count' && esc(q.unit), isTimed(q) && `${c?.minutes ?? 0} of ${q.target} min`,
     { due: `<span class="due">Due since ${q.reminder}</span>`, overdue: `<span class="over">Overdue since ${q.reminder}</span>`, later: `At ${q.reminder}` }[status], risky && '<span class="due">Easy to miss today</span>'].filter(Boolean).join(' · ');
   const label = `<span class="grow"><span class="name">${esc(q.name)}</span>${notes ? `<br><span class="muted small num">${notes}</span>` : ''}</span>`, tick = `<span class="tick">${ICON.tick}</span>`;
   return q.type === 'habit' ? `<li style="--c:var(--${TINT[q.type]})"><button class="item" data-do="tick" data-id="${esc(q.id)}" data-day="${today}" data-k="t${esc(q.id)}" aria-pressed="${done}">${tick}${label}</button></li>`
     : `<li style="--c:var(--${TINT[q.type]})" data-q="${esc(q.id)}" class="item ${done ? 'done' : ''}">${tick}${label}${questControl(state, q, today, now)}</li>`;
 }
 
+/** Says out loud that only the first few habits a day earn XP. */
+function rewardNote(state, today) {
+  const { earned, left, done } = habitRewards(state, today);
+  return `<p class="muted small" id="rewards">Habit rewards today: <strong class="num">${earned} of ${XP.habitsPerDay}</strong> earned, ${left ? `${left} left` : 'none left'}, ${XP.habit} XP each. ${done > XP.habitsPerDay ? 'Your extra habits still count for streaks.' : 'More habits than that still count for streaks.'}</p>`;
+}
+/** Asks about forgotten spending before a day's budget result becomes final. */
+function checkCard(state, today, cash) {
+  const day = daysToCheck(state, today)[0];
+  if (!day) return '';
+  const { allowance, spent } = budgetToday(state, day), name = dateText(day, { weekday: 'long' });
+  return `<section class="card alert full stack" id="check"><h2>Anything to add for ${name}?</h2><p>You logged ${cash(spent)}, and the safe amount was ${cash(allowance)}. Once you close the day, its budget result is final.</p>
+    <div class="row wrap start">${button('Nothing to add, close the day', 'closeDay', { data: { day }, cls: 'accent' })}${button('Add an expense', 'expense', { data: { day } })}</div></section>`;
+}
 export function todayScreen({ state, today, now, nowMinutes, cash, risk }) {
   const p = progress(state), due = state.quests.filter((q) => isDue(q, today)), late = waiting(state, today, nowMinutes)[0];
   const money = budgetToday(state, today), verdict = Object.keys(state.budgetDays).filter((d) => !state.budgetDays[d].noBudget).sort().at(-1);
@@ -52,19 +65,20 @@ export function todayScreen({ state, today, now, nowMinutes, cash, risk }) {
   return `<header class="full"><h1>${dateText(today, { weekday: 'long', day: 'numeric', month: 'long' })}</h1></header>
   ${late ? `<section class="card alert full row wrap"><p class="grow"><strong>${esc(late.quest.name)}</strong> ${late.status === 'due' ? 'is due' : 'is overdue'}. It was set for ${late.quest.reminder}.</p>
     <span class="counter">${late.quest.type === 'habit' ? button('Done', 'tick', { data: { id: late.quest.id, day: today }, cls: 'accent' }) : late.quest.type === 'count' ? '' : late.quest.type === 'workout' ? '<a class="btn accent" href="#train">Open</a>' : state.timer?.questId === late.quest.id ? '' : button('Start', 'timerStart', { data: { id: late.quest.id }, cls: 'accent' })}${button('Add to calendar', 'ics', { data: { id: late.quest.id } })}</span></section>` : ''}
+  ${checkCard(state, today, cash)}
   <section class="hero full"><div class="row"><div><p class="muted">Level</p><p class="big num" data-n="${p.level}">${p.level}</p></div><div class="rank r-${p.rank}" aria-label="Rank ${p.rank}">${p.rank}</div></div>
     <div><div class="meter gold"><i style="width:${p.into / p.needed * 100}%"></i></div><p class="row small num under"><span>${p.needed - p.into} XP to level ${p.level + 1}</span><span class="muted">${Math.max(0, xpOn(state, today) - xpOn(state, today, 'boss'))} of ${DAILY_MAX} XP today</span></p></div></section>
   <div class="stack column"><section class="stack"><div class="row"><h2>Today's quests</h2><span class="muted num">${due.length ? `${due.filter((q) => isDone(state, q.id, today)).length} of ${due.length}` : ''}</span></div>
-    ${due.length ? `<ul class="list">${due.map((q) => questRow(state, q, today, now, nowMinutes, risky.has(q.id))).join('')}</ul>
+    ${due.length ? `<ul class="list">${due.map((q) => questRow(state, q, today, now, nowMinutes, risky.has(q.id))).join('')}</ul>${due.some((q) => q.type === 'habit' || q.type === 'count') ? rewardNote(state, today) : ''}
       <p class="muted small">Easy-to-miss warnings: ${badge(risk.status)} ${risk.status === 'insufficient' ? `${risk.have} of ${risk.need} days recorded.` : ''}</p>`
     : state.quests.some((q) => !q.archived) ? '<p class="card muted">A rest day. Nothing is scheduled, and your streaks are safe.</p>'
-    : `<div class="card stack"><p>Start with a few quests, then change them to suit you.</p><div class="row wrap start">${button('Add starter quests', 'starter', { cls: 'accent' })}${button('Create my own', 'quest')}</div></div>`}</section>
+    : `<div class="card stack"><p>Start with a few quests, then change them to suit you.</p><div class="row wrap start">${button('Add starter quests', 'starter', { cls: 'accent' })}${button('Create my own', 'quest')}${state.demo ? '' : button('See a demo', 'seeDemo')}</div></div>`}</section>
     <section class="stack"><h2>Surprise quest</h2><ul class="list"><li style="--c:var(--surprise)"><button class="item" data-do="surprise" data-k="surprise" aria-pressed="${surprise}"><span class="tick">${ICON.tick}</span><span class="grow name">${esc(surpriseFor(today))}</span><span class="num muted">+${XP.surprise}</span></button></li></ul></section></div>
   <div class="stack column">${bossCard(state, today)}
     <section class="card stack"><div class="row"><h2>Money today</h2>${button('Add expense', 'expense', { cls: 'accent' })}</div>
     ${money.set ? `<div class="pair"><div><p class="muted small">Safe to spend</p><p class="total num ${money.left < 0 ? 'over' : ''}">${cash(Math.max(0, money.left))}</p></div><div><p class="muted small">Spent of ${cash(money.allowance)}</p><p class="total num">${cash(money.spent)}</p></div></div>
       ${money.left < 0 ? `<p class="over">${cash(-money.left)} over today's allowance.</p>` : ''}${burnText(burnRate(state, today), cash, today)}
-      <p class="muted small">${money.tracked ? `Finish the day within ${cash(money.allowance)} to earn +${XP.budget} XP at midnight.` : `Log an expense or mark a no-spend day to be in for +${XP.budget} XP at midnight.`}</p>
+      <p class="muted small">${money.tracked ? `Finish the day within ${cash(money.allowance)} to earn +${XP.budget} XP. Tomorrow you can add anything you forgot before it counts.` : `Log an expense or mark a no-spend day to be in for +${XP.budget} XP.`}</p>
       ${money.spent === 0 ? button(state.noSpend[today] ? 'No-spend day marked. Undo' : 'I spent nothing today', 'noSpend', { key: 'nospend' }) : ''}
       ${verdict ? `<p class="muted small">${dateText(verdict, { weekday: 'long' })}: ${state.budgetDays[verdict].kept ? `within budget, +${XP.budget} XP.` : 'over the allowance, no XP.'}</p>` : ''}`
     : `<p>${cash(money.spent)} spent today. Set a monthly budget to get a safe amount for each day.</p>${button('Set budget', 'budget')}`}</section></div>`;

@@ -99,7 +99,9 @@ export function createStore({ adapter, today, firstState = emptyState }) {
     parseBackup(text) {
       let raw;
       try { raw = JSON.parse(text); } catch { throw new DataError("That file isn't a SWARTHH backup."); }
-      return read(raw);
+      const next = read(raw);
+      if (next.demo && !state.demo) throw new DataError("That file holds demo data, so it wasn't restored.");
+      return next;
     },
   };
   return store;

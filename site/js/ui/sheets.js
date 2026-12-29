@@ -2,7 +2,7 @@ import { CATEGORIES, editable, readAmount } from '../domain/budgetEngine.js';
 import { billFrom, stopBill, unlink } from '../domain/bills.js';
 import { WEEKDAYS, isDay, monthOf } from '../domain/dates.js';
 import { suggestCategory } from '../domain/mlModels.js';
-import { daysOn, isTimed, reschedule } from '../domain/quests.js';
+import { archive, daysOn, isTimed, reschedule, restore } from '../domain/quests.js';
 import { LIMITS, OPTIONS, cleanProfile, isTime, newId } from '../storage/schema.js';
 import { $, badge, chips, esc } from './common.js';
 
@@ -31,7 +31,7 @@ function watchAmount(form, locale, show) {
 }
 const amountError = ({ unclear }, text) => (unclear ? `“${text}” could mean two amounts. Type it like 1250 or 1250.50.` : 'Enter an amount, like 120 or 49.50.');
 
-export function expenseSheet({ store, today, currency, model, saved, undoable, show, locale }, { id } = {}) {
+export function expenseSheet({ store, today, currency, model, saved, undoable, show, locale }, { id, day: startDay } = {}) {
   const { state } = store, old = state.expenses.find((e) => e.id === id);
   const bill = old?.billId ? state.bills.find((b) => b.id === old.billId) : null, counts = new Map();
   for (const e of state.expenses.slice(-60)) { const k = `${e.category}|${e.note}`; if (e.note && !e.billId) counts.set(k, { e, n: (counts.get(k)?.n ?? 0) + 1 }); }
@@ -41,7 +41,7 @@ export function expenseSheet({ store, today, currency, model, saved, undoable, s
     ${quick.length ? `<div class="chips" aria-label="Frequent expenses">${quick.map((e, i) => `<button type="button" class="btn" data-quick="${i}">${esc(e.note)}</button>`).join('')}</div>` : ''}
     ${input('note', 'Note', old?.note, 'maxlength="80" placeholder="Lunch, bus ticket"')}
     <fieldset><legend>Category</legend>${chips('category', Object.fromEntries(CATEGORIES.map((c) => [c, c])), old?.category ?? 'Food')}<p class="small hint" id="hint" aria-live="polite"></p></fieldset>
-    ${input('day', 'Date', old?.day ?? today, `type="date" max="${today}"`)}
+    ${input('day', 'Date', old?.day ?? startDay ?? today, `type="date" max="${today}"`)}
     <label class="check"><input type="checkbox" name="monthly" ${old?.billId ? 'checked' : ''}><span>${bill ? `Payment for ${esc(bill.name)}` : 'Monthly bill'}<br><span class="muted small">${bill ? 'Changing this payment leaves the bill as it is. Edit the bill on the Money screen.' : 'It comes back every month and is set aside from your daily allowance.'}</span></span></label>`, (data) => {
     const read = readAmount(data.get('amount'), locale), amount = read.minor, day = data.get('day'), category = data.get('category');
     if (!amount) return amountError(read, data.get('amount'));
@@ -49,12 +49,12 @@ export function expenseSheet({ store, today, currency, model, saved, undoable, s
     // Choosing something other than the suggestion is a correction, and teaches the model.
     const corrected = old ? old.corrected || category !== old.category : suggestion !== null && category !== suggestion;
     saved(monthOf(day));
-    const note = data.get('note').trim(), record = { id: old?.id ?? newId(), amount, category, note, day, createdDay: old?.createdDay ?? today, corrected, billId: old?.billId ?? null }, monthly = data.get('monthly') === 'on';
+    const note = data.get('note').trim(), record = { id: old?.id ?? newId(), amount, category, note, day, createdDay: old?.createdDay ?? today, corrected, billId: old?.billId ?? null }, monthly = data.get('monthly') === 'on', verdict = store.state.budgetDays[day], final = verdict && !verdict.noBudget;
     undoable((s) => { const { [day]: _, ...noSpend } = s.noSpend; 
       let next = { ...s, noSpend, expenses: put(s.expenses, record) };
       if (monthly && !record.billId) { const made = billFrom(newId(), record); next = { ...next, bills: [...next.bills, made], expenses: put(next.expenses, { ...record, billId: made.id }) }; }
       return monthly ? next : unlink(next, record.id);
-    }, `${old ? 'Expense changed' : 'Expense added'}: ${note || category}, ${show(amount)}`);
+    }, `${old ? 'Expense changed' : 'Expense added'}: ${note || category}, ${show(amount)}`, final ? "That day's budget result was already final, so its XP stays the same." : '');
   }, { remove: old && 'Delete expense' });
   const suggest = () => {
     if (touched) return;
@@ -107,7 +107,7 @@ export function questSheet({ store, today, undoable }, { id } = {}) {
   const old = store.state.quests.find((q) => q.id === id), type = old?.type ?? 'habit', days = old ? daysOn(old, today) : [1, 2, 3, 4, 5, 6, 7];
   const form = openSheet(old ? 'Edit quest' : 'New quest', `${input('name', 'What will you do?', old?.name, 'maxlength="60"')}
     ${old ? '' : `<fieldset><legend>Type</legend>${chips('type', { habit: 'Habit', reading: 'Reading', meditation: 'Meditation', workout: 'Workout' }, type)}</fieldset>`}
-    <div data-target>${input('target', type === 'count' ? `Daily goal (${old.unit})` : 'Minutes', old?.target ?? 10, 'inputmode="numeric"')}</div>
+    <div data-target>${input('target', type === 'count' ? `Daily goal (${esc(old.unit)})` : 'Minutes', old?.target ?? 10, 'inputmode="numeric"')}</div>
     <fieldset><legend>Days</legend><div class="chips days">${WEEKDAYS.map((d, i) => `<label><input type="checkbox" name="days" value="${i + 1}" ${days.includes(i + 1) ? 'checked' : ''}><span>${d}</span></label>`).join('')}</div></fieldset>
     ${input('reminder', 'Reminder time (optional)', old?.reminder, 'type="time"')}`, (data) => {
     const kind = old?.type ?? data.get('type'), name = data.get('name').trim(), chosen = data.getAll('days').map(Number), target = Number(data.get('target')), time = data.get('reminder');
@@ -115,14 +115,14 @@ export function questSheet({ store, today, undoable }, { id } = {}) {
     if (!name) return 'Give the quest a name.';
     if (!chosen.length) return 'Choose at least one day.';
     if (needsTarget && !(Number.isInteger(target) && target >= 1 && target <= 180)) return 'Enter a whole number from 1 to 180.';
-    const base = old ?? { id: newId(), type: kind, unit: '', archived: false, schedule: [{ from: today, days: chosen }] };
+    const base = old ?? { id: newId(), type: kind, unit: '', archived: false, resumeDays: null, schedule: [{ from: today, days: chosen }] };
     const next = { ...base, name, target: needsTarget ? target : base.target ?? 10, reminder: isTime(time) ? time : null };
     undoable((s) => ({ ...s, quests: put(s.quests, old && chosen.join() !== days.join() ? reschedule(next, chosen, today) : next) }), `${old ? 'Quest changed' : 'Quest added'}: ${name}`);
   }, { remove: old && 'Archive quest' });
   const sync = () => { const t = form.elements.type?.value ?? type; $('[data-target]', form).hidden = !(isTimed({ type: t }) || t === 'count'); };
   sync();
   form.addEventListener('change', sync);
-  form.addEventListener('click', (e) => { if (e.target.closest('[data-remove]')) { el.close(); undoable((s) => ({ ...s, timer: s.timer?.questId === id ? null : s.timer, quests: s.quests.map((q) => (q.id === id ? { ...reschedule(q, [], today), archived: true } : q)) }), `Quest archived: ${old.name}`); } });
+  form.addEventListener('click', (e) => { if (e.target.closest('[data-remove]')) { el.close(); undoable((s) => ({ ...s, timer: s.timer?.questId === id ? null : s.timer, quests: s.quests.map((q) => (q.id === id ? archive(q, today) : q)) }), `Quest archived: ${old.name}`); } });
 }
 
 export function profileSheet({ store, undoable }) {
@@ -155,9 +155,9 @@ export function nutritionSheet({ store, today, undoable }) {
     for (const [id, n] of Object.entries(NUTRITION)) {
       const wanted = data.get(id) === 'on', old = find(id), target = n.type === 'count' ? Number(data.get(`${id}-n`)) : 10;
       if (wanted && !(Number.isInteger(target) && target >= 1 && target <= 20)) return 'Enter a daily goal from 1 to 20.';
-      if (wanted && !old) quests = [...quests, { id, ...n, target, archived: false, reminder: null, schedule: [{ from: today, days: [1, 2, 3, 4, 5, 6, 7] }] }];
-      else if (old && wanted) quests = put(quests, { ...(old.archived ? reschedule(old, [1, 2, 3, 4, 5, 6, 7], today) : old), archived: false, target });
-      else if (old && !old.archived) quests = put(quests, { ...reschedule(old, [], today), archived: true });
+      if (wanted && !old) quests = [...quests, { id, ...n, target, archived: false, resumeDays: null, reminder: null, schedule: [{ from: today, days: [1, 2, 3, 4, 5, 6, 7] }] }];
+      else if (old && wanted) quests = put(quests, { ...(old.archived ? restore(old, today) : old), target });
+      else if (old && !old.archived) quests = put(quests, archive(old, today));
     }
     undoable((s) => ({ ...s, quests }), 'Nutrition habits changed');
   });

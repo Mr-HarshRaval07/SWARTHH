@@ -19,7 +19,7 @@ export const emptyState = (today, currency = 'INR') => ({
   profile: null,
   quests: [], completions: {}, surprises: {}, timer: null,
   workout: null, workoutLogs: [],
-  expenses: [], bills: [], noSpend: {}, budgetDays: {},
+  expenses: [], bills: [], noSpend: {}, budgetDays: {}, budgetChecked: null,
   ledger: [], bosses: {},
 });
 /** Whether there is anything a person would mind losing. */
@@ -58,7 +58,7 @@ export function sanitize(raw, today) {
     from: b.from, until: isMonth(b.until) ? b.until : null, skipped: list(b.skipped).filter(isMonth),
   }))), billIds = new Set(bills.map((b) => b.id));
   const quests = uniqueBy(list(raw.quests).filter((q) => idOk(q?.id) && text(q.name, 60) && QUEST_TYPES.includes(q.type)).map((q) => ({
-    id: q.id, name: text(q.name, 60), type: q.type, target: whole(q.target, 1, 180) ? q.target : 10, archived: q.archived === true, reminder: isTime(q.reminder) ? q.reminder : null, unit: text(q.unit, 20),
+    id: q.id, name: text(q.name, 60), type: q.type, target: whole(q.target, 1, 180) ? q.target : 10, archived: q.archived === true, reminder: isTime(q.reminder) ? q.reminder : null, unit: text(q.unit, 20), resumeDays: q.archived === true && weekdays(q.resumeDays).length ? weekdays(q.resumeDays) : null,
     schedule: list(q.schedule).filter((e) => isDay(e?.from)).map((e) => ({ from: e.from, days: weekdays(e.days) })).sort((a, b) => (a.from < b.from ? -1 : 1)),
   })).filter((q) => q.schedule.length));
   const s = obj(raw.settings), t = raw.timer, w = raw.workout;
@@ -79,6 +79,7 @@ export function sanitize(raw, today) {
     bills,
     noSpend: dayMap(raw.noSpend, (x) => x === true),
     budgetDays: dayMap(raw.budgetDays, (x) => (Number.isSafeInteger(x?.allowance) && Number.isSafeInteger(x?.spent) ? { allowance: x.allowance, spent: x.spent, kept: x.kept === true, ...(x.noBudget === true ? { noBudget: true } : {}) } : null)),
+    budgetChecked: isDay(raw.budgetChecked) ? raw.budgetChecked : null,
     ledger: uniqueBy(list(raw.ledger).filter((e) => idOk(e?.id) && isDay(e.day) && isDay(e.ref) && whole(e.xp, -1000, 1000) && ['workout', 'reading', 'meditation', 'habit', 'surprise', 'budget', 'boss'].includes(e.source))
       .map(({ id, day, source, ref, xp }) => ({ id, day, source, ref, xp }))),
     bosses: dayMap(raw.bosses, (b) => (whole(b?.hp, 1, 10_000) ? { hp: b.hp, locked: b.locked === true } : null)),

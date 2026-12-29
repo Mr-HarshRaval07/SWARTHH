@@ -1,13 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ALL, TODAY, bill, done, expense, quest, state } from './helpers.mjs';
-import { DAILY_MAX, RANKS, levelFor, rankFor, stats, totalXp, xpForLevel, xpOn } from '../site/js/domain/xpEngine.js';
+import { DAILY_MAX, RANKS, habitRewards, levelFor, rankFor, stats, totalXp, xpForLevel, xpOn } from '../site/js/domain/xpEngine.js';
 import { bossHp, bossView, plannedXp } from '../site/js/domain/bossEngine.js';
-import { budgetToday, burnRate, defaultCurrency, money, parseAmount, safeAllowance } from '../site/js/domain/budgetEngine.js';
+import { budgetToday, burnRate, daysToCheck, defaultCurrency, money, parseAmount, safeAllowance } from '../site/js/domain/budgetEngine.js';
 import { pendingBills } from '../site/js/domain/bills.js';
 import { advance } from '../site/js/domain/game.js';
 import { addDays, addMonths, isDay, weekStart } from '../site/js/domain/dates.js';
-import { reschedule, setCompletion } from '../site/js/domain/quests.js';
+import { archive, daysOn, knowsDays, reschedule, restore, setCompletion } from '../site/js/domain/quests.js';
 import { streaks } from '../site/js/domain/streakEngine.js';
 import { startTimer, pauseTimer, stopTimer } from '../site/js/domain/timer.js';
 import { reminderStatus, waiting } from '../site/js/domain/reminders.js';
@@ -46,22 +46,28 @@ test('boss HP is 70% of capped planned XP, and new users are not charged for ear
   assert.equal(bossHp({ ...s, startedDay: '2027-01-02' }, '2026-12-28'), 84);
   assert.equal(bossHp(state(), '2026-12-28'), 50);
 });
-test('boss locks on the first hit, pays 100 once, and the bonus deals no damage', () => {
-  let s = advance(state({ quests: [quest('w', { type: 'workout', schedule: [{ from: '2026-12-01', days: [3] }] })] }), TODAY);
-  assert.equal(s.bosses['2026-12-28'].locked, false);
-  s = advance({ ...s, quests: [...s.quests, quest('a')], completions: { a: done(TODAY) } }, TODAY);
-  const hp = s.bosses['2026-12-28'].hp;
-  assert.equal(hp, Math.round((40 + 70) * 0.7));
-  s = advance({ ...s, quests: [] , workoutLogs: [{ id: '1', day: TODAY }], surprises: { [TODAY]: true } }, TODAY);
-  assert.equal(s.bosses['2026-12-28'].hp, hp);
-  s = advance({ ...s, surprises: { ...s.surprises, '2026-12-31': true } }, '2026-12-31');
-  assert.equal(bossView(s, TODAY).defeated, true); assert.equal(bossView(s, TODAY).dealt, 80);
-  assert.equal(totalXp(advance(s, '2026-12-31')), 180);
+test('B11: boss health follows the plan through the first day with a hit, then locks', () => {
+  const next = '2026-12-31', hp = (s) => s.bosses['2026-12-28'];
+  let s = advance(state({ quests: [quest('w', { type: 'workout', schedule: [{ from: '2026-12-01', days: [3] }] }), quest('a')], completions: { a: done(TODAY) } }), TODAY);
+  const early = hp(s).hp;
+  assert.equal(hp(s).locked, false);
+  s = advance({ ...s, quests: [...s.quests, quest('b'), quest('r', { type: 'reading', target: 30 })] }, TODAY);
+  assert.ok(hp(s).hp > early); assert.equal(hp(s).hp, bossHp(s, '2026-12-28'));
+  const fair = hp(s).hp;
+  s = advance(s, next); assert.deepEqual(hp(s), { hp: fair, locked: true });
+  assert.equal(hp(advance({ ...s, quests: [] }, next)).hp, fair); assert.equal(hp(advance({ ...s, quests: [...s.quests, quest('c')] }, next)).hp, fair);
 });
-test('budget XP is decided once after midnight and survives later edits', () => {
+test('a beaten boss pays 100 once, stays beaten the same day, and the bonus deals no damage', () => {
+  let s = advance(state({ quests: [quest('w', { type: 'workout', schedule: [{ from: '2026-12-01', days: [3] }] })], workoutLogs: [{ id: '1', day: TODAY }], surprises: { [TODAY]: true } }), TODAY);
+  assert.equal(bossView(s, TODAY).defeated, true); assert.equal(bossView(s, TODAY).dealt, 60); assert.equal(totalXp(s), 160);
+  s = advance({ ...s, quests: [...s.quests, quest('a'), quest('b')] }, TODAY); assert.equal(totalXp(s), 160);
+  assert.equal(totalXp(advance(s, '2026-12-31')), 160);
+});
+test('budget XP is decided once the day is closed and survives later edits', () => {
   const base = state({ settings: { currency: 'INR', budget: 310000 }, expenses: [expense('x', '2026-12-29', 1000)] });
   assert.equal(xpOn(advance(base, '2026-12-29'), '2026-12-29', 'budget'), 0);
-  let s = advance(base, TODAY);
+  assert.equal(xpOn(advance(base, TODAY), '2026-12-29', 'budget'), 0);
+  let s = advance({ ...base, budgetChecked: '2026-12-29' }, TODAY);
   assert.equal(xpOn(s, '2026-12-29', 'budget'), 10);
   s = advance({ ...s, expenses: [expense('x', '2026-12-29', 99_999_900)] }, TODAY); assert.equal(totalXp(s), 10);
   s = advance({ ...s, expenses: [] }, TODAY); assert.equal(totalXp(s), 10);
@@ -69,7 +75,7 @@ test('budget XP is decided once after midnight and survives later edits', () => 
 });
 test('no budget XP for untracked, backdated, overspent or budget-free days', () => {
   const settings = { currency: 'INR', budget: 310000 };
-  const pay = (extra) => totalXp(advance(state({ settings, ...extra }), TODAY));
+  const pay = (extra) => totalXp(advance(state({ settings, budgetChecked: '2026-12-29', ...extra }), TODAY));
   assert.equal(pay({}), 0);
   assert.equal(pay({ expenses: [expense('x', '2026-12-29', 100, { createdDay: TODAY })] }), 0);
   assert.equal(pay({ expenses: [expense('x', '2026-12-29', 400000)] }), 0);
@@ -78,9 +84,33 @@ test('no budget XP for untracked, backdated, overspent or budget-free days', () 
   assert.equal(totalXp(advance({ ...free, settings }, TODAY)), 0);
 });
 test('Sunday budget XP can finish last week\'s boss on Monday', () => {
-  let s = state({ settings: { currency: 'INR', budget: 310000 }, noSpend: { '2026-12-27': true }, bosses: { '2026-12-21': { hp: 50, locked: true } }, ledger: [{ id: 'q', day: '2026-12-26', source: 'workout', ref: '2026-12-26', xp: 40 }] });
+  let s = state({ settings: { currency: 'INR', budget: 310000 }, noSpend: { '2026-12-27': true }, budgetChecked: '2026-12-27', bosses: { '2026-12-21': { hp: 50, locked: true } }, ledger: [{ id: 'q', day: '2026-12-26', source: 'workout', ref: '2026-12-26', xp: 40 }] });
   s = advance(s, '2026-12-28');
   assert.equal(totalXp(s), 150); assert.equal(advance(s, '2026-12-28'), s);
+});
+test('B12: a forgotten expense counts before the day is closed, and never after', () => {
+  const day = '2026-12-29', base = advance(state({ settings: { currency: 'INR', budget: 310000 }, expenses: [expense('x', day, 100)] }), TODAY);
+  assert.deepEqual(daysToCheck(base, TODAY), [day]); assert.equal(base.budgetDays[day], undefined);
+  const late = expense('y', day, 9_000_000, { createdDay: TODAY });
+  const honest = advance({ ...base, expenses: [...base.expenses, late], budgetChecked: day }, TODAY);
+  assert.equal(honest.budgetDays[day].kept, false); assert.equal(totalXp(honest), 0);
+  const closed = advance({ ...base, budgetChecked: day }, TODAY), after = advance({ ...closed, expenses: [...closed.expenses, late] }, TODAY);
+  assert.equal(totalXp(closed), 10); assert.deepEqual(after.budgetDays, closed.budgetDays); assert.equal(totalXp(after), 10); assert.deepEqual(daysToCheck(after, TODAY), []);
+});
+test('B12: an unanswered day closes by itself after a week', () => {
+  const s = state({ settings: { currency: 'INR', budget: 310000 }, expenses: [expense('x', '2026-12-20', 100)] });
+  assert.equal(advance(s, '2026-12-27').budgetDays['2026-12-20'], undefined); assert.equal(advance(s, '2026-12-28').budgetDays['2026-12-20'].kept, true);
+});
+test('B9: archiving and restoring keeps the weekdays, even all on one day', () => {
+  const made = quest('a', { schedule: [{ from: TODAY, days: [1, 3, 5] }] }), back = restore(archive(made, TODAY), TODAY);
+  assert.deepEqual(daysOn(back, TODAY), [1, 3, 5]); assert.equal(back.archived, false);
+  const older = quest('b', { schedule: [{ from: '2026-12-01', days: [6, 7] }] }), later = restore(archive(older, '2026-12-20'), TODAY);
+  assert.deepEqual(daysOn(later, TODAY), [6, 7]); assert.deepEqual(daysOn(later, '2026-12-22'), []);
+  assert.equal(knowsDays({ ...made, schedule: [{ from: TODAY, days: [] }] }), false); assert.equal(knowsDays(archive(made, TODAY)), true);
+});
+test('B10: the habit reward count matches what is paid', () => {
+  const make = (n) => state({ quests: ['a', 'b', 'c', 'd', 'e'].map((x) => quest(x)), completions: Object.fromEntries(['a', 'b', 'c', 'd', 'e'].slice(0, n).map((x) => [x, done(TODAY)])) });
+  for (const [n, earned, left] of [[0, 0, 3], [2, 2, 1], [5, 3, 0]]) { const r = habitRewards(make(n), TODAY); assert.deepEqual([r.earned, r.left, r.done], [earned, left, n]); assert.equal(xpOn(advance(make(n), TODAY), TODAY, 'habit'), earned * 10); }
 });
 test('bills are set aside and never break one day\'s budget', () => {
   const s = state({ settings: { currency: 'INR', budget: 100000 }, bills: [bill('rent', 5, 38000)], expenses: [expense('r', '2026-11-05', 38000, { billId: 'rent', note: 'Rent', category: 'Bills' })] });
