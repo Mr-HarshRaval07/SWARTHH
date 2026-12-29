@@ -5,6 +5,7 @@ import { habitOutlook, observedDays } from '../ml/habitModel.js';
 import { bodyAdvice } from './body.js';
 import { goalAdvice } from './goalAdvice.js';
 import { habitAdvice } from './habits.js';
+import { lifeAdvice } from './life.js';
 import { moneyAdvice } from './money.js';
 
 export const MOST = 3;
@@ -28,7 +29,7 @@ export function minutesUsed(state, today) {
  */
 export function recommend(ctx) {
   const { state, today, nowMinutes } = ctx, { answers, times } = state.mind;
-  const all = [habitAdvice, bodyAdvice, moneyAdvice, goalAdvice].flatMap((engine) => engine({ ...ctx, times }));
+  const all = [habitAdvice, bodyAdvice, moneyAdvice, goalAdvice, lifeAdvice].flatMap((engine) => engine({ ...ctx, times }));
   const hidden = (id) => answers.some((a) => a.id === id && (a.answer === 'later' ? a.day === today : a.day > addDays(today, -WRONG_FOR)));
   const putOff = (id) => answers.filter((a) => a.id === id && a.answer === 'later' && a.day > addDays(today, -7)).length;
   const ranked = all.filter((r) => !hidden(r.id)).map((r) => {

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { sleep } from './driver.mjs';
 import { check, expense, habit, seed, today } from './setup.mjs';
 
-const GAMES = ['bubbles', 'firefly', 'zen', 'rain', 'waves', 'sorting', 'tree'], SCREENS = ['life', 'timer', 'meditate', 'today', 'quests', 'train', 'money', 'goals', 'reset', 'profile', 'mind', 'health', 'models'];
+const GAMES = ['bubbles', 'firefly', 'zen', 'rain', 'waves', 'sorting', 'tree'], SCREENS = ['code', 'life', 'timer', 'meditate', 'today', 'quests', 'train', 'money', 'goals', 'reset', 'profile', 'mind', 'health', 'models'];
 const person = { name: 'Harsh', focus: 'mind', minutes: 60, style: 'gentle', asked: true };
 async function tapGame(p) {
   const at = await p.wait(() => { const r = document.querySelector('.play-space canvas')?.getBoundingClientRect(); return r?.width > 50 && { x: r.x + r.width / 2, y: r.y + r.height / 2 }; });

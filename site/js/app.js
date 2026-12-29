@@ -32,6 +32,7 @@ import { lifeActions, lifeScreen } from './ui/life.js';
 import { timerActions, timerScreen, bigClock, clockText } from './ui/timer.js';
 import { restLeft, workoutActions } from './ui/workout.js';
 import { meditateActions, meditateScreen } from './ui/meditate.js';
+import { codeActions, codeScreen, lessonToday } from './ui/code.js';
 import { createAmbient } from './audio/ambient.js';
 import { view } from './domain/session.js';
 import { elapsed } from './domain/clock.js';
@@ -67,7 +68,7 @@ const store = createStore({ adapter: new LocalStorageAdapter(storage, KEY), toda
 const receipts = createReceipts({ demo: DEMO, onChange: () => { if (started && !store.locked && tab() === 'profile') render(); } });
 const pictureIds = (state) => new Set(state.expenses.map((e) => e.receipt).filter(Boolean));
 /** `side` screens are in the sidebar on wide screens only. Phones reach them from Today and the header. `null` has no tab. */
-const SCREENS = { today: ['Today', todayScreen], quests: ['Quests', questsScreen], train: ['Train', trainScreen], money: ['Money', moneyScreen], goals: ['Goals', goalsScreen, 'side'], reset: ['RESET', resetScreen], life: ['My Life', lifeScreen, 'side'], profile: ['Profile', profileScreen, 'side'], mind: ['MIND', mindScreen, null], health: ['Health', healthScreen, null], models: ['Models', modelsScreen, null], timer: ['Timer', timerScreen, null], meditate: ['Meditate', meditateScreen, null] };
+const SCREENS = { today: ['Today', todayScreen], quests: ['Quests', questsScreen], train: ['Train', trainScreen], money: ['Money', moneyScreen], goals: ['Goals', goalsScreen, 'side'], reset: ['RESET', resetScreen], code: ['Daily Code', codeScreen, 'side'], life: ['My Life', lifeScreen, 'side'], profile: ['Profile', profileScreen, 'side'], mind: ['MIND', mindScreen, null], health: ['Health', healthScreen, null], models: ['Models', modelsScreen, null], timer: ['Timer', timerScreen, null], meditate: ['Meditate', meditateScreen, null] };
 const main = $('#main'), toast = $('#toast');
 let month = monthOf(today());
 /** Where a hybrid user trains today, chosen on the Train screen. Forgotten after the workout. */
@@ -98,7 +99,7 @@ function context() {
     get outlooks() { const now = minutesNow(); return getOutlooks(state.quests, state.completions, state.seen, models.current?.habit, day, now < 720 ? 0 : now < 1020 ? 720 : 1020); },
     get forecast() { return getForecast(state.expenses, state.bills, state.settings.budget, models.current?.budget, day); },
     get review() { return getReview(state.quests, state.completions, state.expenses, state.workoutLogs, state.mind, day); },
-    get mind() { return recommend({ state, today: day, nowMinutes: minutesNow(), streaks: this.streaks, outlooks: this.outlooks, forecast: this.forecast, cash: (n) => money(n, state.settings.currency, navigator.language) }); },
+    get mind() { return recommend({ state, today: day, nowMinutes: minutesNow(), streaks: this.streaks, outlooks: this.outlooks, forecast: this.forecast, lesson: lessonToday(state, day), cash: (n) => money(n, state.settings.currency, navigator.language) }); },
     get unusual() { return getUnusual(state.expenses); },
     get storageSize() { return `${Math.ceil((store.original()?.length ?? 0) / 1024)} KB`; },
     pictures: receipts.info, ambient, meditation: calm.choice,
@@ -216,7 +217,7 @@ async function bringPictures(text, next) {
 let originalSaved = false;
 function recover(next, message) { try { quietly(() => store.recover(next, { originalSaved })); models.forget(); say(message); location.hash = 'today'; markSeen(); } catch (error) { say(error.message); } }
 
-main.addEventListener('input', (e) => { if (e.target.dataset.setting === 'volume') ambient.setVolume(Number(e.target.value)); });
+main.addEventListener('input', (e) => { if (e.target.dataset.setting === 'volume') ambient.setVolume(Number(e.target.value)); code.input(e.target); });
 async function askNotify() { try { return globalThis.Notification ? await Notification.requestPermission() : 'denied'; } catch { return 'denied'; } }
 // ---- Actions ----
 const sheetContext = () => ({ store, receipts, today: today(), currency: store.state.settings.currency, model: getModel(store.state.expenses), undoable, locale: amountLocale(store.state.settings.currency, navigator.language), show: (n) => money(n, store.state.settings.currency, navigator.language), saved: (m) => { month = m; } });
@@ -320,14 +321,14 @@ const kit = { store, say, undoable, render, sheetContext, chime, notify, today, 
 const life = lifeActions(kit);
 /** One sound player for the whole site. A redraw keeps its buttons right. */
 const ambient = createAmbient({ volume: 50, onChange: () => { if (started && !typing()) render(); } });
-const timer = timerActions(kit), workout = workoutActions(kit), calm = meditateActions({ ...kit, timer, ambient });
+const timer = timerActions(kit), workout = workoutActions(kit), calm = meditateActions({ ...kit, timer, ambient }), code = codeActions(kit);
 useSound(ambient, () => store.state.settings.sound);
-Object.assign(actions, life.actions, timer.actions, workout.actions, calm.actions);
+Object.assign(actions, life.actions, timer.actions, workout.actions, calm.actions, code.actions);
 let touched = null;
 main.addEventListener('click', (e) => { const target = e.target.closest('[data-do]'); if (!target) return; const box = target.getBoundingClientRect(); touched = { x: box.left + Math.min(box.width / 2, 120), y: box.top, key: target.dataset.k, at: Date.now() }; actions[target.dataset.do]({ ...target.dataset }); });
 main.addEventListener('submit', (e) => { e.preventDefault(); if (e.target.dataset.log) workout.log(e.target); });
 main.addEventListener('change', async (e) => {
-  if (calm.change(e.target)) return;
+  if (calm.change(e.target) || code.change(e.target)) return;
   const setting = e.target.closest('[data-setting]')?.dataset.setting;
   if (setting) {
     let value = e.target.type === 'checkbox' ? e.target.checked : ['meditation', 'volume'].includes(setting) ? Number(e.target.value) : setting === 'sound' && e.target.value === 'none' ? null : e.target.value;
@@ -407,10 +408,11 @@ ambient.setVolume(store.state.settings.volume);
 markSeen(); render(); started = true;
 if (!store.locked) {
   models.refresh(store.state, today());
+  code.open(tab() === 'code');
   // Pictures of deleted expenses go now, unless a safety copy still mentions them.
   receipts.tidy([store.original() ?? '', JSON.stringify(store.state.expenses), ...store.copies().map((c) => store.copyText(c.id) ?? '')]);
 }
-addEventListener('hashchange', () => { month = monthOf(today()); render(); scrollTo(0, 0); });
+addEventListener('hashchange', () => { month = monthOf(today()); render(); scrollTo(0, 0); code.open(tab() === 'code'); });
 darkMode.addEventListener('change', render);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) beat(); });
 setInterval(beat, 1000);

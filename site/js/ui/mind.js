@@ -9,7 +9,7 @@ const BASIS = { rule: 'A fixed rule', model: 'Trained on your data', average: 'S
 function controls(r) {
   const data = { id: r.id };
   return `<details class="why" id="why-${esc(r.id)}"><summary>Why, and other choices</summary><p class="small">${esc(r.why)}</p><p class="muted small">Based on: ${esc(r.from)} <span class="badge">${BASIS[r.basis] ?? BASIS.rule}</span></p>
-    <div class="row wrap start">${button('Not today', 'mindLater', { data })}${button('This is wrong', 'mindWrong', { data })}${r.id === 'rest' || r.kind === 'money' ? '' : button('Change time', 'mindTime', { data })}</div></details>`;
+    <div class="row wrap start">${button('Not today', 'mindLater', { data })}${button('This is wrong', 'mindWrong', { data })}${r.id === 'rest' || r.kind === 'money' || r.untimed ? '' : button('Change time', 'mindTime', { data })}</div></details>`;
 }
 const meta = (r) => `<span class="num meta">${ICON.clock}${r.minutes ? `${r.minutes} min${r.short ? ` of ${r.short}` : ''}` : 'No time needed'}${r.time ? ` · ${r.time} <span class="muted small">(${FROM[r.timeFrom]})</span>` : ''}</span>`;
 const go = (r) => button(`${r.action.label} ${ICON.arrow}`, r.action.do, { data: { ...r.action.data, rec: r.id }, cls: 'accent', key: `go-${r.id}`, attrs: `aria-label="${r.action.label}: ${esc(r.title)}"` });

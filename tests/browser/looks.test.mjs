@@ -16,7 +16,7 @@ export const faint = () => {
   }
   return out;
 };
-const PALETTES = ['basic', 'honey', 'ocean', 'rose', 'sage', 'lavender'], SCREENS = ['today', 'quests', 'train', 'money', 'goals', 'reset', 'life', 'profile', 'mind', 'health'];
+const PALETTES = ['basic', 'honey', 'ocean', 'rose', 'sage', 'lavender'], SCREENS = ['today', 'quests', 'train', 'money', 'goals', 'reset', 'life', 'profile', 'mind', 'health', 'timer', 'meditate', 'code', 'models'];
 for (const palette of PALETTES) check(`theme ${palette}: chosen in Profile, kept after a reload, and readable on every screen by day and night`, async ({ start }) => {
   const p = await start(null, '?demo#profile');
   assert.equal(await p.run(() => document.documentElement.dataset.palette), 'basic');

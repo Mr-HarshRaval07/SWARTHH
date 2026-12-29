@@ -41,6 +41,19 @@ check('B5: after one online visit the whole site works with no server, and keeps
     await page.goto(site.base); assert.equal((await page.saved()).completions.h1[today()].done, true);
   } finally { await site.end(); }
 });
+check('everything new works with no server, even screens never opened before', async ({ start }) => {
+  const site = await copySite();
+  try {
+    const page = await start(seed({ quests: [habit('h1', 'Stretch')] }), '', { base: site.base });
+    await installed(page); await site.down(); await page.reload();
+    await page.tab('code'); await page.wait(() => document.querySelectorAll('#code-list .item').length === 39);
+    await page.tab('meditate'); await page.click('[data-do="soundPlay"]'); await page.wait(() => document.querySelector('.topbar [data-do="soundStop"]')); await page.click('.topbar [data-do="soundStop"]');
+    await page.click('[data-do="meditateStart"]'); await page.wait(() => document.querySelector('[data-session-clock]')); await page.click('[data-do="sessionDrop"]');
+    await page.tab('timer'); await page.tab('life'); await page.tab('reset');
+    for (const id of ['rain', 'waves']) { await page.click(`[data-do="resetOpen"][data-id="${id}"]`); await page.wait(() => document.querySelector('#stage[open] canvas')?.width > 0); await page.reload(); }
+    for (const palette of ['ocean', 'lavender']) { await page.tab('profile'); await page.click(`[name="palette"][value="${palette}"]`); await page.wait((x) => document.documentElement.dataset.palette === x, palette); }
+  } finally { await site.end(); }
+});
 check('B5: going offline and coming back is shown', async ({ start }) => {
   const page = await start(seed({ quests: [habit('h1', 'Stretch')] })), net = (offline) => page.call('Network.emulateNetworkConditions', { offline, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
   await net(true); await page.wait(() => /You're offline\. Everything here still works/.test(document.querySelector('#main').innerText));
