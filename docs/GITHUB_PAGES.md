@@ -23,4 +23,4 @@
 
 To take it down: Settings, Pages, Unpublish site.
 
-GitHub Pages is free for public repositories. See [ZERO_COST.md](ZERO_COST.md).
+GitHub Pages is free for public repositories. It allows a 1 GB site and about 100 GB of traffic a month ([limits](https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits)).

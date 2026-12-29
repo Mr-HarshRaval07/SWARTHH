@@ -26,18 +26,18 @@ Checked on 30 December 2026 on branch `feature/complete-swarthh`. "Verified" mea
 | Keyboard, names, focus, no sideways scrolling | Implemented and verified | `browser/access`, `browser/experience` |
 | Screen reader use | Partially implemented | Built for it, but not tried with one |
 | Speed with three years of data | Implemented and verified | [TESTING.md](TESTING.md#speed) |
-| Zero cost, no outside services | Implemented and verified | [ZERO_COST.md](ZERO_COST.md) |
+| Zero cost, no outside services | Implemented and verified | No packages, services or accounts. The Content Security Policy blocks outside servers |
 | Google, email or phone sign-in | Deferred | No server. Phone codes cost money and stay marked unavailable |
 | GitHub Pages | Prepared, not deployed | [GITHUB_PAGES.md](GITHUB_PAGES.md) |
 
 ## The 17 findings of the first audit
 
-All were checked again. Tests named B1 to B13 and B16 cover those findings.
+All were checked again. The [changelog](../CHANGELOG.md) describes them, and regression tests cover them. Four were checked in these ways:
 
-- **B14, thin workout plans:** 9,216 planned days over every goal, experience, place and equipment choice all have at least 3 exercises.
+- **Thin workout plans:** 9,216 planned days over every goal, experience, place and equipment choice all have at least 3 exercises.
 - **Painful areas:** 73,728 planned days with one painful area contain no exercise tagged for it, and none is empty.
-- **B15, recovery:** "health: rest after full-body days" in `mind`.
-- **B17, units and dates:** "units and date order" in `browser/experience`.
+- **Recovery:** "health: rest after full-body days" in `mind`.
+- **Units and dates:** "units and date order" in `browser/experience`.
 
 ## The final independent audit
 

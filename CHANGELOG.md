@@ -52,7 +52,15 @@
 - Offline use, installing, safe updates, confirmed backups, monthly bills, Undo
 
 **Fixed**
-- All findings B1 to B17 of the audit. `docs/PHASE1_LOG.md` has B1 to B16
+- Undo reverses only the action it belongs to, and never erases newer entries
+- Data from a newer version, or damaged data, locks the app instead of being overwritten
+- The Today screen stays fast with years of history
+- Reporting a painful area also updates a workout that has already started
+- Amounts such as "12,50" are read correctly, or the form asks
+- Monthly bills survive renaming and skipped months
+- Demo data is kept apart from real data
+- Restoring a quest keeps its weekdays
+- A forgotten expense can be added before the day's budget result is final
 - A forecast far below zero was shown as 0. It now falls back to the simple average
 - MIND never suggested a planned workout to someone with 30 minutes a day
 - Opening a RESET game right after closing another could leave it blank

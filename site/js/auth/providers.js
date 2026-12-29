@@ -1,7 +1,7 @@
 /**
  * Every way to sign in that was considered, and what is honestly true about each today.
  * SWARTHH works completely without an account, so nothing in the app depends on this file.
- * To add one later, give it `signIn()` and change its status to 'ready'. See docs/ZERO_COST.md.
+ * To add one later, give it `signIn()` and change its status to 'ready'. See docs/ARCHITECTURE.md.
  */
 export const PROVIDERS = [
   { id: 'google', name: 'Google', status: 'setup', note: 'Free, but needs a hosted site and your own free project.' },

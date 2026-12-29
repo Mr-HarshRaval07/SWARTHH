@@ -51,7 +51,7 @@ export class LocalStorageAdapter {
   }
 }
 
-/** Placeholder with the same shape as the local adapter. See README.md for how it should be wired. */
+/** Placeholder with the same shape as the local adapter. It refuses to load or save until it is connected. */
 export class FirestoreAdapter {
   constructor(config = null) { this.config = config; }
   #notReady() { throw new Error('Cloud sync is not set up yet.'); }
