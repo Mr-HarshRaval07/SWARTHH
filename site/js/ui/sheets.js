@@ -3,6 +3,7 @@ import { billFrom, stopBill, unlink } from '../domain/bills.js';
 import { WEEKDAYS, isDay, monthOf } from '../domain/dates.js';
 import { suggestCategory } from '../domain/mlModels.js';
 import { archive, daysOn, isTimed, reschedule, restore } from '../domain/quests.js';
+import { shown, stored, unitName } from '../domain/units.js';
 import { STAGE_IDEAS } from '../domain/goals.js';
 import { LIMITS, OPTIONS, PERSON, cleanPerson, cleanProfile, isTime, newId } from '../storage/schema.js';
 import { $, badge, chips, esc } from './common.js';
@@ -127,16 +128,18 @@ export function questSheet({ store, today, undoable }, { id } = {}) {
 }
 
 export function profileSheet({ store, undoable }) {
-  const p = store.state.profile ?? cleanProfile({});
+  const p = store.state.profile ?? cleanProfile({}), { units } = store.state.settings, before = { age: p.age, height: shown('height', p.height, units), weight: shown('weight', p.weight, units) };
   const form = openSheet('Your details', `<fieldset><legend>Goal</legend>${chips('goal', OPTIONS.goal, p.goal)}</fieldset><fieldset><legend>Experience</legend>${chips('experience', OPTIONS.experience, p.experience)}</fieldset>
     <fieldset><legend>Where do you train?</legend>${chips('place', OPTIONS.place, p.place)}</fieldset><fieldset data-home><legend>What do you have?</legend>${chips('equipment', OPTIONS.equipment, p.equipment, 'checkbox')}</fieldset>
     <fieldset><legend>Any injuries or painful areas?</legend>${chips('injuries', OPTIONS.injuries, p.injuries, 'checkbox')}</fieldset>
     <fieldset><legend>Workout days a week</legend>${chips('daysPerWeek', { 1: '1', 2: '2', 3: '3', 4: '4', 5: '5', 6: '6' }, String(p.daysPerWeek))}</fieldset>
-    <div class="three">${input('age', 'Age', p.age, 'inputmode="numeric"')}${input('height', 'Height (cm)', p.height, 'inputmode="decimal"')}${input('weight', 'Weight (kg)', p.weight, 'inputmode="decimal"')}</div><p class="muted small">Age, height and weight are optional and stay on this device.</p>`, (data) => {
+    <div class="three">${input('age', 'Age', p.age, 'inputmode="numeric"')}${input('height', `Height (${unitName('height', units)})`, before.height, 'inputmode="decimal"')}${input('weight', `Weight (${unitName('weight', units)})`, before.weight, 'inputmode="decimal"')}</div><p class="muted small">Age, height and weight are optional and stay on this device.</p>`, (data) => {
     const raw = Object.fromEntries(['goal', 'experience', 'place'].map((k) => [k, data.get(k)]));
     for (const k of ['age', 'height', 'weight']) {
-      const text = data.get(k).trim(), n = Number(text.replace(',', '.'));
-      if (text && !(n >= LIMITS[k][0] && n <= LIMITS[k][1])) return `Enter ${k === 'age' ? 'an age' : `a ${k}`} from ${LIMITS[k][0]} to ${LIMITS[k][1]}, or leave it empty.`;
+      const text = data.get(k).trim(), typed = Number(text.replace(',', '.')), seen = (v) => (k === 'age' ? v : Math.round(shown(k, v, units)));
+      // A number that was not touched keeps its exact stored value.
+      const n = k === 'age' ? typed : typed === before[k] ? p[k] : stored(k, typed, units);
+      if (text && !(n >= LIMITS[k][0] && n <= LIMITS[k][1])) return `Enter ${k === 'age' ? 'an age' : `a ${k}`} from ${seen(LIMITS[k][0])} to ${seen(LIMITS[k][1])}, or leave it empty.`;
       raw[k] = text ? n : null;
     }
     const profile = cleanProfile({ ...raw, daysPerWeek: Number(data.get('daysPerWeek')), injuries: data.getAll('injuries'), equipment: data.getAll('equipment') });

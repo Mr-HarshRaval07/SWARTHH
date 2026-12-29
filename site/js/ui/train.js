@@ -1,6 +1,7 @@
 import { EXERCISES, exercise } from '../data/exercises.js';
 import { canFinish, filterExercises, nextWorkout, plannedSets } from '../domain/workoutFilter.js';
 import { RECOVERY_TEXT, recovery } from '../domain/healthEngine.js';
+import { shown, unitName, withUnit } from '../domain/units.js';
 import { XP } from '../domain/xpEngine.js';
 import { OPTIONS } from '../storage/schema.js';
 import { button, dateText, dayText, esc, plural } from './common.js';
@@ -21,14 +22,14 @@ function injuryNote(hidden, profile) {
 }
 function logger(state, x, p) {
   const sets = state.workout.sets.filter((s) => s.exerciseId === x.id), last = sets.at(-1) ?? lastSet(state, x.id);
-  return `${sets.length ? `<ol class="sets num">${sets.map((s, i) => `<li>${s.reps} ${x.hold ? 'sec' : 'reps'}${s.weight ? ` × ${s.weight} kg` : ''}${i === sets.length - 1 ? ` <button class="link small" data-do="undoSet" data-id="${x.id}" data-k="u${x.id}" aria-label="Remove last set, ${esc(x.name)}">Remove</button>` : ''}</li>`).join('')}</ol>` : ''}
+  return `${sets.length ? `<ol class="sets num">${sets.map((s, i) => `<li>${s.reps} ${x.hold ? 'sec' : 'reps'}${s.weight ? ` × ${withUnit('weight', s.weight, state.settings.units)}` : ''}${i === sets.length - 1 ? ` <button class="link small" data-do="undoSet" data-id="${x.id}" data-k="u${x.id}" aria-label="Remove last set, ${esc(x.name)}">Remove</button>` : ''}</li>`).join('')}</ol>` : ''}
     <form class="log" data-log="${x.id}"><label class="field"><span>${x.hold ? 'Seconds' : 'Reps'}</span><input id="reps-${x.id}" data-keep name="reps" inputmode="numeric" autocomplete="off" value="${last?.reps ?? ''}"></label>
-    ${x.loaded ? `<label class="field"><span>Weight (kg)</span><input id="kg-${x.id}" data-keep name="weight" inputmode="decimal" autocomplete="off" value="${last?.weight || ''}"></label>` : ''}
+    ${x.loaded ? `<label class="field"><span>Weight (${unitName('weight', state.settings.units)})</span><input id="kg-${x.id}" data-keep name="weight" inputmode="decimal" autocomplete="off" value="${shown('weight', last?.weight, state.settings.units) || ''}"></label>` : ''}
     <button class="btn ${sets.length < p.sets ? 'accent' : ''}" data-k="l${x.id}">${sets.length < p.sets ? `Log set ${sets.length + 1}` : 'Extra set'}</button></form>`;
 }
 const history = (state, today) => `<section class="stack full"><h2>History</h2>${state.workoutLogs.length ? `<ul class="list">${state.workoutLogs.toReversed().slice(0, 20).map((l) => {
   const by = Map.groupBy ? Map.groupBy(l.sets, (s) => s.exerciseId) : l.sets.reduce((m, s) => m.set(s.exerciseId, [...(m.get(s.exerciseId) ?? []), s]), new Map());
-  return `<li class="pad"><details id="log-${esc(l.id)}"><summary class="row"><span>${dayText(l.day, today)}, ${esc(l.title)}</span><span class="muted num">${plural(l.sets.length, 'set')}</span></summary><ul class="plain">${[...by].map(([id, sets]) => `<li>${esc(exercise(id)?.name ?? 'Exercise')}<br><span class="muted small num">${sets.map((s) => (s.weight ? `${s.reps} × ${s.weight} kg` : s.reps)).join(', ')}</span></li>`).join('')}</ul></details></li>`; }).join('')}</ul>` : '<p class="muted">Finished workouts appear here.</p>'}</section>`;
+  return `<li class="pad"><details id="log-${esc(l.id)}"><summary class="row"><span>${dayText(l.day, today)}, ${esc(l.title)}</span><span class="muted num">${plural(l.sets.length, 'set')}</span></summary><ul class="plain">${[...by].map(([id, sets]) => `<li>${esc(exercise(id)?.name ?? 'Exercise')}<br><span class="muted small num">${sets.map((s) => (s.weight ? `${s.reps} × ${withUnit('weight', s.weight, state.settings.units)}` : s.reps)).join(', ')}</span></li>`).join('')}</ul></details></li>`; }).join('')}</ul>` : '<p class="muted">Finished workouts appear here.</p>'}</section>`;
 
 /** What changed in an open workout after an injury was reported, in plain words and without promises. */
 function swapNote(workout, profile) {

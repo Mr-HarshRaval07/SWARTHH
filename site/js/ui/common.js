@@ -20,7 +20,10 @@ export const ICON = {
 };
 /** Each part of life has one colour, used everywhere it appears. */
 export const TINT = { workout: 'strength', reading: 'mind', meditation: 'calm', habit: 'habit', count: 'habit' };
-export const dateText = (day, opts) => toDate(day).toLocaleDateString('en-GB', opts);
+/** Months are always written as words, so a date can't be misread. The setting only chooses what comes first. */
+let order = 'en-GB';
+export const setDateOrder = (dates) => { order = dates === 'month' ? 'en-US' : 'en-GB'; };
+export const dateText = (day, opts) => toDate(day).toLocaleDateString(order, opts);
 export const dayText = (day, today) => (day === today ? 'Today' : day === addDays(today, -1) ? 'Yesterday' : dateText(day, { weekday: 'short', day: 'numeric', month: 'short' }));
 export const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 export function countdown(ms) {

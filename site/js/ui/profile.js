@@ -1,5 +1,6 @@
 import { RANKS, progress, stats } from '../domain/xpEngine.js';
 import { CURRENCIES } from '../domain/budgetEngine.js';
+import { withUnit } from '../domain/units.js';
 import { PROVIDERS, STATUS } from '../auth/providers.js';
 import { OPTIONS, PERSON, VERSION } from '../storage/schema.js';
 import { button, chips, dateText, esc, plural } from './common.js';
@@ -26,7 +27,7 @@ export function profileScreen({ state, storageSize, copies, history, app, backup
   const p = progress(state), st = stats(state), profile = state.profile, most = Math.max(10, ...Object.values(st));
   const food = ['water', 'protein', 'wholefood'].map((id) => state.quests.find((q) => q.id === id && !q.archived)).filter(Boolean);
   const facts = profile && [['Goal', OPTIONS.goal[profile.goal]], ['Experience', OPTIONS.experience[profile.experience]], ['Trains', `${OPTIONS.place[profile.place]}, ${plural(profile.daysPerWeek, 'day')} a week`],
-    ['Injuries', profile.injuries.map((i) => OPTIONS.injuries[i]).join(', ') || 'None'], ['Age', profile.age], ['Height', profile.height && `${profile.height} cm`], ['Weight', profile.weight && `${profile.weight} kg`]].filter(([, v]) => v);
+    ['Injuries', profile.injuries.map((i) => OPTIONS.injuries[i]).join(', ') || 'None'], ['Age', profile.age], ['Height', profile.height && withUnit('height', profile.height, state.settings.units)], ['Weight', profile.weight && withUnit('weight', profile.weight, state.settings.units)]].filter(([, v]) => v);
   return `<h1 class="full">${state.person.name ? esc(state.person.name) : 'Profile'}</h1>
   <section class="hero full"><div class="row"><div><p class="muted">Level ${p.level}</p><p class="big num"><span data-n="${p.xp}">${p.xp.toLocaleString()}</span> XP</p></div><div class="rank r-${p.rank}" aria-label="Rank ${p.rank}">${p.rank}</div></div>
     <ol class="ranks">${RANKS.map((r) => `<li class="${p.level >= r.level ? `got r-${r.rank}` : ''}"><strong>${r.rank}</strong><span class="num">Lv ${r.level}</span></li>`).join('')}</ol>${p.nextRank ? `<p class="small">${(p.nextRank.xp - p.xp).toLocaleString()} XP to Rank ${p.nextRank.rank}</p>` : ''}</section>
@@ -35,6 +36,7 @@ export function profileScreen({ state, storageSize, copies, history, app, backup
     <section class="card stack"><div class="row"><h2>Nutrition habits</h2>${button('Edit', 'nutrition')}</div><p>${food.length ? food.map((q) => (q.type === 'count' ? `${esc(q.name)}: ${q.target} ${esc(q.unit)}` : esc(q.name))).join('<br>') : 'None yet. Add gentle daily check-ins for water, protein and whole foods.'}</p><p class="muted small">General guidance only, not medical or nutrition advice. Follow your doctor if you've been given a fluid or food limit.</p></section></div>
   <div class="stack column"><section class="card stack"><h2>Settings</h2><fieldset data-setting="theme"><legend>Theme</legend>${chips('theme', { system: 'Same as device', light: 'Day', dark: 'Night' }, state.settings.theme)}</fieldset>
       <fieldset data-setting="currency"><legend>Currency</legend>${chips('currency', Object.fromEntries(CURRENCIES.map((c) => [c, c])), state.settings.currency)}</fieldset><p class="muted small">Changing currency doesn't convert amounts.</p>
+      <fieldset data-setting="units"><legend>Weights and heights</legend>${chips('units', { metric: 'kg, cm', imperial: 'lb, in' }, state.settings.units)}</fieldset><fieldset data-setting="dates"><legend>Dates</legend>${chips('dates', { day: '29 December', month: 'December 29' }, state.settings.dates)}</fieldset>
       <label class="check"><input type="checkbox" name="chime" data-setting="chime" ${state.settings.chime ? 'checked' : ''}><span>Play a soft chime when a quest is due<br><span class="muted small">Works only while SWARTHH is open.</span></span></label></section>
     ${state.demo ? '<section class="card stack"><h2>Backup</h2><p>Backups are switched off in the demo. Leave the demo to back up your own data.</p></section>' : backupCard(backup) + appCard(app)}
     ${copies}

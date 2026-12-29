@@ -63,3 +63,13 @@ Recurring test errors in this batch, and their causes:
 3. **"Page did not load"** (twice, five browsers at once). This was the test setup and not the site: one page loads in about 0.2 seconds and is ready for offline use in about 0.3. Two browsers now run at a time and slow steps get more time.
 
 After these fixes the whole browser suite passed 4 times out of 4 (32 tests each).
+
+## Final work: remaining audit items
+
+| Issue | What changed | Tests |
+|---|---|---|
+| B14 Thin workout plans | Plans with too few suitable exercises are filled up to a full-body session. Of 1,056 combinations without injuries, none has fewer than 3 exercises. With injuries a plan can still be shorter, because unsafe exercises are never added back | `correctness.test.mjs` |
+| B15 No recovery advice | Train, Today and MIND advise rest after a full-body day, after three days in a row, or after more days than planned. It is advice, and training stays possible | `mind.test.mjs` |
+| B17 UK dates and kg only | Settings offer kg and cm or lb and in, and which part of a date comes first. Storage always stays in kg and cm | `mind.test.mjs`, `browser/experience.test.mjs` |
+
+Everything added after Batch 4 is listed in [CHANGELOG.md](../CHANGELOG.md).

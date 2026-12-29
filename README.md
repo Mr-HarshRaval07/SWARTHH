@@ -1,33 +1,21 @@
-# Riseward
+# SWARTHH
 
-A self-discipline website: quests, workouts and a budget that earn XP. Plain HTML, CSS and JavaScript, with no dependencies.
-
-```
-npm start    # http://localhost:4173
-npm test     # Node 22 or newer
-```
-
-The first visit loads demo data. "Start fresh" clears it.
-
-## Files
+Be selfish enough to build yourself. A free self-discipline website for quests, training, money, goals and calm moments. It works offline, needs no account, and keeps data on the device. Plain HTML, CSS and JavaScript, with no packages.
 
 ```
-site/index.html, style.css
-site/js/app.js              wiring: events, clock, sound, downloads
-site/js/ui/                 one module per screen, plus forms
-site/js/domain/             pure rules, no DOM and no storage
-  dates quests timer reminders game
-  xpEngine bossEngine streakEngine budgetEngine
-  workoutFilter mlModels exporters (.ics, CSV)
-site/js/storage/            schema, migrations, adapters, store
-site/js/data/               exercise catalog, demo data
-tests/                      node --test
-tools/serve.mjs             local preview only
+npm start               # http://localhost:4173
+npm test                # rules
+npm run test:browser    # real browser, uses the Edge or Chrome already installed
+npm run test:all
 ```
+
+Needs Node 22 or newer. Open `http://localhost:4173/?demo` for a demo with invented data. It never touches your own.
+
+Documents: [architecture](docs/ARCHITECTURE.md), [models](docs/ML_DOCUMENTATION.md), [offline use](docs/OFFLINE_GUIDE.md), [costs and sign-in](docs/ZERO_COST.md), [changes](CHANGELOG.md), [repair log](docs/PHASE1_LOG.md).
 
 ## Trade-offs
 
-**No Bootstrap or Tailwind files.** Colours come from the Tailwind palette, and patterns such as striped progress bars and slide-up sheets are familiar from Bootstrap, but both are written in `style.css`. Loading either library would add a dependency, and running both together makes their base styles clash.
+**No Bootstrap or Tailwind files.** Everything is in `style.css`. Loading either library would add a dependency, and running both together makes their base styles clash.
 
 **The storage key is still `kept`,** the site's first name, so existing data and backups keep working.
 
@@ -35,15 +23,15 @@ tools/serve.mjs             local preview only
 
 **History closes at midnight.** Ticking a past day repairs a streak but pays no XP. The one exception is a timer that ran out before midnight while the page was closed.
 
-**Budget XP is decided once.** After a day ends, its allowance, spending and verdict are saved in `budgetDays` and never recalculated. Editing or deleting an old expense changes reports, not XP. A day only counts if an expense was logged on that day or it was marked no-spend.
+**Budget XP is decided once.** Today asks about forgotten spending first. A day closes when the user says so, or after 7 days. Then its result is saved in `budgetDays` and never recalculated. A day only counts if an expense was logged or it was marked no-spend.
 
-**Monthly bills are set aside.** Paid and expected bills come off the budget first, so rent doesn't ruin one day. A bill is expected if last month had it marked as repeating and this month doesn't have it yet. Bills are never logged automatically.
+**Monthly bills are set aside.** Paid and expected bills come off the budget first, so rent doesn't ruin one day. Bills are their own records, and are never logged automatically.
 
-**Boss HP is 70% of capped planned XP**, with a minimum of 50. Uncapped XP could never be earned. HP follows quest changes until the first hit, then locks. Budget and surprise XP count as damage but not as planned XP. The 100 XP bonus deals no damage and is on top of the 150 daily maximum.
+**Boss HP is 70% of capped planned XP**, with a minimum of 50. Uncapped XP could never be earned. HP follows quest changes until the end of the first day with a hit, then locks. Budget and surprise XP count as damage but not as planned XP. The 100 XP bonus deals no damage and is on top of the 150 daily maximum.
 
 **One shield a week, shared by all quests, used automatically.** It covers the first miss of the week. If several quests were missed that day, the longest streak is saved.
 
-**Predictions must win a backtest.** Each model trains on earlier data and is scored on later data against a simple baseline. If it doesn't win, the baseline is shown and labelled. Unusual expenses have no right answers to score, so that gate checks whether the median predicts amounts better than the mean.
+**Predictions must win a check on later data.** Otherwise a simple average is shown and labelled. See [models](docs/ML_DOCUMENTATION.md).
 
 **Injury tags are our own judgement.** The linked sources teach technique; they don't say which joints an exercise loads. The tags in `exercises.js` are deliberately cautious and should be reviewed by a physiotherapist before a public launch.
 

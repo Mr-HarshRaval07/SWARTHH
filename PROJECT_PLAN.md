@@ -1,6 +1,6 @@
-# Riseward: level-up self-discipline website
+# SWARTHH: level-up self-discipline website
 
-Plan written 29 December 2026.
+This is the first plan, kept as a record. The site has moved on since: [README.md](README.md) and [CHANGELOG.md](CHANGELOG.md) describe what exists now.
 
 ## 1. Idea
 

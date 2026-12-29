@@ -58,8 +58,10 @@ export async function launch() {
           return r.result.value;
         },
         wait: async (fn, ...args) => {
-          for (const end = Date.now() + 20_000; Date.now() < end;) { try { const v = await page.run(fn, ...args); if (v) return v; } catch (e) { if (!/context|navigat/i.test(e.message)) throw e; } await sleep(50); }
-          throw new Error(`Waited too long for ${fn}\nPage errors: ${errors.join(' | ')}\nPage says: ${(await page.text().catch(() => '?')).slice(0, 600)}`);
+          // While a page reloads there is briefly no document, so "of null" means "not yet". It is reported if it never clears.
+          let last = '';
+          for (const end = Date.now() + 20_000; Date.now() < end;) { try { const v = await page.run(fn, ...args); last = ''; if (v) return v; } catch (e) { if (!/context|navigat|of null/i.test(e.message)) throw e; last = e.message; } await sleep(50); }
+          throw new Error(`Waited too long for ${fn}\n${last}\nPage errors: ${errors.join(' | ')}\nPage says: ${(await page.text().catch(() => '?')).slice(0, 600)}`);
         },
         click: async (selector) => { await page.wait((s) => { const el = document.querySelector(s); if (!el || el.disabled) return false; el.click(); return true; }, selector); },
         /** Clicks a button or link by its words. */

@@ -21,7 +21,7 @@ export const LIMITS = { age: [13, 100], height: [100, 250], weight: [25, 350], d
 
 export const emptyState = (today, currency = 'INR') => ({
   version: VERSION, demo: false, startedDay: today,
-  settings: { currency, theme: 'system', budget: 0, chime: false },
+  settings: { currency, theme: 'system', budget: 0, chime: false, units: 'metric', dates: 'day' },
   profile: null,
   quests: [], completions: {}, surprises: {}, timer: null,
   workout: null, workoutLogs: [],
@@ -86,7 +86,7 @@ export function sanitize(raw, today) {
   const s = obj(raw.settings), t = raw.timer, w = raw.workout;
   return {
     version: VERSION, demo: raw.demo === true, startedDay: isDay(raw.startedDay) ? raw.startedDay : today,
-    settings: { currency: CURRENCIES.includes(s.currency) ? s.currency : 'INR', theme: THEMES.includes(s.theme) ? s.theme : 'system', budget: whole(s.budget, 0, 1e13) ? s.budget : 0, chime: s.chime === true },
+    settings: { currency: CURRENCIES.includes(s.currency) ? s.currency : 'INR', theme: THEMES.includes(s.theme) ? s.theme : 'system', budget: whole(s.budget, 0, 1e13) ? s.budget : 0, chime: s.chime === true, units: s.units === 'imperial' ? 'imperial' : 'metric', dates: s.dates === 'month' ? 'month' : 'day' },
     profile: cleanProfile(raw.profile),
     quests,
     completions: Object.fromEntries(quests.map((q) => [q.id, dayMap(obj(raw.completions)[q.id], (c) => (c && typeof c === 'object' ? { done: c.done === true, ...(whole(c.at, 0, 1439) ? { at: c.at } : {}), ...(whole(c.minutes, 0, 1440) ? { minutes: c.minutes } : {}), ...(whole(c.count, 1, 200) ? { count: c.count } : {}) } : null))])),

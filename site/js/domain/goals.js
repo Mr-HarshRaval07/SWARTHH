@@ -16,11 +16,16 @@ export function goalView(goal, today) {
   return { total, done, share, next, phase, left, pace };
 }
 /** Fixed coaching sentences for each phase. They follow the goal's own numbers and don't pretend to know more. */
-export function coach(goal, today) {
+const DIRECT = {
+  start: (g) => `Begin now. ${Math.min(10, g.minutes)} minutes on the first stage.`, early: () => 'Next stage, same time tomorrow. Put it in your day now.',
+  halfway: () => 'Halfway. Plan the next stage and nothing else.', last: () => 'Last stretch. Pick the day you finish.',
+};
+export function coach(goal, today, style = 'gentle') {
   const v = goalView(goal, today);
   if (v.phase === 'finished') return 'You finished every stage. Take a moment to enjoy that before you choose the next thing.';
   if (v.pace === 'past') return 'The date has passed, and that is fine. Pick a new date, or make the next stage smaller.';
   if (v.pace === 'behind') return `You're a bit behind the date you chose. Try ${Math.max(5, Math.round(goal.minutes / 2))} minutes on the next stage today, or move the date.`;
+  if (style === 'direct') return DIRECT[v.phase](goal);
   return {
     start: `Starting is the hardest part. Spend ${Math.min(10, goal.minutes)} minutes on the first stage and stop there if you like.`,
     early: 'You have begun, so keep the steps small. The same time every day makes it easier.',

@@ -12,6 +12,7 @@ import { addDays } from '../site/js/domain/dates.js';
 import { migrate } from '../site/js/storage/migrations.js';
 import { VERSION, sanitize } from '../site/js/storage/schema.js';
 import { ALL as RESET, EXERCISES, GAMES, SUPPORT, find, soundsUrgent, suggestions } from '../site/js/reset/content.js';
+import { shown, stored, withUnit } from '../site/js/domain/units.js';
 import { PROVIDERS, signIn } from '../site/js/auth/providers.js';
 import { createOtpSimulator } from '../tools/otp-simulator.mjs';
 
@@ -77,6 +78,12 @@ test('goals: phases, pace and gentle words', () => {
   for (const n of [0, 1, 2, 3, 4]) assert.doesNotMatch(coach(goal(n), '2027-02-01'), /fail|lazy|must|shame/i);
 });
 
+test('units: kg stays exact, lb comes back as typed, and nothing stored changes with the setting', () => {
+  assert.equal(stored('weight', 12.5, 'metric'), 12.5); assert.equal(withUnit('weight', 68, 'metric'), '68 kg');
+  for (let lb = 0.5; lb <= 700; lb += 0.5) assert.equal(shown('weight', stored('weight', lb, 'imperial'), 'imperial'), lb);
+  assert.equal(shown('height', null, 'imperial'), null); assert.equal(shown('height', 172, 'imperial'), 67.7);
+  const s = sanitize({ ...state(), settings: { currency: 'INR', theme: 'dark', budget: 5, chime: true } }, TODAY).settings; assert.deepEqual([s.units, s.dates, s.budget], ['metric', 'day', 5]);
+});
 test('RESET: every kind of support leads somewhere real, and ids stay unique', () => {
   assert.equal(new Set(RESET.map((x) => x.id)).size, RESET.length); assert.equal(GAMES.length, 5);
   for (const k of Object.keys(SUPPORT)) { const list = suggestions(k); assert.ok(list.length && list.every(find), k); }

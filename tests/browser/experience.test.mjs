@@ -95,3 +95,10 @@ check('the offline day: add, play, refresh and come back without losing or doubl
   await offline(false); await p.wait(() => !/You're offline/.test(document.body.innerText)); await p.reload();
   const s = await p.saved(); assert.equal(s.expenses.filter((e) => e.note === 'Offline lunch').length, 1); assert.equal(s.expenses.length, 2); assert.equal(s.completions.a[today()].done, true); assert.equal(s.ledger.filter((l) => l.source === 'habit').length, 1);
 });
+check('units and date order: pounds are shown and typed, kilograms are stored', async ({ start }) => {
+  const p = await start(seed({ person, profile: { age: 30, height: 172, weight: 68, daysPerWeek: 3, goal: 'active', experience: 'beginner', place: 'home', injuries: [], equipment: [] } }), '#profile'); assert.match(await p.text(), /68 kg/);
+  await p.click('[data-setting="units"] input[value="imperial"]'); await p.wait(() => /149\.9 lb/.test(document.body.innerText)); await p.click('[data-setting="dates"] input[value="month"]');
+  await p.click('[data-do="profile"]'); await p.fill({ age: '31' }); await p.submit(); await p.wait(() => JSON.parse(localStorage.kept).profile.age === 31); assert.equal((await p.saved()).profile.weight, 68, 'untouched weight keeps its exact value');
+  await p.click('[data-do="profile"]'); await p.fill({ weight: '160' }); await p.submit(); await p.wait(() => JSON.parse(localStorage.kept).profile.weight !== 68); assert.equal((await p.saved()).profile.weight, 72.575); assert.match(await p.text(), /160 lb/);
+  await p.tab('today'); assert.match(await p.text(), new RegExp(new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric' })));
+});
