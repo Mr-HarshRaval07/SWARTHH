@@ -30,6 +30,7 @@ import { createApp } from './pwa.js';
 import { saveFile } from './ui/files.js';
 import { copiesCard, recoveryScreen } from './ui/recovery.js';
 import { emblem, wordmark } from './ui/logo.js';
+import { lifeActions, lifeScreen } from './ui/life.js';
 import { goalsScreen } from './ui/goals.js';
 import { healthScreen } from './ui/health.js';
 import { mindScreen } from './ui/mind.js';
@@ -60,7 +61,7 @@ let started = false;
 const store = createStore({ adapter: new LocalStorageAdapter(storage, KEY), today, firstState: (day) => (DEMO ? demoState(day, homeCurrency) : emptyState(day, homeCurrency)), finish: (before, after) => stampTimes(before, after, today(), minutesNow()) });
 
 /** `side` screens are in the sidebar on wide screens only. Phones reach them from Today and the header. `null` has no tab. */
-const SCREENS = { today: ['Today', todayScreen], quests: ['Quests', questsScreen], train: ['Train', trainScreen], money: ['Money', moneyScreen], goals: ['Goals', goalsScreen, 'side'], reset: ['RESET', resetScreen], profile: ['Profile', profileScreen, 'side'], mind: ['MIND', mindScreen, null], health: ['Health', healthScreen, null], models: ['Models', modelsScreen, null] };
+const SCREENS = { today: ['Today', todayScreen], quests: ['Quests', questsScreen], train: ['Train', trainScreen], money: ['Money', moneyScreen], goals: ['Goals', goalsScreen, 'side'], reset: ['RESET', resetScreen], life: ['My Life', lifeScreen, 'side'], profile: ['Profile', profileScreen, 'side'], mind: ['MIND', mindScreen, null], health: ['Health', healthScreen, null], models: ['Models', modelsScreen, null] };
 const main = $('#main'), toast = $('#toast');
 let month = monthOf(today()), rest = null;
 /** Where a hybrid user trains today, chosen on the Train screen. Forgotten after the workout. */
@@ -84,7 +85,7 @@ function context() {
     state, today: day, now: Date.now(), nowMinutes: minutesNow(), month,
     cash: (n) => esc(money(n, state.settings.currency, navigator.language)),
     get streaks() { return getStreaks(state.quests, state.completions, day); },
-    models, trainAt,
+    models, trainAt, reason: life.reason,
     get milestones() { return getMilestones(state.quests, state.completions, state.workoutLogs, state.goals, state.seen, state.budgetDays, day); },
     // The outlook only changes with the part of the day, not with every minute.
     get outlooks() { const now = minutesNow(); return getOutlooks(state.quests, state.completions, state.seen, models.current?.habit, day, now < 720 ? 0 : now < 1020 ? 720 : 1020); },
@@ -119,6 +120,7 @@ function render() {
   const { state } = store, current = tab(), same = main.dataset.tab === current;
   setDateOrder(state.settings.dates);
   document.documentElement.dataset.theme = state.settings.theme === 'system' ? (darkMode.matches ? 'dark' : 'light') : state.settings.theme;
+  document.documentElement.dataset.palette = state.settings.palette;
   const focused = document.activeElement?.dataset?.k ?? document.activeElement?.id;
   const open = new Set([...main.querySelectorAll('details[open]')].map((d) => d.id)), typed = new Map([...main.querySelectorAll('[data-keep]')].map((i) => [i.id, i.value]));
   const before = same ? snapshot(main) : null;
@@ -201,6 +203,7 @@ function cheerFor(day) { const sets = store.state.workout.sets.length, n = worko
 let originalSaved = false;
 function recover(next, message) { try { quietly(() => store.recover(next, { originalSaved })); models.forget(); say(message); location.hash = 'today'; markSeen(); } catch (error) { say(error.message); } }
 
+async function askNotify() { try { return globalThis.Notification ? await Notification.requestPermission() : 'denied'; } catch { return 'denied'; } }
 // ---- Actions ----
 const sheetContext = () => ({ store, today: today(), currency: store.state.settings.currency, model: getModel(store.state.expenses), undoable, locale: amountLocale(store.state.settings.currency, navigator.language), show: (n) => money(n, store.state.settings.currency, navigator.language), saved: (m) => { month = m; } });
 const quest = (id) => store.state.quests.find((q) => q.id === id);
@@ -298,6 +301,10 @@ const actions = {
   profile: () => profileSheet(sheetContext()), nutrition: () => nutritionSheet(sheetContext()),
   wipe() { confirmSheet('Start fresh?', 'This clears your quests, workouts, expenses and XP. A safety copy stays in this browser, in Profile, until you delete it. Save a backup file too if you want to keep this data.', 'Start fresh', () => { if (swap(emptyState(today(), store.state.settings.currency), 'before-start-fresh', 'Started fresh. Your old data is under Safety copies in Profile.')) { month = monthOf(today()); location.hash = 'today'; } }); },
 };
+/** What the feature files need from here. Each of them adds its own actions. */
+const kit = { store, say, undoable, render, sheetContext, chime, today };
+const life = lifeActions(kit);
+Object.assign(actions, life.actions);
 let touched = null;
 main.addEventListener('click', (e) => { const target = e.target.closest('[data-do]'); if (!target) return; const box = target.getBoundingClientRect(); touched = { x: box.left + Math.min(box.width / 2, 120), y: box.top, key: target.dataset.k, at: Date.now() }; actions[target.dataset.do]({ ...target.dataset }); });
 main.addEventListener('submit', (e) => {
@@ -314,7 +321,9 @@ main.addEventListener('submit', (e) => {
 main.addEventListener('change', async (e) => {
   const setting = e.target.closest('[data-setting]')?.dataset.setting;
   if (setting) {
-    store.update((s) => ({ ...s, settings: { ...s.settings, [setting]: setting === 'chime' ? e.target.checked : e.target.value } }));
+    let value = e.target.type === 'checkbox' ? e.target.checked : setting === 'meditation' ? Number(e.target.value) : setting === 'sound' && e.target.value === 'none' ? null : e.target.value;
+    if (setting === 'notify' && value && await askNotify() !== 'granted') { e.target.checked = false; return say("Your browser doesn't allow messages from this site, so nothing changed."); }
+    store.update((s) => ({ ...s, settings: { ...s.settings, [setting]: value } }));
     if (setting === 'chime') chime();
   } else if ('restore' in e.target.dataset && e.target.files[0]) {
     try { const next = store.parseBackup(await e.target.files[0].text()); confirmSheet('Restore this backup?', `It has ${next.quests.length} quests, ${next.expenses.length} expenses and ${next.workoutLogs.length} workouts, and replaces what you have now. A safety copy of your current data is kept.`, 'Restore backup', () => swap(next, 'before-restore', 'Backup restored.')); } catch (error) { say(error.message); }

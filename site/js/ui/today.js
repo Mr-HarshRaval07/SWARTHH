@@ -66,10 +66,10 @@ function backupCard({ last, days, level, ask }) {
     <p>${last ? `Your last one was ${days} days ago, on ${dateText(last, { day: 'numeric', month: 'long' })}.` : "You haven't saved one yet."} Your data is only in this browser. If the browser clears it, a backup file is the only way to get it back.</p>
     <div class="row wrap start">${button('Save backup', 'backup', { cls: 'accent' })}${button('Later', 'backupLater')}</div></section>`;
 }
-/** Something good on every visit: what is already done, a kind line, and now and then a good moment from an earlier note. */
+/** Something good on every visit: what is already done, a kind line, and an earlier good moment only when the user asks for it. */
 function winsCard(state, today) {
   const wins = winsToday(state, today), memory = goodMemory(state, today);
-  return `<section class="card full stack tight" id="wins"><h2>${ICON.star} ${wins.length ? "Today's wins" : 'A good place to start'}</h2>${wins.length ? `<ul class="wins">${wins.map((x) => `<li>${ICON.tick}${esc(x)}</li>`).join('')}</ul>` : ''}<p>${esc(cheer(state, today))}</p>${memory ? `<p class="muted small">On ${dateText(memory.day, { day: 'numeric', month: 'long' })} you wrote: “${esc(memory.text)}”</p>` : ''}</section>`;
+  return `<section class="card full stack tight" id="wins"><h2>${ICON.star} ${wins.length ? "Today's wins" : 'A good place to start'}</h2>${wins.length ? `<ul class="wins">${wins.map((x) => `<li>${ICON.tick}${esc(x)}</li>`).join('')}</ul>` : ''}<p>${esc(cheer(state, today))}</p>${memory ? `<details id="good-moment"><summary>Show a good moment I wrote down</summary><p>“${esc(memory.text)}”<br><span class="muted small">${dateText(memory.day, { day: 'numeric', month: 'long' })}</span></p></details>` : ''}</section>`;
 }
 const hello = (m) => (m < 300 ? 'Hello' : m < 720 ? 'Good morning' : m < 1020 ? 'Good afternoon' : 'Good evening');
 const LINES = { gentle: 'One small step is enough today.', direct: "Let's make today count." };

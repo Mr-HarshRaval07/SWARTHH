@@ -14,6 +14,7 @@ export const ICON = {
   reset: svg('M12 20c-4 0-8-2-9.500-6 2-.6 4 0 5.500 1C7 11 9 7 12 4c3 3 5 7 4 11 1.500-1 3.500-1.600 5.500-1C20 18 16 20 12 20zM8 15c1 2.500 2.500 4 4 5M16 15c-1 2.500-2.500 4-4 5'),
   mind: svg('M12 5a3 3 0 0 0-5.500-1A3 3 0 0 0 4 8a3 3 0 0 0-1 5 3 3 0 0 0 3 5 3 3 0 0 0 6 1zM12 5a3 3 0 0 1 5.500-1A3 3 0 0 1 20 8a3 3 0 0 1 1 5 3 3 0 0 1-3 5 3 3 0 0 1-6 1zM12 5v14M7.500 10c1.500 0 2 1 2 2M16.500 10c-1.500 0-2 1-2 2'),
   heart: svg('M12 20S4 15 4 9.500A4.300 4.300 0 0 1 12 7a4.300 4.300 0 0 1 8 2.500C20 15 12 20 12 20z'), play: svg('M9 6.500v11l9-5.500z'), clock: svg('M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3.500 2'),
+  life: svg('M12 20s-7-4.500-7-10a4 4 0 0 1 7-2.600A4 4 0 0 1 19 10c0 5.500-7 10-7 10zM9 11.500h2l1-2 1.500 4 1-2H17'), code: svg('M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3zM5 17a3 3 0 0 1 3-3h11M9 8h6'), sit: svg('M12 7a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM12 9c-2 0-3 2-3 5l-5 3c3 2 13 2 16 0l-5-3c0-3-1-5-3-5z'), run: svg('M12 21a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM12 9v4l2.500 2M9.500 2h5'), sound: svg('M4 10v4h4l5 4V6L8 10zM16 9a4 4 0 0 1 0 6M18.500 6.500a8 8 0 0 1 0 11'), star2: svg('M12 4l2 5 5 .5-4 3.500 1.200 5L12 15.500 7.800 18 9 13 5 9.500l5-.5z'),
   sun: svg('M12 16.500a4.500 4.500 0 1 0 0-9 4.500 4.500 0 0 0 0 9zM12 2v2.500M12 19.500V22M2 12h2.500M19.500 12H22M5 5l1.700 1.700M17.300 17.300L19 19M5 19l1.700-1.700M17.300 6.700L19 5'), moon: svg('M20 14.500A8.500 8.500 0 1 1 9.500 4a7 7 0 0 0 10.500 10.500z'),
   chart: svg('M4 20h16M7 17v-5M12 17V7M17 17v-8'), arrow: svg('M5 12h13M13 6l6 6-6 6'), star: svg('M12 3.500l2.600 5.400 5.900.8-4.300 4.100 1 5.900L12 16.900l-5.200 2.800 1-5.900L3.500 9.700l5.900-.8z'),
   tick: svg('M5 12.5l4.5 4.5L19 7.5'), back: svg('M15 5l-7 7 7 7'), next: svg('M9 5l7 7-7 7'),
@@ -37,6 +38,9 @@ export const button = (label, action, { data = {}, cls = '', key = '', attrs = '
   `<button type="button" class="btn ${cls}" data-do="${action}" ${Object.entries(data).map(([k, v]) => `data-${k}="${esc(v)}"`).join(' ')} ${key ? `data-k="${esc(key)}"` : ''} ${attrs}>${label}</button>`;
 export const chips = (name, options, chosen, type = 'radio') => `<div class="chips">${Object.entries(options).map(([v, label]) =>
   `<label><input type="${type}" name="${name}" value="${esc(v)}" ${[chosen].flat().includes(v) ? 'checked' : ''}><span>${esc(label)}</span></label>`).join('')}</div>`;
+/** Previews keep their own colours, so every look can be compared before choosing. */
+const SWATCH = { basic: ['#fbeadb', '#f7b32b', '#1f1b33'], honey: ['#fff5d9', '#eeb422', '#4a3312'], ocean: ['#cfe4f0', '#5cb8e4', '#0f3a54'], rose: ['#fbe9e4', '#e8937c', '#4d2630'], sage: ['#eaf1e4', '#92c27d', '#24402f'], lavender: ['#f0ebfa', '#b69ee8', '#3a2c66'] };
+export const looks = (names, chosen) => `<fieldset data-setting="palette"><legend>Theme</legend><div class="looks">${Object.entries(names).map(([id, name]) => `<label><input type="radio" name="palette" value="${id}" ${id === chosen ? 'checked' : ''}><span style="--a:${SWATCH[id][0]};--b:${SWATCH[id][1]};--c:${SWATCH[id][2]}"><i></i>${name}</span></label>`).join('')}</div></fieldset>`;
 /** Recomputes only when an input changes. State is immutable, so comparing references is enough. */
 export function memo(fn) {
   let args = [], value;

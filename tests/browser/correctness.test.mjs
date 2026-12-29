@@ -72,6 +72,6 @@ check('B2: three years of history, and the model is trained only once a day', as
 check('a version 2 save opens, upgrades and keeps a safety copy', async ({ start }) => {
   const { bills, ...old } = JSON.parse(seed()), { billId, ...e } = expense('r', 90000, 'Rent', { category: 'Bills' });
   const raw = JSON.stringify({ ...old, version: 2, expenses: [{ ...e, recurring: true }] }), page = await start(raw, '#money');
-  const s = await page.saved(); assert.equal(s.version, 4); assert.equal(s.bills[0].name, 'Rent');
+  const s = await page.saved(); assert.equal(s.version, 5); assert.equal(s.bills[0].name, 'Rent');
   assert.ok(await page.run((r) => Object.keys(localStorage).some((k) => k.startsWith('kept-copy:') && localStorage.getItem(k) === r), raw));
 });

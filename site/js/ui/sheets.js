@@ -105,9 +105,9 @@ export function budgetSheet({ store, currency, undoable, show, locale }) {
   watchAmount(form, locale, show);
 }
 
-export function questSheet({ store, today, undoable }, { id } = {}) {
+export function questSheet({ store, today, undoable }, { id, name: wish = '' } = {}) {
   const old = store.state.quests.find((q) => q.id === id), type = old?.type ?? 'habit', days = old ? daysOn(old, today) : [1, 2, 3, 4, 5, 6, 7];
-  const form = openSheet(old ? 'Edit quest' : 'New quest', `${input('name', 'What will you do?', old?.name, 'maxlength="60"')}
+  const form = openSheet(old ? 'Edit quest' : 'New quest', `${input('name', 'What will you do?', old?.name ?? wish, 'maxlength="60"')}
     ${old ? '' : `<fieldset><legend>Type</legend>${chips('type', { habit: 'Habit', reading: 'Reading', meditation: 'Meditation', workout: 'Workout' }, type)}</fieldset>`}
     <div data-target>${input('target', type === 'count' ? `Daily goal (${esc(old.unit)})` : 'Minutes', old?.target ?? 10, 'inputmode="numeric"')}</div>
     <fieldset><legend>Days</legend><div class="chips days">${WEEKDAYS.map((d, i) => `<label><input type="checkbox" name="days" value="${i + 1}" ${days.includes(i + 1) ? 'checked' : ''}><span>${d}</span></label>`).join('')}</div></fieldset>
@@ -180,10 +180,10 @@ export function personSheet({ store, undoable }) {
   });
 }
 const lines = (text) => text.split('\n').map((x) => x.trim().slice(0, 100)).filter(Boolean);
-export function goalSheet({ store, today, undoable }, { id } = {}) {
+export function goalSheet({ store, today, undoable }, { id, name: wish = '' } = {}) {
   const old = store.state.goals.find((g) => g.id === id), focus = old?.focus ?? store.state.person.focus ?? 'mind';
   let typed = !!old;
-  const form = openSheet(old ? 'Edit goal' : 'New goal', `${input('name', 'What do you want to reach?', old?.name, 'maxlength="80" placeholder="Pass the DBMS exam"')}
+  const form = openSheet(old ? 'Edit goal' : 'New goal', `${input('name', 'What do you want to reach?', old?.name ?? wish, 'maxlength="80" placeholder="Pass the DBMS exam"')}
     <fieldset><legend>Part of life</legend>${chips('focus', PERSON.focus, focus)}</fieldset>
     ${input('due', 'By when? (optional)', old?.due, `type="date" min="${old?.start ?? today}"`)}
     ${input('minutes', 'Minutes at a time', old?.minutes ?? 20, 'inputmode="numeric"')}

@@ -23,7 +23,7 @@ export function demoState(today, currency) {
   const quest = (id, name, type, days, target = 10, reminder = null, unit = '') => ({ id, name, type, target, reminder, unit, archived: false, resumeDays: null, schedule: [{ from: start, days }] });
   let s = {
     ...emptyState(start, currency), demo: true,
-    settings: { currency, theme: 'system', budget: 900_000, chime: false, units: 'metric', dates: 'day' },
+    settings: { ...emptyState(today, currency).settings, budget: 900_000 },
     profile: { age: 21, height: 172, weight: 68, goal: 'muscle', experience: 'intermediate', injuries: ['knee'], place: 'home', equipment: ['chair', 'bench', 'dumbbells', 'band'], daysPerWeek: 3, history: 'regular', sessionMinutes: 45, caution: false },
     quests: [quest('demo-read', 'Read a book', 'reading', all, 20, '20:30'), quest('demo-meditate', 'Meditate', 'meditation', all, 10, '07:30'), quest('demo-train', 'Workout', 'workout', [1, 3, 5], 10, '18:00'),
       quest('demo-bed', 'In bed by 11', 'habit', all), quest('demo-sugar', 'No sugary drinks', 'habit', all), quest('demo-plan', 'Plan tomorrow', 'habit', [1, 2, 3, 4, 7]), quest('water', 'Drink water', 'count', all, 8, null, 'glasses')],

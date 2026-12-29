@@ -38,6 +38,8 @@ const STEPS = {
   },
   // Adds goals, MIND, RESET, observed days and times of day. sanitize() fills them in empty, and nothing old changes.
   3(old) { return { ...old, version: 4 }; },
+  // Adds themes, timed sessions, My Life, The Daily Code, sounds and receipts. The new number keeps older copies of the site from dropping them.
+  4(old) { return { ...old, version: 5 }; },
 };
 
 /** reason: 'newer' for data from a later version, 'space' when a safety copy doesn't fit, otherwise 'unreadable'. */
