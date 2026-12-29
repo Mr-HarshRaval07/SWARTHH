@@ -1,6 +1,6 @@
 # SWARTHH phase 1: implementation log
 
-Branch `phase-1-trust`. The state before any change is commit `dc03471`, tagged `phase1-baseline` (31 tests passing).
+The state before any change is the first commit (31 tests passing).
 "Before" results were measured on that commit. The one browser profile found held untouched demo data and was only read.
 
 ## Batch 1: data safety
