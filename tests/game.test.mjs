@@ -1,9 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ALL, TODAY, done, expense, quest, state } from './helpers.mjs';
+import { ALL, TODAY, bill, done, expense, quest, state } from './helpers.mjs';
 import { DAILY_MAX, RANKS, levelFor, rankFor, stats, totalXp, xpForLevel, xpOn } from '../site/js/domain/xpEngine.js';
 import { bossHp, bossView, plannedXp } from '../site/js/domain/bossEngine.js';
-import { budgetToday, burnRate, defaultCurrency, money, parseAmount, pendingBills, safeAllowance } from '../site/js/domain/budgetEngine.js';
+import { budgetToday, burnRate, defaultCurrency, money, parseAmount, safeAllowance } from '../site/js/domain/budgetEngine.js';
+import { pendingBills } from '../site/js/domain/bills.js';
 import { advance } from '../site/js/domain/game.js';
 import { addDays, addMonths, isDay, weekStart } from '../site/js/domain/dates.js';
 import { reschedule, setCompletion } from '../site/js/domain/quests.js';
@@ -82,13 +83,13 @@ test('Sunday budget XP can finish last week\'s boss on Monday', () => {
   assert.equal(totalXp(s), 150); assert.equal(advance(s, '2026-12-28'), s);
 });
 test('bills are set aside and never break one day\'s budget', () => {
-  const s = state({ settings: { currency: 'INR', budget: 100000 }, expenses: [expense('r', '2026-11-05', 38000, { recurring: true, note: 'Rent', category: 'Bills' })] });
+  const s = state({ settings: { currency: 'INR', budget: 100000 }, bills: [bill('rent', 5, 38000)], expenses: [expense('r', '2026-11-05', 38000, { billId: 'rent', note: 'Rent', category: 'Bills' })] });
   assert.equal(pendingBills(s, '2026-12')[0].day, '2026-12-05');
   assert.equal(safeAllowance(s, '2026-12-01'), 2000);
-  const paid = { ...s, expenses: [...s.expenses, expense('r2', '2026-12-05', 38000, { recurring: true, note: 'rent ', category: 'Bills' })] };
+  const paid = { ...s, expenses: [...s.expenses, expense('r2', '2026-12-05', 38000, { billId: 'rent', note: 'something else', category: 'Other' })] };
   assert.equal(pendingBills(paid, '2026-12').length, 0);
   assert.equal(safeAllowance(paid, '2026-12-01'), 2000); assert.equal(budgetToday(paid, '2026-12-05').spent, 0);
-  assert.equal(pendingBills({ ...s, expenses: [expense('r', '2026-01-31', 1, { recurring: true })] }, '2026-02')[0].day, '2026-02-28');
+  assert.equal(pendingBills({ ...s, bills: [bill('rent', 31, 1, { from: '2026-01' })], expenses: [] }, '2026-02')[0].day, '2026-02-28');
 });
 test('burn rate warns before the money runs out', () => {
   const s = (amount) => state({ settings: { currency: 'INR', budget: 310000 }, expenses: [expense('x', '2026-12-02', amount)] });

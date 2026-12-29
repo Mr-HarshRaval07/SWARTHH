@@ -9,7 +9,7 @@ export { emptyState, addDays };
 export const today = () => dayKey(new Date());
 const LONG_AGO = '2026-01-01', ALL = [1, 2, 3, 4, 5, 6, 7];
 export const habit = (id, name, extra = {}) => ({ id, name, type: 'habit', target: 10, archived: false, reminder: null, unit: '', schedule: [{ from: LONG_AGO, days: ALL }], ...extra });
-export const expense = (id, amount, note, extra = {}) => ({ id, amount, day: today(), createdDay: today(), note, category: 'Food', corrected: false, recurring: false, ...extra });
+export const expense = (id, amount, note, extra = {}) => ({ id, amount, day: today(), createdDay: today(), note, category: 'Food', corrected: false, billId: null, ...extra });
 export const seed = ({ settings, ...extra } = {}) => { const base = emptyState(today(), 'INR'); return JSON.stringify({ ...base, ...extra, settings: { ...base.settings, ...settings } }); };
 
 /** One browser per test file. Every test gets a separate user with separate storage, so they can run together. */

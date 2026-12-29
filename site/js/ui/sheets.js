@@ -1,4 +1,5 @@
-import { CATEGORIES, editable, parseAmount } from '../domain/budgetEngine.js';
+import { CATEGORIES, editable, readAmount } from '../domain/budgetEngine.js';
+import { billFrom, stopBill, unlink } from '../domain/bills.js';
 import { WEEKDAYS, isDay, monthOf } from '../domain/dates.js';
 import { suggestCategory } from '../domain/mlModels.js';
 import { daysOn, isTimed, reschedule } from '../domain/quests.js';
@@ -21,26 +22,39 @@ export const confirmSheet = (title, text, save, onYes) => openSheet(title, `<p>$
 const put = (list, item) => (list.some((x) => x.id === item.id) ? list.map((x) => (x.id === item.id ? item : x)) : [...list, item]);
 const input = (name, label, value = '', attrs = '') => `<label class="field"><span>${label}</span><input name="${name}" autocomplete="off" value="${esc(value ?? '')}" ${attrs}></label>`;
 
-export function expenseSheet({ store, today, currency, model, saved, undoable, show }, { id } = {}) {
+/** A box for money that always shows how the amount was understood before anything is saved. */
+const amountInput = (label, value) => `<div class="stack tight">${input('amount', label, value, 'class="amount num" inputmode="decimal" placeholder="0" autofocus')}<p class="small" data-reading aria-live="polite"></p></div>`;
+function watchAmount(form, locale, show) {
+  const update = () => { const { minor, unclear } = readAmount(form.elements.amount.value, locale), at = $('[data-reading]', form); at.className = unclear ? 'small over' : 'small muted'; at.textContent = minor ? `Will be saved as ${show(minor)}` : unclear ? "Not clear yet. Type it without a thousands separator." : ''; };
+  form.elements.amount.addEventListener('input', update); update();
+  return update;
+}
+const amountError = ({ unclear }, text) => (unclear ? `“${text}” could mean two amounts. Type it like 1250 or 1250.50.` : 'Enter an amount, like 120 or 49.50.');
+
+export function expenseSheet({ store, today, currency, model, saved, undoable, show, locale }, { id } = {}) {
   const { state } = store, old = state.expenses.find((e) => e.id === id);
-  const counts = new Map();
-  for (const e of state.expenses.slice(-60)) { const k = `${e.category}|${e.note}`; if (e.note && !e.recurring) counts.set(k, { e, n: (counts.get(k)?.n ?? 0) + 1 }); }
+  const bill = old?.billId ? state.bills.find((b) => b.id === old.billId) : null, counts = new Map();
+  for (const e of state.expenses.slice(-60)) { const k = `${e.category}|${e.note}`; if (e.note && !e.billId) counts.set(k, { e, n: (counts.get(k)?.n ?? 0) + 1 }); }
   const quick = old ? [] : [...counts.values()].filter((c) => c.n > 1).sort((a, b) => b.n - a.n).slice(0, 3).map((c) => c.e);
   let suggestion = null, touched = !!old;
-  const form = openSheet(old ? 'Edit expense' : 'New expense', `${input('amount', `Amount (${currency})`, old ? editable(old.amount) : '', 'class="amount num" inputmode="decimal" placeholder="0" autofocus')}
+  const form = openSheet(old ? 'Edit expense' : 'New expense', `${amountInput(`Amount (${currency})`, old ? editable(old.amount) : '')}
     ${quick.length ? `<div class="chips" aria-label="Frequent expenses">${quick.map((e, i) => `<button type="button" class="btn" data-quick="${i}">${esc(e.note)}</button>`).join('')}</div>` : ''}
     ${input('note', 'Note', old?.note, 'maxlength="80" placeholder="Lunch, bus ticket"')}
     <fieldset><legend>Category</legend>${chips('category', Object.fromEntries(CATEGORIES.map((c) => [c, c])), old?.category ?? 'Food')}<p class="small hint" id="hint" aria-live="polite"></p></fieldset>
     ${input('day', 'Date', old?.day ?? today, `type="date" max="${today}"`)}
-    <label class="check"><input type="checkbox" name="recurring" ${old?.recurring ? 'checked' : ''}><span>Repeats monthly<br><span class="muted small">For fixed bills. They are set aside from your daily allowance.</span></span></label>`, (data) => {
-    const amount = parseAmount(data.get('amount')), day = data.get('day'), category = data.get('category');
-    if (!amount) return 'Enter an amount, like 120 or 49.50.';
+    <label class="check"><input type="checkbox" name="monthly" ${old?.billId ? 'checked' : ''}><span>${bill ? `Payment for ${esc(bill.name)}` : 'Monthly bill'}<br><span class="muted small">${bill ? 'Changing this payment leaves the bill as it is. Edit the bill on the Money screen.' : 'It comes back every month and is set aside from your daily allowance.'}</span></span></label>`, (data) => {
+    const read = readAmount(data.get('amount'), locale), amount = read.minor, day = data.get('day'), category = data.get('category');
+    if (!amount) return amountError(read, data.get('amount'));
     if (!isDay(day) || day > today) return 'Choose today or an earlier date.';
     // Choosing something other than the suggestion is a correction, and teaches the model.
     const corrected = old ? old.corrected || category !== old.category : suggestion !== null && category !== suggestion;
     saved(monthOf(day));
-    const note = data.get('note').trim(), record = { id: old?.id ?? newId(), amount, category, note, day, createdDay: old?.createdDay ?? today, corrected, recurring: data.get('recurring') === 'on' };
-    undoable((s) => { const { [day]: _, ...noSpend } = s.noSpend; return { ...s, noSpend, expenses: put(s.expenses, record) }; }, `${old ? 'Expense changed' : 'Expense added'}: ${note || category}, ${show(amount)}`);
+    const note = data.get('note').trim(), record = { id: old?.id ?? newId(), amount, category, note, day, createdDay: old?.createdDay ?? today, corrected, billId: old?.billId ?? null }, monthly = data.get('monthly') === 'on';
+    undoable((s) => { const { [day]: _, ...noSpend } = s.noSpend; 
+      let next = { ...s, noSpend, expenses: put(s.expenses, record) };
+      if (monthly && !record.billId) { const made = billFrom(newId(), record); next = { ...next, bills: [...next.bills, made], expenses: put(next.expenses, { ...record, billId: made.id }) }; }
+      return monthly ? next : unlink(next, record.id);
+    }, `${old ? 'Expense changed' : 'Expense added'}: ${note || category}, ${show(amount)}`);
   }, { remove: old && 'Delete expense' });
   const suggest = () => {
     if (touched) return;
@@ -50,21 +64,43 @@ export function expenseSheet({ store, today, currency, model, saved, undoable, s
     $('#hint', form).innerHTML = s ? `${badge(s.status)} ${s.status === 'average' ? 'Your most common category.' : s.sure ? `Suggested ${s.category}. Tap another to correct it.` : 'Not sure about this one, so it is set to Other.'}`
       : model.status === 'insufficient' && form.elements.note.value ? `${badge('insufficient')} Suggestions start after ${model.need} expenses with notes. You have ${model.have}.` : '';
   };
+  const reading = watchAmount(form, locale, show);
   form.elements.note.oninput = suggest;
   form.addEventListener('change', (e) => { if (e.target.name === 'category') { touched = true; $('#hint', form).textContent = ''; } });
   form.addEventListener('click', (e) => {
     const pick = e.target.closest('[data-quick]');
-    if (pick) { const q = quick[pick.dataset.quick]; form.elements.note.value = q.note; form.elements.category.value = q.category; if (!form.elements.amount.value) form.elements.amount.value = editable(q.amount); touched = true; suggestion = null; $('#hint', form).textContent = ''; form.elements.amount.focus(); }
-    if (e.target.closest('[data-remove]')) { el.close(); undoable((s) => ({ ...s, expenses: s.expenses.filter((x) => x.id !== id) }), `Expense deleted: ${old.note || old.category}`); }
+    if (pick) { const q = quick[pick.dataset.quick]; form.elements.note.value = q.note; form.elements.category.value = q.category; if (!form.elements.amount.value) form.elements.amount.value = editable(q.amount); reading(); touched = true; suggestion = null; $('#hint', form).textContent = ''; form.elements.amount.focus(); }
+    if (e.target.closest('[data-remove]')) { el.close(); undoable((s) => { const free = unlink(s, id); return { ...free, expenses: free.expenses.filter((x) => x.id !== id) }; }, `Expense deleted: ${old.note || old.category}`); }
   });
 }
 
-export function budgetSheet({ store, currency, undoable }) {
-  openSheet('Monthly budget', `${input('amount', `Amount (${currency})`, editable(store.state.settings.budget), 'class="amount num" inputmode="decimal" autofocus')}<p class="muted">Include your fixed bills. Leave it empty for no budget.</p>`, (data) => {
-    const text = data.get('amount').trim(), budget = text ? parseAmount(text) : 0;
-    if (budget === null) return 'Enter an amount, like 10000.';
+export function billSheet({ store, today, currency, undoable, show, locale }, { id }) {
+  const old = store.state.bills.find((b) => b.id === id), month = monthOf(today);
+  if (!old) return;
+  const form = openSheet('Edit bill', `${amountInput(`Usual amount (${currency})`, editable(old.amount))}
+    ${input('name', 'Name', old.name, 'maxlength="80"')}
+    <fieldset><legend>Category</legend>${chips('category', Object.fromEntries(CATEGORIES.map((c) => [c, c])), old.category)}</fieldset>
+    ${input('due', 'Day of the month', old.day, 'inputmode="numeric"')}
+    <label class="check"><input type="checkbox" name="skip" ${old.skipped.includes(month) ? 'checked' : ''}><span>Skip this month<br><span class="muted small">Nothing is set aside now, and the bill returns next month.</span></span></label>
+    <p class="muted small">Payments you already logged stay as they are.</p>`, (data) => {
+    const read = readAmount(data.get('amount'), locale), name = data.get('name').trim(), day = Number(data.get('due'));
+    if (!read.minor) return amountError(read, data.get('amount'));
+    if (!name) return 'Give the bill a name.';
+    if (!(Number.isInteger(day) && day >= 1 && day <= 31)) return 'Enter a day from 1 to 31.';
+    const skipped = [...old.skipped.filter((m) => m !== month), ...(data.get('skip') === 'on' ? [month] : [])];
+    undoable((s) => ({ ...s, bills: put(s.bills, { ...old, amount: read.minor, name, category: data.get('category'), day, skipped }) }), `Bill changed: ${name}`);
+  }, { remove: 'Stop this bill' });
+  watchAmount(form, locale, show);
+  form.addEventListener('click', (e) => { if (e.target.closest('[data-remove]')) { el.close(); undoable((s) => stopBill(s, id, month), `Bill stopped: ${old.name}`); } });
+}
+
+export function budgetSheet({ store, currency, undoable, show, locale }) {
+  const form = openSheet('Monthly budget', `${amountInput(`Amount (${currency})`, editable(store.state.settings.budget))}<p class="muted">Include your fixed bills. Leave it empty for no budget.</p>`, (data) => {
+    const text = data.get('amount').trim(), read = text ? readAmount(text, locale) : { minor: 0 }, budget = read.minor;
+    if (budget === null) return amountError(read, text);
     undoable((s) => ({ ...s, settings: { ...s.settings, budget } }), 'Budget changed');
   });
+  watchAmount(form, locale, show);
 }
 
 export function questSheet({ store, today, undoable }, { id } = {}) {
@@ -98,7 +134,7 @@ export function profileSheet({ store, undoable }) {
     <div class="three">${input('age', 'Age', p.age, 'inputmode="numeric"')}${input('height', 'Height (cm)', p.height, 'inputmode="decimal"')}${input('weight', 'Weight (kg)', p.weight, 'inputmode="decimal"')}</div><p class="muted small">Age, height and weight are optional and stay on this device.</p>`, (data) => {
     const raw = Object.fromEntries(['goal', 'experience', 'place'].map((k) => [k, data.get(k)]));
     for (const k of ['age', 'height', 'weight']) {
-      const text = data.get(k).trim(), n = Number(text);
+      const text = data.get(k).trim(), n = Number(text.replace(',', '.'));
       if (text && !(n >= LIMITS[k][0] && n <= LIMITS[k][1])) return `Enter ${k === 'age' ? 'an age' : `a ${k}`} from ${LIMITS[k][0]} to ${LIMITS[k][1]}, or leave it empty.`;
       raw[k] = text ? n : null;
     }

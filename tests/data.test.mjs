@@ -74,8 +74,8 @@ test('.ics: weekly rule, alarm, escaping, CRLF and byte-safe folding', () => {
   assert.ok(folded.split('\r\n').every((l) => new TextEncoder().encode(l).length <= 75)); assert.equal(folded.replaceAll('\r\n ', ''), long);
 });
 test('CSV: quoting, order and formula safety', () => {
-  const rows = toCsv([expense('b', '2026-12-02', 12050, { note: 'Tea, "large"', recurring: true }), expense('a', '2026-12-01', 100, { note: '=HYPERLINK("x")' })], 'INR').split('\r\n');
-  assert.equal(rows[0], '\ufeffDate,Amount,Currency,Category,Note,Repeats monthly');
+  const rows = toCsv([expense('b', '2026-12-02', 12050, { note: 'Tea, "large"', billId: 'b' }), expense('a', '2026-12-01', 100, { note: '=HYPERLINK("x")' })], 'INR').split('\r\n');
+  assert.equal(rows[0], '\ufeffDate,Amount,Currency,Category,Note,Monthly bill');
   assert.equal(rows[1], '2026-12-01,1.00,INR,Food,"\'=HYPERLINK(""x"")",no'); assert.equal(rows[2], '2026-12-02,120.50,INR,Food,"Tea, ""large""",yes');
 });
 
@@ -88,7 +88,7 @@ test('demo data passes validation unchanged and repeats exactly', () => {
 });
 test('the first draft\'s data is upgraded without free XP', async () => {
   const { store } = await open(JSON.stringify({ habits: [{ id: 'h', name: 'Read', days: ALL, done: ['2026-12-29'] }], expenses: [{ id: 'e', amount: 500, category: 'Food', note: '', day: '2026-12-29' }], budget: 9000, currency: '$' }));
-  assert.equal(store.state.version, 2); assert.equal(store.state.settings.currency, 'USD'); assert.equal(store.state.quests[0].schedule[0].from, '2026-12-29'); assert.equal(store.state.expenses.length, 1);
+  assert.equal(store.state.version, 3); assert.equal(store.state.settings.currency, 'USD'); assert.equal(store.state.quests[0].schedule[0].from, '2026-12-29'); assert.equal(store.state.expenses.length, 1);
 });
 test('unreadable data stays where it is until the user chooses, and newer data is never overwritten', async () => {
   const broken = await open('{oops');
@@ -101,7 +101,7 @@ test('backups round-trip; bad files are refused and bad records dropped', async 
   await store.replace(demoState(TODAY, 'INR'));
   assert.deepEqual(store.parseBackup(store.exportJson()), store.state);
   for (const bad of ['nope', '[]', '{"a":1}', 'null', '{"version":99}']) assert.throws(() => store.parseBackup(bad), DataError, bad);
-  assert.equal(sanitize({ version: 2, quests: [null, { id: '__proto__', name: 'x', type: 'habit' }], expenses: [{ id: 'a', amount: -1, day: TODAY }] }, TODAY).expenses.length, 0);
+  assert.equal(sanitize({ version: 3, quests: [null, { id: '__proto__', name: 'x', type: 'habit' }], expenses: [{ id: 'a', amount: -1, day: TODAY }] }, TODAY).expenses.length, 0);
   assert.throws(() => migrate({ version: 1, habits: 'x' }, TODAY), DataError);
 });
 test('the cloud adapter is an honest stub', async () => { await assert.rejects(new FirestoreAdapter().load(), /not set up/); });

@@ -1,4 +1,5 @@
-import { addDays, addMonths, daysBetween, monthEnd, monthOf } from './dates.js';
+import { addDays, daysBetween, monthEnd, monthOf } from './dates.js';
+import { isBillPayment, pendingBills } from './bills.js';
 import { XP, payTo } from './xpEngine.js';
 
 export const CATEGORIES = ['Food', 'Transport', 'Bills', 'Shopping', 'Health', 'Study', 'Fun', 'Other'];
@@ -16,23 +17,13 @@ export const roughly = (minor) => Math.round(minor / 100) * 100;
 export const total = (expenses) => expenses.reduce((t, e) => t + e.amount, 0);
 export const inMonth = (state, month) => state.expenses.filter((e) => monthOf(e.day) === month);
 
-const billKey = (e) => `${e.category}|${e.note.trim().toLowerCase()}`;
-/** Monthly bills logged last month but not yet this month. Turning off "repeats monthly" on the latest one stops it. */
-export function pendingBills(state, month) {
-  const paid = new Set(inMonth(state, month).map(billKey)), latest = new Map();
-  for (const e of inMonth(state, addMonths(month, -1)).sort((x, y) => (x.day < y.day ? -1 : 1))) latest.set(billKey(e), e);
-  const last = Number(monthEnd(month).slice(8));
-  return [...latest.values()].filter((e) => e.recurring && !paid.has(billKey(e)))
-    .map((e) => ({ note: e.note, category: e.category, amount: e.amount, day: `${month}-${String(Math.min(Number(e.day.slice(8)), last)).padStart(2, '0')}` }));
-}
-
 /**
  * Bills are set aside for the whole month, paid or not, so paying rent never makes that one day look like a failure.
  * Everything else is day-to-day spending.
  */
 export function monthPlan(state, month) {
-  const items = inMonth(state, month), daily = items.filter((e) => !e.recurring);
-  const paid = total(items.filter((e) => e.recurring)), pending = total(pendingBills(state, month));
+  const items = inMonth(state, month), daily = items.filter((e) => !isBillPayment(e));
+  const paid = total(items.filter(isBillPayment)), pending = total(pendingBills(state, month));
   return { budget: state.settings.budget, paid, pending, daily, forDaily: state.settings.budget - paid - pending };
 }
 /** Day-to-day money left at the start of a day, shared equally by the days left in the month, that day included. */
@@ -41,7 +32,7 @@ export function safeAllowance(state, day) {
   return Math.max(0, Math.floor((plan.forDaily - before) / (daysBetween(day, monthEnd(monthOf(day))) + 1)));
 }
 export function budgetToday(state, day) {
-  const allowance = safeAllowance(state, day), spent = total(state.expenses.filter((e) => e.day === day && !e.recurring));
+  const allowance = safeAllowance(state, day), spent = total(state.expenses.filter((e) => e.day === day && !isBillPayment(e)));
   return { set: state.settings.budget > 0, allowance, spent, left: allowance - spent, tracked: isTracked(state, day) };
 }
 /** Compares this month's daily pace with what the budget can carry. */
@@ -82,16 +73,32 @@ export function settleBudgetDays(state, today) {
   return next;
 }
 
-/** "1,250.5" becomes 125050. Null unless it is a plain positive amount. */
-export function parseAmount(text) {
-  const clean = String(text).trim().replaceAll(',', '');
-  if (!/^(\d{1,10}(\.\d{0,2})?|\.\d{1,2})$/.test(clean)) return null;
-  const [whole, part = ''] = clean.split('.');
-  return Number(whole || 0) * 100 + Number(part.padEnd(2, '0')) || null;
+/** Rupees always group as lakh and crore, whatever language the browser uses. Typing and display follow the same rule. */
+export const amountLocale = (currency, language) => (currency === 'INR' ? 'en-IN' : language);
+const GROUPED = /^[1-9]\d{0,2}(,\d{3})+$|^[1-9]\d?(,\d{2})*,\d{3}$/;
+/**
+ * Reads a typed amount into hundredths: { minor } when it is certain, { unclear: true } when it could mean two things.
+ * With both signs, the last one is the decimal sign. One sign before 1 or 2 digits is a decimal sign.
+ * One sign before 3 digits is only read as thousands when that is how this locale writes them.
+ */
+export function readAmount(text, locale = 'en-IN') {
+  const clean = String(text).replace(/[\s\u00a0\u202f]/g, '').replace(/^[₹$€£]|[₹$€£]$/g, '');
+  const minor = (whole, part = '') => { const n = Number(whole || 0) * 100 + Number(part.padEnd(2, '0')); return whole.length <= 10 && n > 0 ? { minor: n } : { minor: null }; };
+  if (!/^[\d.,]*\d[\d.,]*$/.test(clean)) return { minor: null };
+  const last = Math.max(clean.lastIndexOf('.'), clean.lastIndexOf(','));
+  if (last < 0) return minor(clean);
+  const sign = clean[last], other = sign === ',' ? '.' : ',', whole = clean.slice(0, last), part = clean.slice(last + 1);
+  const thousands = (s, by) => GROUPED.test(by === ',' ? s : s.replaceAll('.', 'x').replaceAll(',', '.').replaceAll('x', ','));
+  if (whole.includes(other)) return part.length <= 2 && !whole.includes(sign) && thousands(whole, other) ? minor(whole.replaceAll(other, ''), part) : { minor: null, unclear: true };
+  if (whole.includes(sign)) return thousands(clean, sign) ? minor(clean.replaceAll(sign, '')) : { minor: null, unclear: true };
+  if (part.length <= 2) return minor(whole, part);
+  const groups = new Intl.NumberFormat(locale, { useGrouping: true }).formatToParts(1234567).find((p) => p.type === 'group')?.value;
+  return part.length === 3 && groups === sign && thousands(clean, sign) ? minor(whole + part) : { minor: null, unclear: true };
 }
+export const parseAmount = (text, locale) => readAmount(text, locale).minor;
 export function money(minor, currency, locale) {
   const digits = minor % 100 ? 2 : 0;
-  // Rupees always group as lakh and crore, whatever language the browser uses.
-  return new Intl.NumberFormat(currency === 'INR' ? 'en-IN' : locale, { style: 'currency', currency, minimumFractionDigits: digits, maximumFractionDigits: digits }).format(minor / 100);
+  return new Intl.NumberFormat(amountLocale(currency, locale), { style: 'currency', currency, minimumFractionDigits: digits, maximumFractionDigits: digits }).format(minor / 100);
 }
+/** An amount to edit, in plain digits that readAmount reads back the same in every locale. */
 export const editable = (minor) => (minor ? (minor / 100).toFixed(minor % 100 ? 2 : 0) : '');

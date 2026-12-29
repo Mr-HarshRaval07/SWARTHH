@@ -1,9 +1,10 @@
 import { EXERCISES, exercise } from './data/exercises.js';
 import { demoState } from './data/demo.js';
-import { defaultCurrency, money, pendingBills } from './domain/budgetEngine.js';
+import { amountLocale, defaultCurrency, money } from './domain/budgetEngine.js';
+import { pendingBills } from './domain/bills.js';
 import { addMonths, dayKey, monthOf } from './domain/dates.js';
 import { toCsv, toIcs } from './domain/exporters.js';
-import { categoryModel, forecastMonth, habitsAtRisk, unusualExpenses } from './domain/mlModels.js';
+import { categoryModel, forecastMonth, risksToday, trainHabits, unusualExpenses } from './domain/mlModels.js';
 import { addCount, isDone, isDue, reschedule, setCompletion } from './domain/quests.js';
 import { waiting } from './domain/reminders.js';
 import { streaks } from './domain/streakEngine.js';
@@ -21,15 +22,16 @@ import { celebrate, enter, floatXp, hitBoss, pop, settle, snapshot } from './ui/
 import { moneyScreen } from './ui/money.js';
 import { profileScreen } from './ui/profile.js';
 import { questsScreen } from './ui/quests.js';
-import { NUTRITION, budgetSheet, confirmSheet, expenseSheet, nutritionSheet, profileSheet, questSheet } from './ui/sheets.js';
+import { NUTRITION, billSheet, budgetSheet, confirmSheet, expenseSheet, nutritionSheet, profileSheet, questSheet } from './ui/sheets.js';
 import { todayScreen } from './ui/today.js';
 import { trainScreen } from './ui/train.js';
 
 const today = () => dayKey(new Date());
 const homeCurrency = defaultCurrency(navigator.language, Intl.DateTimeFormat().resolvedOptions().timeZone);
 /** Storage can be switched off completely in some browsers, and even reading it then throws. */
-function safeStorage() { try { return globalThis.localStorage; } catch { const fail = () => { throw new Error('Storage is blocked'); }; return { getItem: () => null, setItem: fail, removeItem() {} }; } }
-const store = createStore({ adapter: new LocalStorageAdapter(safeStorage()), today, firstState: (day) => demoState(day, homeCurrency) });
+function safeStorage() { try { return globalThis.localStorage; } catch { const fail = () => { throw new Error('Storage is blocked'); }; return { length: 0, key: () => null, getItem: () => null, setItem: fail, removeItem() {} }; } }
+const storage = safeStorage();
+const store = createStore({ adapter: new LocalStorageAdapter(storage), today, firstState: (day) => demoState(day, homeCurrency) });
 
 const SCREENS = { today: ['Today', todayScreen], train: ['Train', trainScreen], quests: ['Quests', questsScreen], money: ['Money', moneyScreen], profile: ['Profile', profileScreen] };
 const main = $('#main'), toast = $('#toast');
@@ -39,9 +41,22 @@ const minutesNow = () => new Date().getHours() * 60 + new Date().getMinutes();
 
 // Streaks and models depend on few fields, so ticking a habit doesn't retrain the expense models.
 const getStreaks = memo((quests, completions, day) => streaks({ quests, completions }, day));
-const getRisk = memo((quests, completions, day) => habitsAtRisk({ quests, completions }, day));
+/** Learned at most once a day and kept outside the main data, so opening the page again doesn't train again. */
+const TRAINED = 'kept-trained';
+let trained = null;
+function trainedFor(day) {
+  if (trained?.day === day) return trained;
+  try { trained = JSON.parse(storage.getItem(TRAINED)); } catch { trained = null; }
+  if (trained?.day !== day || !trained.status) {
+    trained = trainHabits(store.state, day);
+    try { storage.setItem(TRAINED, JSON.stringify(trained)); } catch { /* it is only a cache */ }
+  }
+  return trained;
+}
+function forgetTraining() { trained = null; try { storage.removeItem(TRAINED); } catch { /* nothing to forget */ } }
+const getRisk = memo((quests, completions, day) => { const t = trainedFor(day); return { ...t, risks: risksToday(t, { quests, completions }, day) }; });
 const getModel = memo(categoryModel), getUnusual = memo(unusualExpenses);
-const getForecast = memo((expenses, budget, day) => forecastMonth({ expenses, settings: { budget } }, day));
+const getForecast = memo((expenses, bills, budget, day) => forecastMonth({ expenses, bills, settings: { budget } }, day));
 
 function context() {
   const { state } = store, day = today();
@@ -50,7 +65,7 @@ function context() {
     cash: (n) => esc(money(n, state.settings.currency, navigator.language)),
     get streaks() { return getStreaks(state.quests, state.completions, day); },
     get risk() { return getRisk(state.quests, state.completions, day); },
-    get forecast() { return getForecast(state.expenses, state.settings.budget, day); },
+    get forecast() { return getForecast(state.expenses, state.bills, state.settings.budget, day); },
     get unusual() { return getUnusual(state.expenses); },
     get storageSize() { return `${Math.ceil((store.original()?.length ?? 0) / 1024)} KB`; },
     get copies() { return copiesCard(store.copies()); },
@@ -98,6 +113,7 @@ function undoable(change, message) { const entry = store.act(change, message); i
 function undo(entry) { say(store.undo(entry) ?? `Undone: ${entry.label}`); }
 /** Big swaps can't be undone piece by piece, so they keep a safety copy instead. */
 function swap(next, reason, message) {
+  forgetTraining();
   try { quietly(() => store.replace(next, reason)); say(message); return true; } catch (error) { say(error.message); return false; }
 }
 let audio;
@@ -128,10 +144,10 @@ async function saveOriginal() {
   });
 }
 let originalSaved = false;
-function recover(next, message) { try { quietly(() => store.recover(next, { originalSaved })); say(message); location.hash = 'today'; } catch (error) { say(error.message); } }
+function recover(next, message) { try { quietly(() => store.recover(next, { originalSaved })); say(message); forgetTraining(); location.hash = 'today'; } catch (error) { say(error.message); } }
 
 // ---- Actions ----
-const sheetContext = () => ({ store, today: today(), currency: store.state.settings.currency, model: getModel(store.state.expenses), undoable, show: (n) => money(n, store.state.settings.currency, navigator.language), saved: (m) => { month = m; } });
+const sheetContext = () => ({ store, today: today(), currency: store.state.settings.currency, model: getModel(store.state.expenses), undoable, locale: amountLocale(store.state.settings.currency, navigator.language), show: (n) => money(n, store.state.settings.currency, navigator.language), saved: (m) => { month = m; } });
 const quest = (id) => store.state.quests.find((q) => q.id === id);
 const ALL = [1, 2, 3, 4, 5, 6, 7];
 const actions = {
@@ -164,7 +180,7 @@ const actions = {
     const chosen = id ? [quest(id)] : store.state.quests.filter((q) => !q.archived && q.reminder);
     saveFile('swarthh-quests.ics', toIcs(chosen, today()), 'text/calendar'); say('Open the calendar file to add the alarms.');
   },
-  startWorkout() { const day = today(); store.update((s) => { const { title, plan } = nextWorkout(EXERCISES, s.profile, s.workoutLogs.length); return { ...s, workout: { day, title, plan, sets: [] } }; }); scrollTo(0, 0); },
+  startWorkout() { const day = today(); store.update((s) => { const { title, plan } = nextWorkout(EXERCISES, s.profile, s.workoutLogs.length); return { ...s, workout: { day, title, plan, sets: [], swaps: [] } }; }); scrollTo(0, 0); },
   undoSet({ id }) { store.update((s) => { const i = s.workout.sets.findLastIndex((x) => x.exerciseId === id); return { ...s, workout: { ...s.workout, sets: s.workout.sets.toSpliced(i, 1) } }; }); },
   finishWorkout() {
     const day = today();
@@ -176,10 +192,11 @@ const actions = {
   },
   discardWorkout() { rest = null; undoable((s) => ({ ...s, workout: null }), 'Workout discarded'); },
   month({ by }) { month = addMonths(month, Number(by)); render(); },
-  payBill({ index }) {
-    const day = today(), bill = pendingBills(store.state, monthOf(day))[index];
-    undoable((s) => ({ ...s, expenses: [...s.expenses, { id: newId(), amount: bill.amount, category: bill.category, note: bill.note, day, createdDay: day, corrected: false, recurring: true }] }), `${bill.note || bill.category} logged`);
+  payBill({ id }) {
+    const day = today(), bill = pendingBills(store.state, monthOf(day)).find((b) => b.billId === id);
+    if (bill) undoable((s) => ({ ...s, expenses: [...s.expenses, { id: newId(), amount: bill.amount, category: bill.category, note: bill.note, day, createdDay: day, corrected: false, billId: id }] }), `Bill paid: ${bill.note}, ${money(bill.amount, store.state.settings.currency, navigator.language)}`);
   },
+  bill: (data) => billSheet(sheetContext(), data),
   csv() { saveFile(`swarthh-expenses-${today()}.csv`, toCsv(store.state.expenses, store.state.settings.currency), 'text/csv'); },
   backup() { saveFile(`swarthh-backup-${today()}.json`, store.exportJson(), 'application/json'); },
   expense: (data) => expenseSheet(sheetContext(), data), budget: () => budgetSheet(sheetContext()), quest: (data) => questSheet(sheetContext(), data),
@@ -195,7 +212,7 @@ let touched = null;
 main.addEventListener('click', (e) => { const target = e.target.closest('[data-do]'); if (!target) return; const box = target.getBoundingClientRect(); touched = { x: box.left + Math.min(box.width / 2, 120), y: box.top, key: target.dataset.k, at: Date.now() }; actions[target.dataset.do]({ ...target.dataset }); });
 main.addEventListener('submit', (e) => {
   e.preventDefault();
-  const x = exercise(e.target.dataset.log), data = new FormData(e.target), reps = Number(data.get('reps')), text = (data.get('weight') ?? '').trim(), weight = Number(text || 0);
+  const x = exercise(e.target.dataset.log), data = new FormData(e.target), reps = Number(data.get('reps')), text = (data.get('weight') ?? '').trim(), weight = Number(text.replace(',', '.') || 0);
   if (!Number.isInteger(reps) || reps < 1 || reps > 999) return say(x.hold ? 'Enter the seconds you held.' : 'Enter how many reps you did.');
   if (!(weight >= 0 && weight <= 999)) return say('Enter the weight in kg, like 12.5.');
   const planned = store.state.workout.plan.find((p) => p.exerciseId === x.id);

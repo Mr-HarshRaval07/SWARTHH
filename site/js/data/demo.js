@@ -30,8 +30,9 @@ export function demoState(today, currency) {
   };
   // Weekends are weaker, which gives the habit model a real pattern to find.
   const keeps = { 'demo-read': [0.93, 0.6], 'demo-meditate': [0.88, 0.45], 'demo-train': [0.88, 0.88], 'demo-bed': [0.85, 0.12], 'demo-sugar': [0.92, 0.7], 'demo-plan': [0.92, 0.5], water: [0.8, 0.55] };
+  s.bills = [{ id: 'demo-bill', name: 'Mobile recharge', category: 'Bills', amount: 30000, day: 3, from: start.slice(0, 7), until: null, skipped: [] }];
   let n = 0;
-  const spend = (day, category, note, units, recurring = false) => { s = { ...s, expenses: [...s.expenses, { id: `demo-x${n++}`, amount: Math.max(10, Math.round(units / 5) * 5) * 100, category, note, day, createdDay: day, corrected: false, recurring }] }; };
+  const spend = (day, category, note, units, billId = null) => { s = { ...s, expenses: [...s.expenses, { id: `demo-x${n++}`, amount: Math.max(10, Math.round(units / 5) * 5) * 100, category, note, day, createdDay: day, corrected: false, billId }] }; };
   for (let day = start; day <= today; day = addDays(day, 1)) {
     const weekend = weekday(day) >= 6, isToday = day === today;
     for (const q of s.quests) {
@@ -46,7 +47,7 @@ export function demoState(today, currency) {
       }
     }
     if (!isToday && rand() < 0.4) s = { ...s, surprises: { ...s.surprises, [day]: true } };
-    if (Number(day.slice(8)) === 3) spend(day, 'Bills', 'Mobile recharge', 300, true);
+    if (Number(day.slice(8)) === 3) spend(day, 'Bills', 'Mobile recharge', 300, 'demo-bill');
     for (const [category, notes, usual, chance] of SPENDING) if (rand() < chance * (isToday ? 0.7 : 1)) {
       spend(day, category, notes[Math.floor(rand() * notes.length)], usual * (0.7 + rand() * 0.7) * (weekend && category === 'Food' ? 2 : 1));
     }

@@ -1,3 +1,5 @@
+import { isDay } from '../domain/dates.js';
+import { billsFromMarks } from '../domain/bills.js';
 import { emptyState, VERSION } from './schema.js';
 
 const SYMBOLS = { '₹': 'INR', $: 'USD', '€': 'EUR', '£': 'GBP' };
@@ -5,7 +7,7 @@ const SYMBOLS = { '₹': 'INR', $: 'USD', '€': 'EUR', '£': 'GBP' };
 const STEPS = {
   // The first draft had habits, expenses and focus sessions, and no version number. Its history earns no XP.
   1(old, today) {
-    const next = emptyState(today, SYMBOLS[old.currency] ?? 'INR');
+    const next = { ...emptyState(today, SYMBOLS[old.currency] ?? 'INR'), version: 2 };
     next.settings.budget = old.budget ?? 0;
     next.expenses = old.expenses.map((e) => ({ ...e, createdDay: e.day, corrected: false, recurring: false }));
     for (const h of old.habits) {
@@ -14,6 +16,11 @@ const STEPS = {
       next.completions[h.id] = Object.fromEntries((h.done ?? []).map((d) => [d, { done: true }]));
     }
     return next;
+  },
+  // Monthly bills were marks on expenses. They become records of their own.
+  2(old, today) {
+    const usable = (Array.isArray(old.expenses) ? old.expenses : []).filter((e) => e && isDay(e.day) && typeof (e.note ?? '') === 'string');
+    return { ...old, version: 3, ...billsFromMarks(usable, today) };
   },
 };
 

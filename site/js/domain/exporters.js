@@ -40,6 +40,6 @@ const cell = (value) => {
 /** Oldest first. Starts with a byte-order mark so Excel reads every language correctly. */
 export function toCsv(expenses, currency) {
   const rows = [...expenses].sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0))
-    .map((e) => [e.day, (e.amount / 100).toFixed(2), currency, e.category, e.note, e.recurring ? 'yes' : 'no']);
-  return '\ufeff' + [['Date', 'Amount', 'Currency', 'Category', 'Note', 'Repeats monthly'], ...rows].map((r) => r.map(cell).join(',')).join('\r\n') + '\r\n';
+    .map((e) => [e.day, (e.amount / 100).toFixed(2), currency, e.category, e.note, e.billId ? 'yes' : 'no']);
+  return '\ufeff' + [['Date', 'Amount', 'Currency', 'Category', 'Note', 'Monthly bill'], ...rows].map((r) => r.map(cell).join(',')).join('\r\n') + '\r\n';
 }

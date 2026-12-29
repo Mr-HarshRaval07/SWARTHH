@@ -10,8 +10,11 @@
 import { addDays, daysBetween, monthEnd, monthOf, weekday } from './dates.js';
 import { createdDay, isDone, isDue } from './quests.js';
 import { monthPlan, roughly, total } from './budgetEngine.js';
+import { isBillPayment } from './bills.js';
 
 export const MIN = { expenses: 30, categoryExpenses: 8, spendDays: 21, averageDays: 7, habitDays: 21, habitSamples: 30 };
+/** Recent behaviour predicts better than old behaviour, and training time stays the same however long the history is. */
+export const WINDOW = 120;
 export const CONFIDENCE = 0.6;
 const mean = (xs) => xs.reduce((a, b) => a + b, 0) / xs.length;
 const median = (xs) => { const s = [...xs].sort((a, b) => a - b), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
@@ -92,8 +95,9 @@ const sumDays = (w, days) => days.reduce((t, day) => t + Math.max(0, dot(w, spen
 export function forecastMonth(state, today) {
   // Bills are known amounts, so only day-to-day spending is predicted.
   const plan = monthPlan(state, monthOf(today)), spent = plan.paid + plan.pending + total(plan.daily);
-  const daily = state.expenses.filter((e) => !e.recurring);
-  const first = daily.map((e) => e.day).sort()[0];
+  const daily = state.expenses.filter((e) => !isBillPayment(e));
+  const oldest = addDays(today, -WINDOW), earliest = daily.reduce((d, e) => (e.day < d ? e.day : d), today);
+  const first = daily.length ? (earliest < oldest ? oldest : earliest) : null;
   const count = first && first < today ? daysBetween(first, today) : 0;
   if (count < MIN.averageDays) return { status: 'insufficient', have: count, need: MIN.averageDays, spent };
   const totals = new Map();
@@ -118,12 +122,19 @@ export function forecastMonth(state, today) {
 
 // ---- Unusual expenses: median and MAD per category ----
 
+/** Where a value belongs in a sorted list. */
+function place(sorted, value) { let low = 0, high = sorted.length; while (low < high) { const m = (low + high) >> 1; if (sorted[m] < value) low = m + 1; else high = m; } return low; }
+/** Median of a sorted list, optionally as if one position were missing. */
+function middle(sorted, without = Infinity) {
+  const n = sorted.length - (without === Infinity ? 0 : 1), at = (i) => sorted[i >= without ? i + 1 : i], m = n >> 1;
+  return n % 2 ? at(m) : (at(m - 1) + at(m)) / 2;
+}
 /**
  * There are no "this was unusual" labels to score against, so the gate tests what the rule rests on:
  * does the median describe the next amount better than the mean? If not, a labelled rule of 3x the average is used.
  */
 export function unusualExpenses(allExpenses) {
-  const expenses = allExpenses.filter((e) => !e.recurring);
+  const expenses = allExpenses.filter((e) => !isBillPayment(e));
   if (expenses.length < MIN.expenses) return { status: 'insufficient', have: expenses.length, need: MIN.expenses, flags: new Map() };
   const groups = new Map();
   for (const e of [...expenses].sort(byDay)) groups.set(e.category, [...(groups.get(e.category) ?? []), e]);
@@ -131,37 +142,48 @@ export function unusualExpenses(allExpenses) {
   let med = 0, avg = 0;
   for (const g of usable) {
     const amounts = g.map((e) => e.amount), scale = median(amounts);
-    for (let i = 5; i < amounts.length; i++) {
-      med += Math.abs(median(amounts.slice(0, i)) - amounts[i]) / scale;
-      avg += Math.abs(mean(amounts.slice(0, i)) - amounts[i]) / scale;
-    }
+    const sorted = [];
+    let sum = 0;
+    amounts.forEach((amount, i) => {
+      if (i >= 5) { med += Math.abs(middle(sorted) - amount) / scale; avg += Math.abs(sum / i - amount) / scale; }
+      sorted.splice(place(sorted, amount), 0, amount); sum += amount;
+    });
   }
   const status = usable.length && med < avg ? 'model' : 'average';
   const flags = new Map();
-  for (const g of usable) for (const e of g) {
-    const others = g.filter((x) => x !== e).map((x) => x.amount);
-    const usual = status === 'model' ? median(others) : mean(others);
-    // The floor stops identical amounts, such as a fixed bus fare, from flagging tiny changes.
-    const spread = Math.max(median(others.map((a) => Math.abs(a - usual))), usual * 0.1);
-    const odd = status === 'model' ? (0.6745 * (e.amount - usual)) / spread > 3.5 && e.amount > usual * 1.5 : e.amount > usual * 3;
-    if (odd) flags.set(e.id, { usual: roughly(usual) });
+  for (const g of usable) {
+    const sorted = g.map((x) => x.amount).sort((a, b) => a - b), sum = total(g), distances = new Map();
+    for (const e of g) {
+      // Everything is compared with the other expenses, so one large amount can't hide itself.
+      const usual = status === 'model' ? middle(sorted, place(sorted, e.amount)) : (sum - e.amount) / (g.length - 1);
+      let odd = e.amount > usual * 3;
+      if (status === 'model') {
+        // Leaving one out only gives a few different medians, so each list of distances is sorted once.
+        if (!distances.has(usual)) distances.set(usual, sorted.map((a) => Math.abs(a - usual)).sort((a, b) => a - b));
+        const far = distances.get(usual);
+        // The floor stops identical amounts, such as a fixed bus fare, from flagging tiny changes.
+        const spread = Math.max(middle(far, place(far, Math.abs(e.amount - usual))), usual * 0.1);
+        odd = (0.6745 * (e.amount - usual)) / spread > 3.5 && e.amount > usual * 1.5;
+      }
+      if (odd) flags.set(e.id, { usual: roughly(usual) });
+    }
   }
   return { status, flags };
 }
 
 // ---- Habits at risk: logistic regression ----
 
-/** One row per scheduled past day, described only by what was known before that day. */
-function habitRows(quest, state, end) {
-  const rows = [], history = [];
-  let run = 0;
-  for (let day = createdDay(quest); day <= end; day = addDays(day, 1)) {
+/** One row per scheduled day from 'start', described only by what was known before that day. */
+function habitRows(quest, state, start, end) {
+  const rows = [], recent = [], seen = Array(8).fill(0), kept = Array(8).fill(0);
+  const rate = (done, all) => (done + 1) / (all + 2);
+  let run = 0, all = 0, good = 0;
+  for (let day = createdDay(quest) > start ? createdDay(quest) : start; day <= end; day = addDays(day, 1)) {
     if (!isDue(quest, day)) continue;
-    const recent = history.slice(-7), same = history.filter((h) => weekday(h.day) === weekday(day));
-    const rate = (xs) => (xs.filter((h) => h.done).length + 1) / (xs.length + 2);
-    const done = isDone(state, quest.id, day);
-    if (history.length >= 3) rows.push({ day, missed: done ? 0 : 1, usual: 1 - rate(history), x: [1, rate(recent), rate(same), Math.min(run, 14) / 14, weekday(day) >= 6 ? 1 : 0] });
-    history.push({ day, done });
+    const done = isDone(state, quest.id, day), w = weekday(day);
+    if (all >= 3) rows.push({ day, missed: done ? 0 : 1, usual: 1 - rate(good, all), x: [1, rate(recent.filter(Boolean).length, recent.length), rate(kept[w], seen[w]), Math.min(run, 14) / 14, w >= 6 ? 1 : 0] });
+    all++; seen[w]++; if (done) { good++; kept[w]++; }
+    recent.push(done); if (recent.length > 7) recent.shift();
     run = done ? run + 1 : 0;
   }
   return rows;
@@ -177,11 +199,15 @@ export function trainLogistic(rows, steps = 400, rate = 0.8, decay = 0.002) {
   return w;
 }
 const brier = (rows, guess) => mean(rows.map((r) => (guess(r) - r.missed) ** 2));
-export function habitsAtRisk(state, today) {
-  const active = state.quests.filter((q) => !q.archived), yesterday = addDays(today, -1);
-  const rows = active.flatMap((q) => habitRows(q, state, yesterday)).sort(byDay);
+/**
+ * The slow part: learns from the last 120 days up to yesterday. What happens today can't change it,
+ * so once a day is enough. The result is plain JSON and can be stored.
+ */
+export function trainHabits(state, today) {
+  const yesterday = addDays(today, -1), start = addDays(today, -WINDOW);
+  const rows = state.quests.filter((q) => !q.archived).flatMap((q) => habitRows(q, state, start, yesterday)).sort(byDay);
   const span = rows.length ? daysBetween(rows[0].day, today) : 0, misses = rows.filter((r) => r.missed).length;
-  if (span < MIN.habitDays || rows.length < MIN.habitSamples) return { status: 'insufficient', have: span, need: MIN.habitDays, risks: [] };
+  if (span < MIN.habitDays || rows.length < MIN.habitSamples) return { day: today, status: 'insufficient', have: span, need: MIN.habitDays };
   const cutDay = rows[Math.floor(rows.length * 0.7)].day, past = rows.filter((r) => r.day < cutDay), later = rows.filter((r) => r.day >= cutDay);
   const varied = (rs) => rs.filter((r) => r.missed).length >= 3 && rs.filter((r) => !r.missed).length >= 3;
   let status = 'average', improvement = 0;
@@ -190,12 +216,16 @@ export function habitsAtRisk(state, today) {
     improvement = simple ? 1 - model / simple : 0;
     if (model < simple) status = 'model';
   }
-  const w = status === 'model' ? trainLogistic(rows) : null;
-  const risks = active.filter((q) => isDue(q, today) && !isDone(state, q.id, today)).flatMap((q) => {
-    const row = habitRows(q, state, today).at(-1);
-    if (!row || row.day !== today) return [];
-    const chance = w ? sigmoid(dot(w, row.x)) : row.usual;
+  return { day: today, status, improvement, samples: rows.length, weights: status === 'model' ? trainLogistic(rows) : null };
+}
+/** The quick part: applies what was learned to the quests still open today. */
+export function risksToday(trained, state, today) {
+  if (trained.status === 'insufficient') return [];
+  return state.quests.filter((q) => !q.archived && isDue(q, today) && !isDone(state, q.id, today)).flatMap((q) => {
+    const row = habitRows(q, state, addDays(today, -WINDOW), today).at(-1);
+    if (row?.day !== today) return [];
+    const chance = trained.weights ? sigmoid(dot(trained.weights, row.x)) : row.usual;
     return chance >= 0.5 ? [{ questId: q.id, chance }] : [];
   });
-  return { status, improvement, risks, samples: rows.length };
 }
+export function habitsAtRisk(state, today) { const trained = trainHabits(state, today); return { ...trained, risks: risksToday(trained, state, today) }; }

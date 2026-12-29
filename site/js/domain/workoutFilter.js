@@ -45,6 +45,26 @@ export function nextWorkout(catalog, profile, finished) {
   }
   return { title: day.title, plan, missing: [...new Set(missing)] };
 }
+
+/**
+ * Takes exercises that load a newly reported painful area out of a workout that is already open.
+ * Each is swapped for one with the same movement when the catalog has one. Sets already done stay recorded.
+ */
+export function recheckWorkout(workout, catalog, profile) {
+  if (!workout || !profile?.injuries.length) return workout;
+  const find = (id) => catalog.find((x) => x.id === id), hits = (id) => (find(id)?.stresses ?? []).filter((j) => profile.injuries.includes(j));
+  if (!workout.plan.some((p) => hits(p.exerciseId).length)) return workout;
+  const { allowed } = filterExercises(catalog, profile), used = new Set(workout.plan.map((p) => p.exerciseId)), swaps = [...workout.swaps];
+  const plan = workout.plan.flatMap((p) => {
+    const joints = hits(p.exerciseId);
+    if (!joints.length) return [p];
+    const next = allowed.filter((x) => x.pattern === find(p.exerciseId).pattern && !used.has(x.id)).sort((a, b) => RANK[b.level] - RANK[a.level])[0];
+    if (next) used.add(next.id);
+    swaps.push({ out: p.exerciseId, in: next?.id ?? null, joints });
+    return next ? [{ exerciseId: next.id, ...dose(next, profile) }] : [];
+  });
+  return { ...workout, plan, swaps };
+}
 export const plannedSets = (plan) => plan.reduce((t, p) => t + p.sets, 0);
 /** A workout counts once at least half the planned sets are logged. */
-export const canFinish = (workout) => workout.sets.length >= Math.ceil(plannedSets(workout.plan) / 2);
+export const canFinish = (workout) => workout.sets.length > 0 && workout.sets.length >= Math.ceil(plannedSets(workout.plan) / 2);

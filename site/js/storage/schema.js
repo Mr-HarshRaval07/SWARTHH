@@ -1,8 +1,8 @@
 import { CATEGORIES, CURRENCIES } from '../domain/budgetEngine.js';
-import { isDay } from '../domain/dates.js';
+import { isDay, isMonth } from '../domain/dates.js';
 import { QUEST_TYPES } from '../domain/quests.js';
 
-export const VERSION = 2;
+export const VERSION = 3;
 export const THEMES = ['system', 'light', 'dark'];
 export const OPTIONS = {
   goal: { muscle: 'Build muscle', fat_loss: 'Lose fat', strength: 'Get stronger', active: 'Stay active' },
@@ -19,7 +19,7 @@ export const emptyState = (today, currency = 'INR') => ({
   profile: null,
   quests: [], completions: {}, surprises: {}, timer: null,
   workout: null, workoutLogs: [],
-  expenses: [], noSpend: {}, budgetDays: {},
+  expenses: [], bills: [], noSpend: {}, budgetDays: {},
   ledger: [], bosses: {},
 });
 /** Whether there is anything a person would mind losing. */
@@ -53,6 +53,10 @@ const cleanPlan = (v) => list(v).filter((p) => idOk(p?.exerciseId) && whole(p.se
 
 /** Keeps every valid record and drops malformed ones. Expects data already migrated to the current version. */
 export function sanitize(raw, today) {
+  const bills = uniqueBy(list(raw.bills).filter((b) => idOk(b?.id) && Number.isSafeInteger(b.amount) && b.amount > 0 && isMonth(b.from)).map((b) => ({
+    id: b.id, name: text(b.name, 80) || 'Bill', category: CATEGORIES.includes(b.category) ? b.category : 'Bills', amount: b.amount, day: whole(b.day, 1, 31) ? b.day : 1,
+    from: b.from, until: isMonth(b.until) ? b.until : null, skipped: list(b.skipped).filter(isMonth),
+  }))), billIds = new Set(bills.map((b) => b.id));
   const quests = uniqueBy(list(raw.quests).filter((q) => idOk(q?.id) && text(q.name, 60) && QUEST_TYPES.includes(q.type)).map((q) => ({
     id: q.id, name: text(q.name, 60), type: q.type, target: whole(q.target, 1, 180) ? q.target : 10, archived: q.archived === true, reminder: isTime(q.reminder) ? q.reminder : null, unit: text(q.unit, 20),
     schedule: list(q.schedule).filter((e) => isDay(e?.from)).map((e) => ({ from: e.from, days: weekdays(e.days) })).sort((a, b) => (a.from < b.from ? -1 : 1)),
@@ -66,12 +70,13 @@ export function sanitize(raw, today) {
     completions: Object.fromEntries(quests.map((q) => [q.id, dayMap(obj(raw.completions)[q.id], (c) => (c && typeof c === 'object' ? { done: c.done === true, ...(whole(c.minutes, 0, 1440) ? { minutes: c.minutes } : {}), ...(whole(c.count, 1, 200) ? { count: c.count } : {}) } : null))])),
     surprises: dayMap(raw.surprises, (x) => x === true),
     timer: quests.some((q) => q.id === t?.questId) && within(t.elapsed, 0, 1e9) && (t.startedAt === null || Number.isFinite(t.startedAt)) ? { questId: t.questId, startedAt: t.startedAt, elapsed: t.elapsed } : null,
-    workout: w && isDay(w.day) && cleanPlan(w.plan).length ? { day: w.day, title: text(w.title, 60), plan: cleanPlan(w.plan), sets: list(w.sets).filter(cleanSet) } : null,
+    workout: w && isDay(w.day) && (cleanPlan(w.plan).length || list(w.swaps).length) ? { day: w.day, title: text(w.title, 60), plan: cleanPlan(w.plan), sets: list(w.sets).filter(cleanSet), swaps: list(w.swaps).filter((x) => idOk(x?.out)).map((x) => ({ out: x.out, in: idOk(x.in) ? x.in : null, joints: list(x.joints).filter((j) => Object.hasOwn(OPTIONS.injuries, j)) })) } : null,
     workoutLogs: uniqueBy(list(raw.workoutLogs).filter((l) => idOk(l?.id) && isDay(l.day)).map((l) => ({ id: l.id, day: l.day, title: text(l.title, 60), sets: list(l.sets).filter(cleanSet) }))),
     expenses: uniqueBy(list(raw.expenses).filter((e) => idOk(e?.id) && Number.isSafeInteger(e.amount) && e.amount > 0 && isDay(e.day)).map((e) => ({
       id: e.id, amount: e.amount, day: e.day, createdDay: isDay(e.createdDay) ? e.createdDay : e.day, note: text(e.note, 80),
-      category: CATEGORIES.includes(e.category) ? e.category : 'Other', corrected: e.corrected === true, recurring: e.recurring === true,
+      category: CATEGORIES.includes(e.category) ? e.category : 'Other', corrected: e.corrected === true, billId: billIds.has(e.billId) ? e.billId : null,
     }))),
+    bills,
     noSpend: dayMap(raw.noSpend, (x) => x === true),
     budgetDays: dayMap(raw.budgetDays, (x) => (Number.isSafeInteger(x?.allowance) && Number.isSafeInteger(x?.spent) ? { allowance: x.allowance, spent: x.spent, kept: x.kept === true, ...(x.noBudget === true ? { noBudget: true } : {}) } : null)),
     ledger: uniqueBy(list(raw.ledger).filter((e) => idOk(e?.id) && isDay(e.day) && isDay(e.ref) && whole(e.xp, -1000, 1000) && ['workout', 'reading', 'meditation', 'habit', 'surprise', 'budget', 'boss'].includes(e.source))
