@@ -4,7 +4,7 @@
  */
 // Written by tools/stamp.mjs. Don't edit between these lines.
 // <stamp>
-const VERSION = '0978227b77e3';
+const VERSION = 'fcb4d1ff71f6';
 const FILES = {
  "art/books.svg": "b470eb1a0fba1de6b1faf042fa4519b5044a03641343c80a92b7612f9c677ffd",
  "art/branch.svg": "d9335196cf492d31b520828dc269bbc061f2fcb8051c986356d160e869bb61d4",
@@ -22,7 +22,7 @@ const FILES = {
  "icons/wordmark.svg": "550a98a982823797a41b72ec1a6e170e17d3778d382d17c04d47cd0e39bdddfe",
  "index.html": "02d9592a617108ec5e985fd18890c9dcf0c617b857aaef414acd7a1a3e3209c0",
  "js/app.js": "1a2db5e2ccad5178e662af8fca6fa14aaab3e202b460988b8eb27a1ddbdeda53",
- "js/auth/providers.js": "bb5fe67e693bfd55bb82e5f6149461544e50467068e98f0ff8a68bd4d720b1f0",
+ "js/auth/providers.js": "2e05a798e702a6d6c4a22cc312e169d4ed0d6995ed63f60a33ad846de6111029",
  "js/data/demo.js": "c66076d59d59a5f64f2fdac17d5da4d47038488bb12bd5f2f8c5dd868d104a05",
  "js/data/exercises.js": "7a4298d9fea8a11152a92da583d04dd55fa3bd09d866e8a312dd0103ca618d86",
  "js/domain/backup.js": "d4f6b8cbeb8d8c55f09349139cb3afef297efddc07af9691aac3b283f045dcda",
@@ -70,7 +70,7 @@ const FILES = {
  "js/reset/games/tree.js": "198700c5e68de3336e2593276fde21cde3159ddaba72791c9821a44a407feedf",
  "js/reset/games/zen.js": "6eb038d690b3426ae79574f12d199171a15e5c52008dc54062bb2a7c5768451d",
  "js/reset/limit.js": "5b896b86cd5194631eb7f0e3ad7e051d19bb9db91d67c9eca4878929cd2d95a8",
- "js/storage/adapters.js": "7f4d01e63c57b70e8261bbbc22a0bd41040c02e6a4621fb04ccd16158a5d7f45",
+ "js/storage/adapters.js": "f23e169d479e77ddde63eb5fb64004da9c2f63cda7e86dee81c73b0f99d898c1",
  "js/storage/migrations.js": "b4e5a78ee2646a3a3a635d1706c02866de33dde1bcc53645a03ba72b4ed92629",
  "js/storage/schema.js": "5e3b770d0333c9f3bc75706063136b203b49d7265936f4d4629c6b1cd96ebf02",
  "js/storage/store.js": "46b51000844ca64bff53e5adec3af39a327a8fe9880f0daa0cb9b6e70329cefa",

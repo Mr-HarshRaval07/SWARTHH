@@ -46,7 +46,7 @@ test('boss HP is 70% of capped planned XP, and new users are not charged for ear
   assert.equal(bossHp({ ...s, startedDay: '2027-01-02' }, '2026-12-28'), 84);
   assert.equal(bossHp(state(), '2026-12-28'), 50);
 });
-test('B11: boss health follows the plan through the first day with a hit, then locks', () => {
+test('boss health follows the plan through the first day with a hit, then locks', () => {
   const next = '2026-12-31', hp = (s) => s.bosses['2026-12-28'];
   let s = advance(state({ quests: [quest('w', { type: 'workout', schedule: [{ from: '2026-12-01', days: [3] }] }), quest('a')], completions: { a: done(TODAY) } }), TODAY);
   const early = hp(s).hp;
@@ -88,7 +88,7 @@ test('Sunday budget XP can finish last week\'s boss on Monday', () => {
   s = advance(s, '2026-12-28');
   assert.equal(totalXp(s), 150); assert.equal(advance(s, '2026-12-28'), s);
 });
-test('B12: a forgotten expense counts before the day is closed, and never after', () => {
+test('a forgotten expense counts before the day is closed, and never after', () => {
   const day = '2026-12-29', base = advance(state({ settings: { currency: 'INR', budget: 310000 }, expenses: [expense('x', day, 100)] }), TODAY);
   assert.deepEqual(daysToCheck(base, TODAY), [day]); assert.equal(base.budgetDays[day], undefined);
   const late = expense('y', day, 9_000_000, { createdDay: TODAY });
@@ -97,18 +97,18 @@ test('B12: a forgotten expense counts before the day is closed, and never after'
   const closed = advance({ ...base, budgetChecked: day }, TODAY), after = advance({ ...closed, expenses: [...closed.expenses, late] }, TODAY);
   assert.equal(totalXp(closed), 10); assert.deepEqual(after.budgetDays, closed.budgetDays); assert.equal(totalXp(after), 10); assert.deepEqual(daysToCheck(after, TODAY), []);
 });
-test('B12: an unanswered day closes by itself after a week', () => {
+test('an unanswered day closes by itself after a week', () => {
   const s = state({ settings: { currency: 'INR', budget: 310000 }, expenses: [expense('x', '2026-12-20', 100)] });
   assert.equal(advance(s, '2026-12-27').budgetDays['2026-12-20'], undefined); assert.equal(advance(s, '2026-12-28').budgetDays['2026-12-20'].kept, true);
 });
-test('B9: archiving and restoring keeps the weekdays, even all on one day', () => {
+test('archiving and restoring keeps the weekdays, even all on one day', () => {
   const made = quest('a', { schedule: [{ from: TODAY, days: [1, 3, 5] }] }), back = restore(archive(made, TODAY), TODAY);
   assert.deepEqual(daysOn(back, TODAY), [1, 3, 5]); assert.equal(back.archived, false);
   const older = quest('b', { schedule: [{ from: '2026-12-01', days: [6, 7] }] }), later = restore(archive(older, '2026-12-20'), TODAY);
   assert.deepEqual(daysOn(later, TODAY), [6, 7]); assert.deepEqual(daysOn(later, '2026-12-22'), []);
   assert.equal(knowsDays({ ...made, schedule: [{ from: TODAY, days: [] }] }), false); assert.equal(knowsDays(archive(made, TODAY)), true);
 });
-test('B10: the habit reward count matches what is paid', () => {
+test('the habit reward count matches what is paid', () => {
   const make = (n) => state({ quests: ['a', 'b', 'c', 'd', 'e'].map((x) => quest(x)), completions: Object.fromEntries(['a', 'b', 'c', 'd', 'e'].slice(0, n).map((x) => [x, done(TODAY)])) });
   for (const [n, earned, left] of [[0, 0, 3], [2, 2, 1], [5, 3, 0]]) { const r = habitRewards(make(n), TODAY); assert.deepEqual([r.earned, r.left, r.done], [earned, left, n]); assert.equal(xpOn(advance(make(n), TODAY), TODAY, 'habit'), earned * 10); }
 });

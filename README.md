@@ -34,43 +34,30 @@ npm run test:all
 
 Needs Node 22 or newer. Open `http://localhost:4173/?demo` for a demo with invented data. It never touches your own.
 
-More: [architecture](docs/ARCHITECTURE.md), [models](docs/ML_DOCUMENTATION.md), [offline use](docs/OFFLINE_GUIDE.md), [costs and sign-in](docs/ZERO_COST.md), [changes](CHANGELOG.md), [repair log](docs/PHASE1_LOG.md).
+## Project structure
 
-## Trade-offs
+| Folder | Contents |
+|---|---|
+| `site/` | The whole app: pages, styles, scripts, icons and the service worker |
+| `site/js/domain/` | Rules for quests, XP, streaks, budget, bills, goals and training plans |
+| `site/js/ml/` | The two models, their scores and the background worker |
+| `site/js/storage/` | Data format, upgrades, safety copies and the store |
+| `site/js/ui/` | One file for each screen |
+| `tests/` | Rule tests, and browser tests in `tests/browser/` |
+| `tools/` | Local server, offline file list, speed test and drawing scripts |
 
-**No Bootstrap or Tailwind files.** Everything is in `style.css`. Loading either library would add a dependency, and running both together makes their base styles clash.
+After changing anything in `site/`, run `npm run stamp` to refresh the offline file list. `npm start` does it for you.
 
-**The storage key is still `kept`,** the site's first name, so existing data and backups keep working.
+## Limits
 
-**XP is an append-only ledger, reconciled with facts.** After each change, `advance()` works out what today is worth and appends only the difference. Running it again adds nothing, and unticking a quest appends a negative entry. Stats, levels and boss damage are all sums of the ledger, so they can't drift apart.
+- All data is in one browser's `localStorage`, usually capped near 5 MB. There is no sign-in or cloud sync, so regular backups matter
+- Reminders appear only while the page is open. Exported calendar files work without it
+- The exercise tags for painful areas are deliberately cautious, but no physiotherapist has reviewed them. This is not medical advice
+- It has not been tested on a real iPhone or in Safari
 
-**History closes at midnight.** Ticking a past day repairs a streak but pays no XP. The one exception is a timer that ran out before midnight while the page was closed.
+## Documentation
 
-**Budget XP is decided once.** Today asks about forgotten spending first. A day closes when the user says so, or after 7 days. Then its result is saved in `budgetDays` and never recalculated. A day only counts if an expense was logged or it was marked no-spend.
-
-**Monthly bills are set aside.** Paid and expected bills come off the budget first, so rent doesn't ruin one day. Bills are their own records, and are never logged automatically.
-
-**Boss HP is 70% of capped planned XP**, with a minimum of 50. Uncapped XP could never be earned. HP follows quest changes until the end of the first day with a hit, then locks. Budget and surprise XP count as damage but not as planned XP. The 100 XP bonus deals no damage and is on top of the 150 daily maximum.
-
-**One shield a week, shared by all quests, used automatically.** It covers the first miss of the week. If several quests were missed that day, the longest streak is saved.
-
-**Predictions must win a check on later data.** Otherwise a simple average is shown and labelled. See [models](docs/ML_DOCUMENTATION.md).
-
-**Injury tags are our own judgement.** The linked sources teach technique; they don't say which joints an exercise loads. The tags in `exercises.js` are deliberately cautious and should be reviewed by a physiotherapist before a public launch.
-
-**Reminders only work while the page is open.** The `.ics` file is the reliable option. A downloaded event doesn't change when the quest does.
-
-**Limits.** All data is in one `localStorage` entry, usually capped near 5 MB. Safari may erase site data after about a week without visits, so backups matter until cloud sync exists. Changing the device clock can fake days.
-
-## Adding Firebase later
-
-1. Fill in `FirestoreAdapter` with the same five methods as `LocalStorageAdapter`. The rest of the app doesn't change.
-2. Don't store the state as one document: Firestore limits a document to 1 MiB. Use `users/{uid}` for profile and settings, with subcollections for `quests`, `expenses`, `workoutLogs`, `ledger` and `budgetDays`.
-3. Allow access only where `request.auth.uid == uid`, and test the rules in the emulator.
-4. Resolving conflicts between devices:
-   - Expenses, quests and workouts: add `updatedAt` and keep the newest. Record deletions as markers, or deleted items will come back.
-   - `budgetDays`: the first verdict saved wins, using a create-only rule.
-   - Ledger: IDs are `source:day:number`, so two offline devices can create the same ID with different values. Merge the facts first, then run `advance()`. For past days, merge entries by ID in a transaction.
-5. On first login, offer to upload local data, and never merge demo data (`state.demo`).
-6. The Content Security Policy in `index.html` blocks outside servers, so add Firebase's.
-7. Write a privacy page first. This is health and spending data.
+- [Architecture and design decisions](docs/ARCHITECTURE.md)
+- [Machine learning models](docs/ML_DOCUMENTATION.md)
+- [Offline use, installing and backups](docs/OFFLINE_GUIDE.md)
+- [Changelog](CHANGELOG.md)

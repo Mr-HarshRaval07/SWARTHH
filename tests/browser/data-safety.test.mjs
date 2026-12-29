@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { check, seed, today, emptyState, habit, expense } from './setup.mjs';
 
 const day = today();
-check('B1: delete an expense, tick a habit, Undo: the expense returns and the habit stays ticked', async ({ start }) => {
+check('delete an expense, tick a habit, Undo: the expense returns and the habit stays ticked', async ({ start }) => {
   const page = await start(seed({ quests: [habit('h1', 'Stretch')], expenses: [expense('e1', 5000, 'Lunch')] }), '#money');
   await page.click('[data-do=expense][data-id=e1]'); await page.press('Delete expense');
   await page.tab('today'); await page.click('[data-do=tick][data-id=h1]');
@@ -11,7 +11,7 @@ check('B1: delete an expense, tick a habit, Undo: the expense returns and the ha
   assert.equal(s.expenses.length, 1); assert.equal(s.expenses[0].id, 'e1'); assert.equal(s.completions.h1[day].done, true);
   assert.equal(s.ledger.reduce((t, e) => t + e.xp, 0), 10);
 });
-check('B1: several actions can be undone one by one from Recent changes, in any safe order', async ({ start }) => {
+check('several actions can be undone one by one from Recent changes, in any safe order', async ({ start }) => {
   const page = await start(seed({ expenses: [expense('e1', 100, 'One'), expense('e2', 200, 'Two')] }), '#money');
   for (const id of ['e1', 'e2']) { await page.click(`[data-do=expense][data-id=${id}]`); await page.press('Delete expense'); }
   await page.tab('profile');
@@ -20,7 +20,7 @@ check('B1: several actions can be undone one by one from Recent changes, in any 
   await page.click('[data-do=undoEntry][data-index="0"]');
   assert.deepEqual((await page.saved()).expenses.map((e) => e.id).sort(), ['e1', 'e2']);
 });
-check('B8: newer data locks the app, nothing writes over it, and recovery keeps the original', async ({ start }) => {
+check('newer data locks the app, nothing writes over it, and recovery keeps the original', async ({ start }) => {
   const raw = JSON.stringify({ ...emptyState(day), version: 99, future: 'keep me', expenses: [expense('real', 999, 'Precious')] });
   const page = await start(raw);
   assert.match(await page.text(), /newer version/); assert.equal(await page.run(() => document.querySelectorAll('#tabs a').length), 0);
@@ -34,7 +34,7 @@ check('B8: newer data locks the app, nothing writes over it, and recovery keeps 
   assert.ok(await page.run((r) => Object.keys(localStorage).some((k) => k.startsWith('kept-copy:') && localStorage.getItem(k) === r), raw));
   await page.tab('profile'); assert.match(await page.text(), /Data from a newer version/);
 });
-check('B8: a newer version saving in another tab locks this one instead of being overwritten', async ({ start }) => {
+check('a newer version saving in another tab locks this one instead of being overwritten', async ({ start }) => {
   const page = await start(seed({ quests: [habit('h1', 'Stretch')] }));
   const newer = JSON.stringify({ ...emptyState(day), version: 99, note: 'from the future' });
   // Written without a storage event, as if the tab had been asleep.

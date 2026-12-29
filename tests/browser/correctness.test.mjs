@@ -3,7 +3,7 @@ import { addDays, check, emptyState, expense, habit, seed, today } from './setup
 
 const day = today(), month = day.slice(0, 7);
 const lastMonth = addDays(`${month}-01`, -1).slice(0, 7);
-check('B4: the form shows how an amount was read, and refuses unclear ones', async ({ start }) => {
+check('the form shows how an amount was read, and refuses unclear ones', async ({ start }) => {
   const page = await start(seed(), '#money');
   await page.press('Add expense');
   await page.fill({ amount: '12,50', note: 'Coffee' });
@@ -25,7 +25,7 @@ check('expenses can be added, edited, undone and deleted', async ({ start }) => 
   await page.click('.list [data-do=expense]'); await page.press('Delete expense');
   assert.equal((await page.saved()).expenses.length, 0);
 });
-check('B3: adding knee and lower back pain changes an open workout at once', async ({ start }) => {
+check('adding knee and lower back pain changes an open workout at once', async ({ start }) => {
   const profile = { age: 21, height: null, weight: null, daysPerWeek: 3, goal: 'muscle', experience: 'beginner', place: 'gym', injuries: [], equipment: [] };
   const page = await start(seed({ profile }), '#train');
   await page.press('Start workout');
@@ -38,7 +38,7 @@ check('B3: adding knee and lower back pain changes an open workout at once', asy
   assert.match(text, /can't diagnose an injury/); assert.match(text, /Chair squat was removed \(knee\)/); assert.doesNotMatch(text, /is safe for your|safely/);
   assert.equal((await page.saved()).workout.sets.length, 1);
 });
-check('B7: a bill survives renaming, skipped months and same-category neighbours', async ({ start }) => {
+check('a bill survives renaming, skipped months and same-category neighbours', async ({ start }) => {
   const bill = (id, name, amount, from = lastMonth) => ({ id, name, category: 'Bills', amount, day: 3, from, until: null, skipped: [] });
   const early = addDays(`${lastMonth}-01`, -40).slice(0, 7);
   const page = await start(seed({ settings: { budget: 5000000 }, bills: [bill('rent', 'Rent', 500000, early), bill('net', 'Internet', 60000)], expenses: [expense('p1', 500000, 'Rent', { billId: 'rent', day: `${early}-03`, createdDay: `${early}-03`, category: 'Bills' })] }), '#money');
@@ -50,7 +50,7 @@ check('B7: a bill survives renaming, skipped months and same-category neighbours
   assert.equal(await page.run(() => document.querySelectorAll('[data-do=payBill]').length), 1);
   await page.press('Undo'); assert.equal((await page.saved()).expenses.length, 1);
 });
-check('B7: marking an expense as a monthly bill makes one bill, and unmarking removes it', async ({ start }) => {
+check('marking an expense as a monthly bill makes one bill, and unmarking removes it', async ({ start }) => {
   const page = await start(seed(), '#money');
   await page.press('Add expense'); await page.fill({ amount: '499', note: 'Phone', monthly: true }); await page.submit();
   await page.wait(() => document.querySelector('[data-bill]'));
@@ -58,7 +58,7 @@ check('B7: marking an expense as a monthly bill makes one bill, and unmarking re
   await page.click('.list [data-do=expense]'); await page.fill({ monthly: false }); await page.submit();
   s = await page.saved(); assert.equal(s.bills.length, 0); assert.equal(s.expenses[0].billId, null);
 });
-check('B2: three years of history, and the model is trained only once a day', async ({ start }) => {
+check('three years of history, and the model is trained only once a day', async ({ start }) => {
   const from = addDays(day, -1095), quests = Array.from({ length: 10 }, (_, i) => habit(`h${i}`, `Habit ${i}`, { schedule: [{ from, days: [1, 2, 3, 4, 5, 6, 7] }] })), completions = {};
   quests.forEach((q, i) => { completions[q.id] = {}; for (let d = from, n = 0; d < day; d = addDays(d, 1), n++) if ((n * 7 + i * 3) % 10 < 7) completions[q.id][d] = { done: true }; });
   const page = await start(seed({ startedDay: from, quests, completions }));

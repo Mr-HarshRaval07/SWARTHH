@@ -79,7 +79,7 @@ test('unreadable data stays where it is until the user chooses, and newer data i
   const newer = await open('{"version":99}');
   await newer.store.update((s) => ({ ...s, demo: true })); assert.equal(newer.disk.m.get('kept'), '{"version":99}');
 });
-test('B6: version 2 demo data is taken out and real entries made in it are kept', async () => {
+test('version 2 demo data is taken out and real entries made in it are kept', async () => {
   const { bills, budgetChecked, ...old } = demoState(TODAY, 'INR'), plain = (e) => { const { billId, ...rest } = e; return { ...rest, recurring: !!billId }; };
   const mixed = { ...old, version: 2, expenses: [...old.expenses.map(plain), plain(expense('real', TODAY, 4200, { note: 'Mine' }))], quests: [...old.quests, quest('mine', { schedule: [{ from: TODAY, days: ALL }] })], completions: { ...old.completions, mine: done(TODAY) } };
   const { store } = await open(JSON.stringify(mixed)), s = store.state;

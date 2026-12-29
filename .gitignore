@@ -1,3 +1,24 @@
+# Dependencies and test output
 node_modules/
-.DS_Store
+coverage/
 screenshots/
+*.log
+
+# Secrets and private data
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+# Backups exported from the app
+*backup*.json
+
+# Editors, local tools and OS
+.idea/
+.vscode/
+.claude/
+CLAUDE.md
+CLAUDE.local.md
+AGENTS.md
+.DS_Store
+Thumbs.db

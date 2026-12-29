@@ -21,7 +21,7 @@ async function copySite() {
 const installed = (page) => page.wait(() => navigator.serviceWorker.controller?.state === 'activated');
 const cacheNames = (page) => page.run(() => caches.keys());
 
-check('B5: after one online visit the whole site works with no server, and keeps what is done offline', async ({ start }) => {
+check('after one online visit the whole site works with no server, and keeps what is done offline', async ({ start }) => {
   const site = await copySite();
   try {
     const page = await start(seed({ quests: [habit('h1', 'Stretch')] }), '', { base: site.base });
@@ -41,12 +41,12 @@ check('B5: after one online visit the whole site works with no server, and keeps
     await page.goto(site.base); assert.equal((await page.saved()).completions.h1[today()].done, true);
   } finally { await site.end(); }
 });
-check('B5: going offline and coming back is shown', async ({ start }) => {
+check('going offline and coming back is shown', async ({ start }) => {
   const page = await start(seed({ quests: [habit('h1', 'Stretch')] })), net = (offline) => page.call('Network.emulateNetworkConditions', { offline, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
   await net(true); await page.wait(() => /You're offline\. Everything here still works/.test(document.querySelector('#main').innerText));
   await net(false); await page.wait(() => /back online/.test(document.querySelector('#toast').innerText)); assert.doesNotMatch(await page.run(() => document.querySelector('#main').innerText), /offline/);
 });
-check('B5: a new version waits for a tap, then replaces every file at once, and data stays', async ({ start }) => {
+check('a new version waits for a tap, then replaces every file at once, and data stays', async ({ start }) => {
   const site = await copySite();
   try {
     const page = await start(seed({ expenses: [expense('e1', 4200, 'Lunch')] }), '', { base: site.base });
@@ -63,7 +63,7 @@ check('B5: a new version waits for a tap, then replaces every file at once, and 
     await site.down(); await page.reload(); assert.deepEqual(await look(), [true, 'two']);
   } finally { await site.end(); }
 });
-check('B5: another open tab is told about the update instead of being reloaded', async ({ start }) => {
+check('another open tab is told about the update instead of being reloaded', async ({ start }) => {
   const site = await copySite();
   try {
     const one = await start(seed(), '', { base: site.base }); await installed(one);
@@ -74,7 +74,7 @@ check('B5: another open tab is told about the update instead of being reloaded',
     await two.wait(() => /Surprise quest TWO/.test(document.body.innerText));
   } finally { await site.end(); }
 });
-check('B5: a half-uploaded version is refused and the working one stays', async ({ start }) => {
+check('a half-uploaded version is refused and the working one stays', async ({ start }) => {
   const site = await copySite();
   try {
     const page = await start(seed(), '', { base: site.base }); await installed(page); const names = await cacheNames(page);
@@ -85,7 +85,7 @@ check('B5: a half-uploaded version is refused and the working one stays', async 
     await page.reload(); assert.doesNotMatch(await page.text(), /BROKEN|new version/);
   } finally { await site.end(); }
 });
-check('B8 + B5: a locked older version can fetch the update that understands the data', async ({ start }) => {
+check('a locked older version can fetch the update that understands the data', async ({ start }) => {
   const site = await copySite();
   try {
     const page = await start(JSON.stringify({ version: 5, expenses: [] }), '', { base: site.base }); await installed(page);
@@ -94,7 +94,7 @@ check('B8 + B5: a locked older version can fetch the update that understands the
     await page.press('Check for an update'); await page.wait(() => document.querySelector('#main').dataset.tab === 'today');
   } finally { await site.end(); }
 });
-check('B5: the browser accepts the site as an installable app', async ({ start }) => {
+check('the browser accepts the site as an installable app', async ({ start }) => {
   const page = await start(null, '#profile'); await installed(page);
   const { installabilityErrors } = await page.call('Page.getInstallabilityErrors');
   // Test users are private windows, which can never install anything. Nothing else may be wrong.

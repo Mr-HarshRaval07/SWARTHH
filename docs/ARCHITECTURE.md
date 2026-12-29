@@ -32,9 +32,34 @@ state ─► ml/trainer.js (privacy filter) ─► Web Worker ─► saved param
 - **The storage key is still `kept`,** the first name of the site, so older data keeps opening. The data format is version 4. Versions 1 to 3 are upgraded on opening.
 - **The demo is separate.** It runs at `?demo` with its own key in the tab's temporary storage.
 
-## Where this differs from the brief
+## Trade-offs
 
-- The engines are folders of small functions, not classes or services. They need no shared life cycle.
-- The brief's "AI" layer is a set of rules plus two small models. There is no language model and no outside API.
-- Data is in `localStorage`, not IndexedDB. Three years of heavy use is about 1 MB, and the usual limit is about 5 MB. The store has an adapter, so this can change without touching the screens.
-- There is no real sign-in. See [ZERO_COST.md](ZERO_COST.md).
+**No Bootstrap or Tailwind files.** Everything is in `style.css`. Loading either library would add a dependency, and running both together makes their base styles clash.
+
+**XP is an append-only ledger, reconciled with facts.** After each change, `advance()` works out what today is worth and appends only the difference. Running it again adds nothing, and unticking a quest appends a negative entry. Stats, levels and boss damage are all sums of the ledger, so they can't drift apart.
+
+**History closes at midnight.** Ticking a past day repairs a streak but pays no XP. The one exception is a timer that ran out before midnight while the page was closed.
+
+**Budget XP is decided once.** Today asks about forgotten spending first. A day closes when the user says so, or after 7 days. Then its result is saved in `budgetDays` and never recalculated. A day only counts if an expense was logged or it was marked no-spend.
+
+**Monthly bills are set aside.** Paid and expected bills come off the budget first, so rent doesn't ruin one day. Bills are their own records, and are never logged automatically.
+
+**Boss HP is 70% of capped planned XP**, with a minimum of 50. Uncapped XP could never be earned. HP follows quest changes until the end of the first day with a hit, then locks. Budget and surprise XP count as damage but not as planned XP. The 100 XP bonus deals no damage and is on top of the 150 daily maximum.
+
+**One shield a week, shared by all quests, used automatically.** It covers the first miss of the week. If several quests were missed that day, the longest streak is saved.
+
+**Predictions must win a check on later data.** Otherwise a simple average is shown and labelled. See [the models](ML_DOCUMENTATION.md).
+
+**Injury tags are our own judgement.** The linked sources teach technique; they don't say which joints an exercise loads. The tags in `exercises.js` are deliberately cautious, and no physiotherapist has reviewed them.
+
+**Reminders only work while the page is open.** The `.ics` file is the reliable option. A downloaded event doesn't change when the quest does.
+
+**Limits.** All data is in one `localStorage` entry, usually capped near 5 MB. Safari may erase site data after about a week without visits, so backups matter. Changing the device clock can fake days.
+
+**Functions, not classes.** The engines are folders of small functions, because they need no shared life cycle.
+
+**No language model and no outside API.** Suggestions come from rules plus the two small models.
+
+**`localStorage`, not IndexedDB.** Three years of heavy use is about 1 MB. The store has an adapter, so this can change without touching the screens.
+
+**No sign-in.** `site/js/auth/providers.js` lists the options with their true status, and refuses every one that isn't connected. `tools/otp-simulator.mjs` stands in for SMS codes in tests. It sends nothing and is not part of the site.
