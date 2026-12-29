@@ -2,6 +2,25 @@ import { addDays, toDate } from '../domain/dates.js';
 
 export const $ = (sel, root = document) => root.querySelector(sel);
 export const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+/** A name for a control that is still the same after a redraw, so keyboard focus can return to it. */
+export function keyOf(el) {
+  if (!el || el === document.body) return null;
+  if (el.dataset.k || el.id) return el.dataset.k || el.id;
+  if (el.name) return `${el.name}=${el.value}`;
+  if (el.dataset.setting || el.dataset.code) return el.dataset.setting ?? el.dataset.code;
+  if (el.dataset.do) return JSON.stringify(el.dataset);
+  return el.tagName === 'H1' ? 'h1' : el.getAttribute('href');
+}
+/** Puts the focus back on the control with this name. False when it isn't there any more. */
+export function refocus(key, root = document) {
+  const el = key && [...root.querySelectorAll('[data-k], [id], a, button, input, select, textarea, summary, h1')].find((x) => keyOf(x) === key);
+  if (el?.tagName === 'H1') el.tabIndex = -1;
+  el?.focus({ preventScroll: true });
+  return !!el;
+}
+/** The message line moves into an open dialog, so it can be seen and heard there. It has to leave before the dialog is refilled. */
+let line = null;
+export const freeToast = (dialog) => { line ??= document.querySelector('#toast'); if (line && (dialog.contains(line) || !line.isConnected)) document.body.append(line); };
 const svg = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
 export const ICON = {
   today: svg('M4 6h16v14H4zM4 10h16M8 3v4M16 3v4'),

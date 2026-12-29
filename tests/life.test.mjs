@@ -62,3 +62,7 @@ test('version 4 data moves to version 5 with nothing lost, and a session with ba
   assert.equal(sanitize({ session: { id: 's', kind: 'x', steps: [{ ms: -5 }], startedAt: 'soon', elapsed: 0 } }, TODAY).session, null);
   assert.equal(sanitize({ sessions: [{ id: 's', day: TODAY, minutes: 99999 }] }, TODAY).sessions.length, 0);
 });
+test('a session that ended yesterday counts, and is paid, for yesterday', () => {
+  const s = startSession(state({ quests: [quest('m', { type: 'meditation', target: 10 })] }), { id: 's1', kind: 'meditation', title: 'Calm', steps: stepsFor({ name: 'Calm', minutes: 10 }) }, at(23, 40)), saved = finishSession(s, { minutes: 10, count: true }, at(23, 40) + 500 * MIN);
+  assert.equal(saved.sessions[0].day, TODAY); assert.equal(saved.completions.m[TODAY].minutes, 10); assert.ok(saved.ledger.some((e) => e.day === TODAY && e.source === 'meditation' && e.xp > 0));
+});

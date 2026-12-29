@@ -29,12 +29,24 @@ test('receipt pictures: old unused ones go, new or mentioned ones stay', async (
   const kept = new Map(), box = { get: async (id) => kept.get(id), all: async () => [...kept.values()], put: async (r) => { kept.set(r.id, r); }, remove: async (id) => { kept.delete(id); } }, r = createReceipts({ box });
   for (const id of ['used-1', 'copy-1', 'gone-1']) await r.add({ id, blob: new Blob(['x'.repeat(1000)]), hash: id });
   assert.deepEqual(r.info, { count: 3, bytes: 3000 }); assert.equal((await r.twin('used-1')).id, 'used-1'); assert.equal(await r.twin('other'), null);
-  await r.tidy(['"receipt":"used-1"', '"receipt":"copy-1"']); assert.equal(kept.size, 3, 'less than a day old');
-  await r.tidy(['"receipt":"used-1"', '"receipt":"copy-1"'], Date.now() + 2 * 86_400_000); assert.deepEqual([...kept.keys()], ['used-1', 'copy-1']);
+  await r.tidy(['"receipt":"used-1"', '"receipt":"copy-1"']); assert.equal(kept.size, 3, 'an open tab may still undo');
+  await r.tidy(['"receipt":"used-1"', '"receipt":"copy-1"'], Date.now() + 8 * 86_400_000); assert.deepEqual([...kept.keys()], ['used-1', 'copy-1']);
   await assert.rejects(r.add({ id: 'big', blob: { size: 61_000_000 }, hash: '' }), /limit/);
   const full = createReceipts({ box: { ...box, put: async () => { throw new Error('QuotaExceededError'); } } }); await assert.rejects(full.add({ id: 'z', blob: new Blob(['a']), hash: '' }), /couldn't be stored/);
 });
 test('receipt fields of an expense survive a backup, and bad ones are dropped', () => {
   const s = sanitize({ ...state(), expenses: [expense('a', TODAY, 100, { receipt: 'pic-1', details: ' Rice ' }), expense('b', TODAY, 100, { receipt: '<img>', details: 5 })] }, TODAY);
   assert.equal(s.expenses[0].receipt, 'pic-1'); assert.equal(s.expenses[0].details, 'Rice'); assert.ok(!('receipt' in s.expenses[1]) && !('details' in s.expenses[1]));
+});
+
+test('receipt text: item counts, times and phone numbers are never the total', () => {
+  const total = (text) => readReceipt(text, { today: '2026-12-30' }).total;
+  assert.equal(total('Total 450.00 (3 items)'), 45000); assert.equal(total('Grand Total: 1,234.00 Date 12:30'), 123400); assert.equal(total('Total Rs 450/-'), 45000); assert.equal(total('Total\nRs 450/-'), 45000);
+  assert.equal(total('Total Rs 450/-\n9876543210'), 45000); assert.equal(total('Total\n9876543210'), null); assert.equal(total('Total 30/12/2026 99.50'), 9950);
+});
+test('receipt pictures: a failing picture store never blocks a backup without pictures, and a used picture stops waiting', async () => {
+  const broken = createReceipts({ box: { all: async () => { throw new Error('gone'); } } });
+  assert.deepEqual(await broken.pack(new Set()), []); await assert.rejects(broken.pack(new Set(['a'])));
+  const kept = new Map([['p', { id: 'p', added: 0, blob: new Blob(['x']) }]]), r = createReceipts({ box: { all: async () => [...kept.values()], put: async (x) => { kept.set(x.id, x); }, remove: async (id) => { kept.delete(id); } } }), day = 86_400_000;
+  await r.tidy([], day); await r.tidy(['p'], 6 * day); await r.tidy([], 9 * day); assert.equal(kept.size, 1, 'the week starts again'); await r.tidy([], 17 * day); assert.equal(kept.size, 0);
 });

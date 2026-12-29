@@ -6,7 +6,7 @@ let book = null, wanted = null, failed = false;
 const view = { text: '', show: 'all' }, SHOW = { all: 'All', indoor: 'Indoor', outdoor: 'Outdoor', people: 'Relational', self: 'Self', faves: 'Favourites', open: 'Not read yet', done: 'Read' };
 const PATH = 'path-', COLOUR = { indoor: 'mind', outdoor: 'wealth', people: 'surprise', self: 'calm' };
 export const lessonToday = (state, day) => (book && state.code.daily ? lessonOfDay(book.LESSONS, state.code.done, day) : null);
-const chosen = () => { const part = location.hash.split('/')[1]; return part ? decodeURIComponent(part) : null; };
+const chosen = () => location.hash.split('/')[1] || null;
 const fact = (l) => `${esc(l.topic)} · ${l.minutes} min · ${esc(l.level)}`;
 
 function row(l, { done, faves }) {
@@ -32,15 +32,15 @@ function overview({ state, today }) {
       <p class="muted num">${read} of ${LESSONS.length} read</p><label class="check"><input type="checkbox" data-code="daily" data-k="code-daily" ${code.daily ? 'checked' : ''}><span>Suggest one lesson a day</span></label></section>
     <details id="paths" ${innerWidth >= 896 ? 'open' : ''}><summary><h2>Collections</h2></summary><ul class="list">${Object.entries(COLLECTIONS).map(([id, [name, line, ids]]) => `<li><a class="item" href="#code/${PATH}${id}"><span class="grow"><span class="name">${esc(name)}</span><br><span class="muted small">${esc(line)}</span></span><span class="muted small num">${ids.filter((x) => code.done[x]).length} of ${ids.length}</span></a></li>`).join('')}</ul></details></div>
   <section class="stack column" id="lessons"><h2>All lessons</h2><label class="field"><span>Search</span><input type="search" id="code-search" data-k="code-search" autocomplete="off" maxlength="60" value="${esc(view.text)}"></label>
-    <div data-code="show">${chips('code-show', SHOW, view.show)}</div><p class="sr" role="status" id="code-count"></p><div class="stack" id="code-list">${found(state)}</div></section>`;
+    <div data-code="show" role="group" aria-label="Which lessons to show">${chips('code-show', SHOW, view.show)}</div><p class="sr" role="status" id="code-count"></p><div class="stack" id="code-list">${found(state)}</div></section>`;
 }
 function path(state, id) {
   const [name, line, ids] = book.COLLECTIONS[id], list = ids.map((x) => book.LESSONS.find((l) => l.id === x));
-  return `<header class="full">${back('#code', 'The Daily Code')}<h1 tabindex="-1">${esc(name)}</h1><p class="muted">${esc(line)} ${ids.filter((x) => state.code.done[x]).length} of ${ids.length} read.</p></header><section class="full"><ul class="list">${list.map((l) => row(l, state.code)).join('')}</ul></section>`;
+  return `<header class="full">${back('#code', 'The Daily Code')}<h1>${esc(name)}</h1><p class="muted">${esc(line)} ${ids.filter((x) => state.code.done[x]).length} of ${ids.length} read.</p></header><section class="full"><ul class="list">${list.map((l) => row(l, state.code)).join('')}</ul></section>`;
 }
 function lesson(state, l) {
   const { code } = state, at = book.LESSONS.indexOf(l), next = book.LESSONS[at + 1] ?? book.LESSONS[0], loved = code.faves.includes(l.id), points = (list) => `<ul>${list.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>`;
-  return `<article class="full reading stack">${back('#code', 'The Daily Code')}<header><p class="eyebrow">${ICON.code} ${esc(book.PILLARS[l.pillar][0])} · ${fact(l)}</p><h1 tabindex="-1">${esc(l.title)}</h1></header>
+  return `<article class="full reading stack">${back('#code', 'The Daily Code')}<header><p class="eyebrow">${ICON.code} ${esc(book.PILLARS[l.pillar][0])} · ${fact(l)}</p><h1>${esc(l.title)}</h1></header>
     <p class="lead">${esc(l.say)}</p>
     <section class="card stack tight"><h2>Why it matters</h2><p>${esc(l.why)}</p></section>
     <section class="card stack tight"><h2>For example</h2><p>${esc(l.example)}</p></section>
@@ -65,7 +65,6 @@ export function codeActions({ store, render, today }) {
       if (!book && (onScreen || store.state?.code.daily)) { try { failed = false; book = await (wanted ??= import('../data/lessons.js')); } catch { failed = true; wanted = null; } render(); }
       const id = onScreen && chosen();
       if (id && book?.LESSONS.some((l) => l.id === id) && store.state.code.last !== id) store.update((s) => ({ ...s, code: { ...s.code, last: id } }));
-      if (id) $('h1')?.focus({ preventScroll: true });
     },
     input(target) { if (target.id !== 'code-search') return; view.text = target.value; list(); },
     change(target) {

@@ -10,7 +10,7 @@ import { sorting } from '../reset/games/sorting.js';
 import { waves } from '../reset/games/waves.js';
 import { tree } from '../reset/games/tree.js';
 import { zen } from '../reset/games/zen.js';
-import { $, ICON, button, countdown, dayText, esc } from './common.js';
+import { $, ICON, button, countdown, dayText, esc, freeToast } from './common.js';
 
 const PLAY = { bubbles, firefly, zen, rain, waves, sorting, tree };
 /** The sound that suits each game. It plays only when asked for, and stops with the game. */
@@ -56,7 +56,7 @@ let stop = null, after = null;
 function quiet() { if (sound?.mine) { sound.mine = false; sound.player.stop(); } }
 stage.addEventListener('close', () => { if (stage.open) return; quiet(); stop?.(); stop = null; stage.innerHTML = ''; const f = after; after = null; f?.(); });
 function openStage(name, body, cls, then, fits = null) {
-  stop?.(); stop = null; stage.className = cls; stage.setAttribute('aria-label', name); after = then;
+  freeToast(stage); stop?.(); stop = null; stage.className = cls; stage.setAttribute('aria-label', name); after = then;
   stage.innerHTML = `<header class="row"><h2>${name}</h2>${fits && sound ? '<button type="button" class="btn" data-stage-sound aria-pressed="false">Sound</button>' : ''}<button type="button" class="btn" data-close>Stop</button></header>${body}`;
   const noise = $('[data-stage-sound]', stage);
   if (noise) { const paint = () => noise.setAttribute('aria-pressed', String(sound.player.playing !== null || sound.player.loading)); paint(); noise.onclick = async () => { if (sound.player.playing || sound.player.loading) { sound.player.stop(); sound.mine = false; } else { sound.mine = true; const started = sound.player.play(FITS[fits] ?? sound.favourite() ?? 'rain'); paint(); if (!await started) noise.disabled = true; else if (sound.mine && !stage.open) quiet(); } paint(); }; }

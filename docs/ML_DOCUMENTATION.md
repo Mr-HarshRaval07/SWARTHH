@@ -35,19 +35,19 @@ Days when SWARTHH was not opened and nothing was recorded are left out. Nobody k
 
 ## Results on demo data
 
-These come from **invented demo data**, measured on 29 December 2026. The patterns were put into that data on purpose: weaker weekends, and more spending in the first ten days of a month. **They show that the code works. They say nothing about real people.** The demo moves with the date, so other days give slightly different numbers.
+These come from **invented demo data**, measured on 30 December 2026. The patterns were put into that data on purpose: weaker weekends, and more spending in the first ten days of a month. **They show that the code works. They say nothing about real people.** The demo moves with the date, so other days give different numbers: a day earlier, log loss was 0.171 against 0.205 and MAE ₹435 against ₹1,601.
 
-| Habit model (702 training rows, 248 validation rows) | Model | Rival |
+| Habit model (698 training rows, 245 validation rows) | Model | Rival |
 |---|---|---|
-| Log loss (lower is better) | 0.171 | 0.205 |
-| Accuracy | 94.8% | 92.3% |
-| Precision | 87.7% | 79.6% |
-| Recall | 95.9% | 100.0% |
+| Log loss (lower is better) | 0.199 | 0.212 |
+| Accuracy | 92.2% | 91.8% |
+| Precision | 82.7% | 78.3% |
+| Recall | 93.1% | 100.0% |
 
 | Budget model (6 checked months, 165 validation rows) | Model | Rival |
 |---|---|---|
-| Average error (MAE) | ₹435 | ₹1,601 |
-| RMSE | ₹582 | ₹2,137 |
+| Average error (MAE) | ₹521 | ₹1,567 |
+| RMSE | ₹856 | ₹2,102 |
 
 The rival has better recall for habits. There are no results from real users yet.
 

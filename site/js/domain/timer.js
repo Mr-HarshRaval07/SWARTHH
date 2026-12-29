@@ -28,8 +28,11 @@ export function stopTimer(state, now) {
   if (!state.timer) return state;
   const quest = state.quests.find((q) => q.id === state.timer.questId), over = Math.min(0, timeLeft(state, now));
   const day = dayKey(new Date(now + over)), minutes = Math.floor((elapsed(state.timer, now) + over) / MINUTE);
-  const next = addMinutes({ ...state, timer: null }, quest, day, minutes);
-  // A timer that ran out yesterday while the page was closed still belongs to yesterday.
+  return creditMinutes({ ...state, timer: null }, quest, day, minutes, now);
+}
+/** Adds minutes to a quest. Time that ended yesterday while the page was closed still belongs to yesterday, and is paid there. */
+export function creditMinutes(state, quest, day, minutes, now) {
+  const next = addMinutes(state, quest, day, minutes);
   if (day === dayKey(new Date(now)) || !minutes) return next;
   const paid = payTo(next, day, quest.type, earnedOn(next, day)[quest.type]);
   return weekStart(day) in paid.bosses ? updateBoss(paid, day) : paid;

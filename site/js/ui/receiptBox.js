@@ -15,7 +15,7 @@ export const receiptPart = (old) => `<details id="receipt" ${old?.receipt || old
 
 /** Runs the receipt part of the expense form. `check` returns a warning to show once, and `keep` stores a new picture before the expense is saved. */
 export function receiptBox(form, { receipts, state, old, today, locale, show, monthFirst, onText }) {
-  let picture = old?.receipt ? { id: old.receipt } : null, url = null, warned = '', busy = 0;
+  let picture = old?.receipt ? { id: old.receipt } : null, url = null, warned = '', turns = 0, busy = false;
   const view = $('[data-receipt-view]', form), note = $('[data-receipt-note]', form), say = (text, bad = false) => { note.textContent = text; note.className = bad ? 'small over' : 'small'; };
   const describe = (e) => `${e.note || e.category}, ${show(e.amount)} on ${dateText(e.day, { day: 'numeric', month: 'long' })}`;
   function draw(blob) {
@@ -26,15 +26,16 @@ export function receiptBox(form, { receipts, state, old, today, locale, show, mo
   form.closest('dialog').addEventListener('close', () => { if (url) URL.revokeObjectURL(url); url = null; }, { once: true });
   if (picture) receipts.get(picture.id).then((r) => { if (form.isConnected && picture?.id === old.receipt && !picture.blob) draw(r?.blob); });
   async function choose(file) {
-    const turn = ++busy;
+    const turn = ++turns;
+    busy = true;
     say('Preparing the picture…');
     try {
       const [blob, hash] = [await shrink(file), await hashOf(file)], twin = await receipts.twin(hash);
-      if (turn !== busy || !form.isConnected) return;
+      if (turn !== turns || !form.isConnected) return;
       const owner = twin && state().expenses.find((e) => e.receipt === twin.id && e.id !== old?.id);
       picture = { id: newId(), blob, hash, twin: owner ? `This picture is already attached to ${describe(owner)}.` : '' }; draw(blob);
       say(picture.twin || 'Picture ready. It is kept only when you tap Save.', !!picture.twin);
-    } catch (error) { if (turn === busy) say(error instanceof ReceiptError ? error.message : "That picture couldn't be used.", true); } finally { if (turn === busy) busy = 0; }
+    } catch (error) { if (turn === turns) say(error instanceof ReceiptError ? error.message : "That picture couldn't be used.", true); } finally { if (turn === turns) busy = false; }
   }
   function read() {
     const text = $('[data-receipt-text]', form).value;
@@ -52,7 +53,7 @@ export function receiptBox(form, { receipts, state, old, today, locale, show, mo
   form.addEventListener('change', (e) => { if ('receiptFile' in e.target.dataset && e.target.files[0]) { choose(e.target.files[0]); e.target.value = ''; } });
   form.addEventListener('click', (e) => {
     if (e.target.closest('[data-receipt-read]')) read();
-    if (e.target.closest('[data-receipt-remove]')) { picture = null; busy = 0; draw(null); say(old?.receipt ? 'It will be removed when you tap Save.' : 'Picture removed.'); }
+    if (e.target.closest('[data-receipt-remove]')) { picture = null; turns++; busy = false; draw(null); say(old?.receipt ? 'It will be removed when you tap Save.' : 'Picture removed.'); }
   });
   return {
     get id() { return picture?.id ?? null; },

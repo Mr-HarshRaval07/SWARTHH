@@ -210,7 +210,7 @@ input[type="range"] { width: 100%; min-height: 2.75rem; accent-color: var(--acce
 
 /* ---- The Daily Code ---- */
 #paths summary h2 { display: inline; } #lessons li.item { padding: 0 .5rem 0 0; flex-wrap: nowrap; } #lessons a.row, main .list a.row { padding: .7rem 0 .7rem 1rem; min-height: 3.75rem; text-decoration: none; } a.item { text-decoration: none; } .item.read .tick { background: var(--c); color: var(--surface); }
-.reading { max-width: 44rem; } .reading h1 { text-wrap: balance; } h1[tabindex] { outline: none; } .btn.option { justify-content: flex-start; text-align: left; border-radius: 1rem; border-color: var(--edge); } .btn.option.best { border: 2px solid var(--kept); } .btn.heart { color: var(--ink); }
+.reading { max-width: 44rem; } .reading h1 { text-wrap: balance; } h1[tabindex] { outline: none; } .sorting .told { position: absolute; inset: 1rem 0 auto; text-align: center; font-weight: 600; } .btn.option { justify-content: flex-start; text-align: left; border-radius: 1rem; border-color: var(--edge); } .btn.option.best { border: 2px solid var(--kept); } .btn.heart { color: var(--ink); }
 button.btn.heart[aria-pressed="true"] { background: var(--surface); color: var(--over); border-color: var(--over); }
 
 /* ---- Goals, health and model evaluation ---- */

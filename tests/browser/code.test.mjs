@@ -8,12 +8,12 @@ check('daily code: search, filter, favourite, read, quiz and continue reading', 
   await search(p, 'waiter'); await p.wait(() => document.querySelectorAll('#code-list .item').length < 5); assert.match(await p.run(() => document.querySelector('#code-count').textContent), /lesson/);
   await p.click('[data-do="codeFave"][data-id="waiter-kindness"]'); await p.wait(() => document.querySelector('[data-id="waiter-kindness"]').getAttribute('aria-pressed') === 'true'); assert.ok(await items(p) < 5, 'the search stays after a redraw');
   await search(p, ''); await p.click('[name="code-show"][value="faves"]'); await p.wait(() => document.querySelectorAll('#code-list .item').length === 1);
-  await p.click('#code-list a'); await p.wait(() => document.querySelector('.reading h1')); assert.equal(await p.run(() => document.activeElement.tagName), 'H1');
+  await p.click('#code-list a'); await p.wait(() => document.querySelector('.reading h1')); await p.wait(() => document.activeElement.tagName === 'H1');
   await p.click('#quiz .option'); await p.wait(() => document.querySelector('#code-because').textContent.length > 5); assert.equal(await p.run(() => document.querySelectorAll('#quiz .best').length), 1);
   await p.run(() => { location.hash = 'code'; }); await p.wait(() => document.querySelector('#code-last')); assert.match(await p.run(() => document.querySelector('#code-last').textContent), /Watch how you treat/);
   await p.click('#code-last'); await p.wait(() => document.querySelector('[data-do="codeRead"]')); await p.click('[data-do="codeRead"]'); await p.wait(() => JSON.parse(localStorage.kept).code.done['waiter-kindness']);
   const s = await p.saved(); assert.equal(s.code.done['waiter-kindness'], today()); assert.equal(s.ledger.length, 0); await p.reload(); await p.wait(() => /Mark as not read/.test(document.querySelector('main').textContent));
-  await p.run(() => { location.hash = 'code/path-gentleman'; }); await p.wait(() => /1 of 8 read/.test(document.querySelector('main').textContent)); await p.run(() => { location.hash = 'code/nonsense'; }); await p.wait(() => document.querySelector('#code-search'));
+  await p.run(() => { location.hash = 'code/path-gentleman'; }); await p.wait(() => /1 of 8 read/.test(document.querySelector('main').textContent)); await p.run(() => { location.hash = 'code/nonsense'; }); await p.wait(() => document.querySelector('#code-search')); await p.run(() => { location.hash = 'code/%'; }); await p.wait(() => document.querySelector('#code-search'));
 });
 check('daily code: one lesson a day only when switched on, on its page and on Today', async ({ start }) => {
   const p = await start(seed()); assert.doesNotMatch(await p.run(() => document.querySelector('main').textContent), /Read: /);

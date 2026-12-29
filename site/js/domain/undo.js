@@ -51,9 +51,10 @@ function putBack(state, c) {
 }
 /** Newer records that would lose what they belong to, such as ticks on a quest that is about to vanish. */
 function orphans(state) {
-  const quests = new Set(state.quests.map((q) => q.id)), bills = new Set((state.bills ?? []).map((b) => b.id));
+  const quests = new Set(state.quests.map((q) => q.id)), bills = new Set((state.bills ?? []).map((b) => b.id)), goals = new Set(state.goals.map((g) => g.id));
   return Object.entries(state.completions).filter(([id, days]) => !quests.has(id) && Object.keys(days).length).length
-    + (state.timer && !quests.has(state.timer.questId) ? 1 : 0) + state.expenses.filter((e) => e.billId && !bills.has(e.billId)).length;
+    + (state.timer && !quests.has(state.timer.questId) ? 1 : 0) + state.expenses.filter((e) => e.billId && !bills.has(e.billId)).length
+    + [...state.sessions, state.session].filter((s) => s?.goalId && !goals.has(s.goalId)).length;
 }
 
 /** Returns the state with only this action reversed, or a problem and no state when that would damage newer work. */

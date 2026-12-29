@@ -45,7 +45,7 @@ export function meditateScreen({ state, now, ambient, meditation }) {
 }
 export function meditateActions({ store, say, render, timer, ambient }) {
   const choice = { kind: 'calm', minutes: null, breath: null, place: null };
-  let lock = null, asking = false;
+  let lock = null, asking = false, ended = null;
   /** Keeps the screen on while someone sits, where the browser allows it. */
   async function screen() {
     const s = store.state.session, want = s?.kind === 'meditation' && isRunning(s) && !view(s, Date.now()).done && !document.hidden;
@@ -55,7 +55,8 @@ export function meditateActions({ store, say, render, timer, ambient }) {
     choice,
     beat(now) {
       const s = store.state.session, mine = s?.kind === 'meditation';
-      if (mine && ambient.playing && view(s, now).done) ambient.stop();
+      // Once per session. Afterwards the user may want sound somewhere else.
+      if (mine && s.id !== ended && view(s, now).done) { ended = s.id; ambient.stop(); }
       if (mine && isRunning(s)) { const at = $('[data-breath]'), words = breathing(elapsed(s, now)); if (at && at.textContent !== words) at.textContent = words; }
       screen();
     },

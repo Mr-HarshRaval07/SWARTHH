@@ -77,3 +77,15 @@ test('safety copies are kept until deleted, without duplicates, and old ones are
   await store.replace(JSON.parse(store.copyText(store.copies()[0].id)), 'before-restore'); assert.equal(store.copies().length, 2);
   store.removeCopy('kept'); assert.ok(disk.m.has('kept')); store.removeCopy('kept-unreadable'); assert.equal(store.copies().length, 1);
 });
+test('a safety copy is made whatever kind of thing the user wrote or chose', async () => {
+  const empty = state();
+  for (const [name, part] of Object.entries({ lessons: { code: { ...empty.code, done: { 'on-time': TODAY } } }, favourites: { code: { ...empty.code, faves: ['on-time'] } }, notes: { mind: { ...empty.mind, notes: { [TODAY]: { good: 'Sun', hard: '', next: '' } } } }, kit: { reset: { ...empty.reset, kit: ['zen'] } }, messages: { reset: { ...empty.reset, messages: [{ id: 'm1', text: 'Hi' }] } } })) {
+    const { store } = await open(state(part)); await store.replace(state(), 'before-start-fresh'); assert.equal(store.copies().length, 1, name);
+  }
+});
+test('undo refuses to remove a goal that saved time belongs to', async () => {
+  const { store } = await open(state()), goal = { id: 'g1', name: 'Exam', focus: 'mind', start: TODAY, due: null, minutes: 20, stages: [], closed: null };
+  const added = store.act((s) => ({ ...s, goals: [goal] }), 'Goal added');
+  store.update((s) => ({ ...s, sessions: [{ id: 's1', kind: 'study', title: 'Study', day: TODAY, minutes: 20, planned: null, distance: null, goalId: 'g1', questId: null }] }));
+  assert.match(store.undo(added), /depend on that/); assert.equal(store.state.goals.length, 1);
+});

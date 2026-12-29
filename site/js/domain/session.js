@@ -1,6 +1,7 @@
 import { dayKey } from './dates.js';
 import { elapsed, endsAt, lengthOf, newClock, pause, position, resume } from './clock.js';
-import { addMinutes, isDue } from './quests.js';
+import { isDue } from './quests.js';
+import { creditMinutes } from './timer.js';
 
 /** Things worth timing. A chore or a plain habit has no timer on purpose. `moves` ones can have a distance the user types. */
 export const ACTIVITIES = {
@@ -50,7 +51,7 @@ export function finishSession(state, { minutes, distance = null, count = false }
   const day = dayOf(session, now), quest = count ? questFor(state, session, day) : null, planned = session.steps.filter((s) => s.kind !== 'rest').reduce((t, s) => t + s.ms, 0) / MINUTE;
   const record = { id: session.id, kind: session.kind, title: session.title, day, minutes, planned: planned || null, distance, goalId: session.goalId, questId: quest?.id ?? null };
   const next = { ...state, session: null, sessions: [...state.sessions, record] };
-  return quest ? addMinutes(next, quest, day, minutes) : next;
+  return quest ? creditMinutes(next, quest, day, minutes, now) : next;
 }
 export const sessionMinutes = (state, day) => state.sessions.filter((s) => s.day === day && !s.questId).reduce((t, s) => t + s.minutes, 0);
 /** Minutes for one kilometre, from a distance the user typed. */

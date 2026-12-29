@@ -36,7 +36,7 @@ check('B5: after one online visit the whole site works with no server, and keeps
     await page.goto(`${site.base}?demo`); assert.match(await page.text(), /demo with invented data/);
     page.expected = /ERR_CONNECTION_REFUSED/;
     await page.run((u) => { location.href = u; }, `${site.base}no-such-page`);
-    await page.wait(() => /isn't saved offline/.test(document.body.innerText));
+    await page.wait(() => /isn't saved offline/.test(document.body.innerText)); assert.equal(await page.run(() => document.querySelector('a').href), site.base);
     await site.up();
     await page.goto(site.base); assert.equal((await page.saved()).completions.h1[today()].done, true);
   } finally { await site.end(); }
@@ -116,4 +116,15 @@ check('B5: the browser accepts the site as an installable app', async ({ start }
   await page.wait(() => /Ready to work offline/.test(document.body.innerText));
   await page.run(() => { const e = new Event('beforeinstallprompt', { cancelable: true }); e.prompt = async () => { window.asked = true; }; dispatchEvent(e); });
   await page.press('Install SWARTHH'); assert.equal(await page.run(() => window.asked), true);
+});
+check('GitHub Pages: the site works under /SWARTHH/, offline too, and stays inside its folder', async ({ start }) => {
+  const folder = await mkdtemp(join(tmpdir(), 'swarthh-pages-')); await cp(SITE, join(folder, 'SWARTHH'), { recursive: true }); const server = await serve(folder, 0), base = `http://127.0.0.1:${server.address().port}/SWARTHH/`;
+  try {
+    const page = await start(seed({ quests: [habit('h1', 'Stretch')] }), '', { base }); await installed(page);
+    assert.equal(await page.run(() => navigator.serviceWorker.getRegistration().then((r) => new URL(r.scope).pathname)), '/SWARTHH/');
+    assert.deepEqual(await page.run(() => performance.getEntriesByType('resource').map((e) => new URL(e.name).pathname).filter((x) => !x.startsWith('/SWARTHH/'))), []);
+    const { url, errors } = await page.call('Page.getAppManifest'); assert.ok(url.endsWith('/SWARTHH/manifest.webmanifest')); assert.deepEqual(errors, []);
+    await new Promise((done) => { server.close(done); server.closeAllConnections(); });
+    await page.reload(); assert.match(await page.text(), /Stretch/); await page.tab('code'); await page.wait(() => document.querySelectorAll('#code-list .item').length === 39);
+  } finally { server.closeAllConnections(); server.close(); await rm(folder, { recursive: true, force: true }); }
 });

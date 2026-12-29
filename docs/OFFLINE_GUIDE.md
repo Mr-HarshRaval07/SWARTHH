@@ -10,7 +10,10 @@ Open SWARTHH once with internet. After that, the whole app is saved in the brows
 | Expenses, bills, budget and forecasts | |
 | Training both models | |
 | Starting questions, training plan and its editor | |
-| All five RESET games with their 30-minute daily limit, exercises and writing | |
+| All seven RESET games with their 30-minute daily limit, exercises and writing | |
+| Timers, meditation and every sound | |
+| The Daily Code lessons and My Life | |
+| Receipt pictures and reading pasted text | |
 | Backups, restore, CSV and calendar files | |
 
 A phone call to 112 or 14416 needs a phone signal, not internet.

@@ -55,8 +55,8 @@ export function addCount(state, quest, day, by) {
 }
 
 const SURPRISES = [
-  'Take a 10-minute walk without your phone', 'Clear one messy surface', 'Drink a glass of water before every meal today',
-  'Message someone you have been meaning to thank', 'Spend nothing this evening', 'Put your phone in another room for one hour',
+  'Take a 10-minute walk without your phone', 'Clear one messy surface', 'Have some water with a meal, if that suits you',
+  'Message someone you have been meaning to thank', "Skip one small thing you don't need this evening", 'Put your phone in another room for one hour',
   'Do the task you have been avoiding for 5 minutes', 'Write down three things that went well', 'Get ready for tomorrow before dinner',
   'Eat one meal with no screen', 'Unsubscribe from three emails', 'Go to bed 30 minutes earlier tonight',
 ];

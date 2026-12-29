@@ -8,7 +8,13 @@ const TAX = /\b([cis]gst|gst|vat|(sales|service)\s*tax|tax)\b/i, NOT_TAX = /\b(g
 const PAID = [[/\bupi\b|\bgpay\b|google pay|phonepe|paytm/i, 'UPI'], [/\b(visa|mastercard|rupay|amex|credit|debit|card)\b/i, 'Card'], [/\bcash\b/i, 'Cash']];
 const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
 const AMOUNT = /(?:₹|rs\.?|inr|[$€£])?\s*(\d[\d.,]*\d|\d)(?!\s*%|[\d/:-])/gi;
-const amounts = (line) => [...line.replace(/\d+(?:\.\d+)?\s*%/g, ' ').matchAll(AMOUNT)].map((m) => m[1]);
+/** Things on a total line that are numbers but not money: percentages, times, dates and how many items there were. */
+const NOISE = /\d+(?:\.\d+)?\s*%|\b\d{1,2}:\d\d(?::\d\d)?|\b\d{1,4}[-/.]\d{1,2}[-/.]\d{2,4}\b|\b\d+\s*(?:items?|pcs|pieces|nos?|qty)\b|\b(?:items?|qty)\s*:?\s*\d+\b/gi;
+/** Amounts written like money, with a currency sign or two decimals, count more than bare numbers. */
+function amounts(line) {
+  const all = [...line.replace(/(\d)\s*\/-+/g, '$1 ').replace(NOISE, ' ').matchAll(AMOUNT)], money = all.filter((m) => /₹|rs|inr|[$€£]/i.test(m[0]) || /[.,]\d\d$/.test(m[1]));
+  return (money.length ? money : all).map((m) => m[1]);
+}
 
 function dates(text, monthFirst) {
   const out = [], add = (y, m, d, unsure = false) => { const year = Number(y) < 100 ? 2000 + Number(y) : Number(y), day = `${year}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`; if (isDay(day)) out.push({ day, unsure }); };
@@ -27,7 +33,7 @@ function dates(text, monthFirst) {
  */
 export function readReceipt(text, { today, locale = 'en-IN', monthFirst = false }) {
   const lines = text.slice(0, 5000).split(/\r?\n/).map((l) => l.replace(/\s+/g, ' ').trim()).filter(Boolean);
-  const read = (t) => readAmount(t, locale), numberAt = (i) => { const own = amounts(lines[i]); if (own.length) return own.at(-1); const next = lines[i + 1] ?? ''; return /^\W*(rs\.?|inr)?\s*[\d.,]+$/i.test(next) ? amounts(next)[0] : null; };
+  const read = (t) => readAmount(t, locale), numberAt = (i) => { const own = amounts(lines[i]); if (own.length) return own.at(-1); const next = lines[i + 1] ?? ''; return /^\W*(rs\.?|inr)?\s*[\d.,]+(\s*\/-)?$/i.test(next) && !/\d{7}/.test(next) ? amounts(next)[0] ?? null : null; };
   let total = null, unclear = false;
   for (const pattern of TOTALS) {
     const found = lines.map((l, i) => (pattern.test(l) && !NOT_TOTAL.test(l) ? numberAt(i) : null)).filter(Boolean).map(read);

@@ -4,6 +4,7 @@ import { COLLECTIONS, LESSONS, PILLARS } from '../site/js/data/lessons.js';
 import { lessonOfDay, searchLessons, toggleFave, toggleRead } from '../site/js/domain/dailyCode.js';
 import { addDays } from '../site/js/domain/dates.js';
 import { lifeAdvice } from '../site/js/mind/life.js';
+import { answer } from '../site/js/mind/orchestrator.js';
 import { emptyState, sanitize } from '../site/js/storage/schema.js';
 
 const DAY = '2026-06-10';
@@ -40,7 +41,7 @@ test('MIND offers a lesson only when asked for, and never repeats what someone w
   assert.equal(lifeAdvice({ state: s, lesson })[0].action.data.to, `code/${lesson.id}`);
   assert.deepEqual(lifeAdvice({ state: toggleRead(s, lesson.id, DAY), lesson }), []);
   const mine = { ...s, life: [{ id: 'ambition', kind: 'ambition', text: 'Secret plan' }] }, [idea] = lifeAdvice({ state: mine });
-  assert.equal(idea.id, 'life-goal'); assert.doesNotMatch(JSON.stringify(idea), /Secret/);
+  assert.equal(sanitize(answer(mine, idea.id, DAY, 'wrong')).mind.answers.length, 1, 'the answer survives a reload'); assert.doesNotMatch(JSON.stringify(idea), /Secret/);
   assert.deepEqual(lifeAdvice({ state: { ...mine, goals: [{ id: 'g', closed: null }] } }), []);
   assert.deepEqual(lifeAdvice({ state: { ...s, life: [{ id: 'm', kind: 'memory', text: 'x' }] } }), []);
 });

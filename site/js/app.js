@@ -42,7 +42,7 @@ import { mindScreen } from './ui/mind.js';
 import { modelsScreen } from './ui/models.js';
 import { welcomeScreen } from './ui/welcome.js';
 import { choose, gentleReturn, guide, play, resetScreen, useSound, write } from './ui/reset.js';
-import { $, setDateOrder, ICON, button, countdown, esc, memo } from './ui/common.js';
+import { $, setDateOrder, ICON, button, countdown, esc, freeToast, keyOf, memo, refocus } from './ui/common.js';
 import { celebrate, enter, floatXp, hitBoss, pop, settle, snapshot } from './ui/effects.js';
 import { moneyScreen } from './ui/money.js';
 import { profileScreen } from './ui/profile.js';
@@ -130,7 +130,7 @@ function render() {
   setDateOrder(state.settings.dates);
   document.documentElement.dataset.theme = state.settings.theme === 'system' ? (darkMode.matches ? 'dark' : 'light') : state.settings.theme;
   document.documentElement.dataset.palette = state.settings.palette;
-  const focused = document.activeElement?.dataset?.k ?? document.activeElement?.id;
+  const active = document.activeElement, inTabs = $('#tabs').contains(active), focused = main.contains(active) || inTabs ? keyOf(active) : null;
   const open = new Set([...main.querySelectorAll('details[open]')].map((d) => d.id)), typed = new Map([...main.querySelectorAll('[data-keep]')].map((i) => [i.id, i.value]));
   const before = same ? snapshot(main) : null;
   if (store.locked) { main.innerHTML = recoveryScreen(store.locked); main.dataset.tab = 'locked'; $('#tabs').innerHTML = ''; document.title = 'SWARTHH'; return; }
@@ -140,15 +140,21 @@ function render() {
   if (same) {
     main.querySelectorAll('details').forEach((d) => { d.open = open.has(d.id); });
     main.querySelectorAll('[data-keep]').forEach((i) => { if (typed.has(i.id)) i.value = typed.get(i.id); });
-    if (focused) [...main.querySelectorAll('[data-k], [id]')].find((x) => x.dataset.k === focused || x.id === focused)?.focus({ preventScroll: true });
+    if (!inTabs) refocus(focused, main);
   }
   main.dataset.tab = current;
   settle(main, before);
   if (!same) enter(main);
   $('#tabs').innerHTML = `<p class="brand">${emblem}${wordmark}</p>` + Object.entries(SCREENS).filter(([, x]) => x[2] !== null).map(([id, [name, , side]]) => `<a href="#${id}" class="${side ?? ''}" ${id === current ? 'aria-current="page"' : ''}>${ICON[id]}<span>${name}</span></a>`).join('')
     + `<p class="net"><span class="${app.online ? 'on' : 'off'}">${app.online ? 'Online' : 'Offline'}</span>${app.online ? 'Saved on this device' : 'Changes saved on this device'}</p>`;
+  if (inTabs) refocus(focused, $('#tabs'));
   showTitle();
 }
+/** Puts the reading and keyboard position on the title of the screen, so a new screen is announced. */
+function focusTitle() { const h1 = $('h1', main); if (h1) { h1.tabIndex = -1; h1.focus({ preventScroll: true }); } }
+/** What opened a dialog may have been redrawn meanwhile, so the browser can't return the focus by itself. */
+let opener = null;
+for (const dialog of [$('#sheet'), $('#stage')]) dialog.addEventListener('close', () => { freeToast(dialog); if (!$('dialog[open]') && (document.activeElement ?? document.body) === document.body && !refocus(opener, main)) focusTitle(); });
 function showTitle() {
   const n = waiting(store.state, today(), minutesNow()).length;
   document.title = `${n ? `(${n}) ` : ''}${SCREENS[tab()][0]} · SWARTHH`;
@@ -158,6 +164,7 @@ function showTitle() {
 let toastTimer;
 function say(message, undo) {
   clearTimeout(toastTimer);
+  ([...document.querySelectorAll('dialog[open]')].at(-1) ?? document.body).append(toast);
   toast.innerHTML = `<span>${esc(message)}</span>${undo ? '<button>Undo</button>' : ''}`;
   if (undo) $('button', toast).onclick = () => { toast.innerHTML = ''; undo(); };
   toastTimer = setTimeout(() => { toast.innerHTML = ''; }, undo ? 8000 : 4000);
@@ -242,7 +249,7 @@ const actions = {
   goal: (data) => goalSheet(sheetContext(), data),
   stage({ id, stage }) { const day = today(); store.update((s) => ({ ...s, goals: s.goals.map((g) => (g.id === id ? { ...g, stages: g.stages.map((x) => (x.id === stage ? { ...x, done: x.done ? null : day } : x)) } : g)) })); },
   closeGoal({ id }) { const day = today(); undoable((s) => ({ ...s, goals: s.goals.map((g) => (g.id === id ? { ...g, closed: day } : g)) }), 'Goal finished. Well done'); },
-  dropHealth() { confirmSheet('Delete your health details?', 'Age, height, weight and painful areas are removed from this device. Exercises will no longer be left out for injuries. Older safety copies and backup files still contain them.', 'Delete details', () => undoable((s) => ({ ...s, profile: s.profile && { ...s.profile, caution: false, age: null, height: null, weight: null, injuries: [] } }), 'Health details deleted')); },
+  dropHealth() { confirmSheet('Delete your health details?', 'Age, height, weight and painful areas are removed from this device. Exercises will no longer be left out for injuries. Older safety copies and backup files still contain them.', 'Delete details', () => undoable((s) => ({ ...s, profile: s.profile && { ...s.profile, caution: false, age: null, height: null, weight: null, injuries: [] }, workout: s.workout && { ...s.workout, swaps: [] } }), 'Health details deleted')); },
   retrain() { models.refresh(store.state, today(), true); render(); },
   resetMood({ id }) { choose({ mood: id }); render(); }, resetSupport({ id }) { if (id === 'out' || id === 'figure') { choose({ support: id }); actions.resetWrite({ id }); } else choose({ support: id }); render(); },
   resetOpen({ id }) { if (resetItem(id).kind === 'game') play(id, comeBack, { left: () => playLeft(store.state, today()), add: (ms) => { const day = today(); store.update((s) => addPlay(s, day, ms)); } }); else guide(id, comeBack); }, resetAway({ id }) { say(`${resetItem(id).name}. SWARTHH will be here when you return.`); },
@@ -299,12 +306,12 @@ const actions = {
   },
   bill: (data) => billSheet(sheetContext(), data),
   csv() { saveFile(`swarthh-expenses-${today()}.csv`, toCsv(store.state.expenses, store.state.settings.currency), 'text/csv'); },
-  async backup() {
-    const day = today();
-    let file = store.exportJson();
-    try { const pictures = await receipts.pack(pictureIds(store.state)); if (pictures.length) file = `${file.slice(0, file.lastIndexOf('}'))},\n"receipts": ${JSON.stringify(pictures)}}`; } catch { return say("Your receipt pictures couldn't be read, so no backup was made. Please try again."); }
+  async backup({ plain } = {}) {
+    const day = today(), ids = plain ? new Set() : pictureIds(store.state);
+    let file = store.exportJson(), missing = 0;
+    try { const pictures = await receipts.pack(ids); missing = pictureIds(store.state).size - pictures.length; if (pictures.length) file = `${file.slice(0, file.lastIndexOf('}'))},\n"receipts": ${JSON.stringify(pictures)}}`; } catch { return confirmSheet("Your receipt pictures can't be read right now", 'Everything else can still be saved. You can also close this, open SWARTHH again and try once more.', 'Save without pictures', () => actions.backup({ plain: true }), { danger: false }); }
     if (!await saveForSure(`swarthh-backup-${day}.json`, file)) return say("Not confirmed, so this doesn't count as a backup.");
-    store.update((s) => ({ ...s, backup: { last: day, snoozed: null } })); say('Backup saved.');
+    store.update((s) => ({ ...s, backup: { last: day, snoozed: null } })); say(missing > 0 ? `Backup saved, without ${missing} receipt ${missing === 1 ? 'picture' : 'pictures'}.` : 'Backup saved.');
   },
   backupLater() { const day = today(); store.update((s) => ({ ...s, backup: { ...s.backup, snoozed: day } })); say("OK. You'll be reminded in a week."); },
   expense: (data) => expenseSheet(sheetContext(), data), budget: () => budgetSheet(sheetContext()), quest: (data) => questSheet(sheetContext(), data),
@@ -325,7 +332,7 @@ const timer = timerActions(kit), workout = workoutActions(kit), calm = meditateA
 useSound(ambient, () => store.state.settings.sound);
 Object.assign(actions, life.actions, timer.actions, workout.actions, calm.actions, code.actions);
 let touched = null;
-main.addEventListener('click', (e) => { const target = e.target.closest('[data-do]'); if (!target) return; const box = target.getBoundingClientRect(); touched = { x: box.left + Math.min(box.width / 2, 120), y: box.top, key: target.dataset.k, at: Date.now() }; actions[target.dataset.do]({ ...target.dataset }); });
+main.addEventListener('click', (e) => { const target = e.target.closest('[data-do]'); if (!target) return; const box = target.getBoundingClientRect(); opener = keyOf(target); touched = { x: box.left + Math.min(box.width / 2, 120), y: box.top, key: target.dataset.k, at: Date.now() }; actions[target.dataset.do]({ ...target.dataset }); });
 main.addEventListener('submit', (e) => { e.preventDefault(); if (e.target.dataset.log) workout.log(e.target); });
 main.addEventListener('change', async (e) => {
   if (calm.change(e.target) || code.change(e.target)) return;
@@ -412,7 +419,7 @@ if (!store.locked) {
   // Pictures of deleted expenses go now, unless a safety copy still mentions them.
   receipts.tidy([store.original() ?? '', JSON.stringify(store.state.expenses), ...store.copies().map((c) => store.copyText(c.id) ?? '')]);
 }
-addEventListener('hashchange', () => { month = monthOf(today()); render(); scrollTo(0, 0); code.open(tab() === 'code'); });
+addEventListener('hashchange', () => { month = monthOf(today()); render(); scrollTo(0, 0); if (!$('dialog[open]')) focusTitle(); code.open(tab() === 'code'); });
 darkMode.addEventListener('change', render);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) beat(); });
 setInterval(beat, 1000);

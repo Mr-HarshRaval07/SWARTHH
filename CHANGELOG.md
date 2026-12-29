@@ -1,5 +1,38 @@
 # Changelog
 
+## 1.1.0, 30 December 2026
+
+**New**
+- Six themes, each for day and night
+- My Life, a private page for ambitions, memories, places, hobbies and reasons
+- Receipt pictures for expenses, and filling the form from pasted receipt text
+- One timer for running, study, reading and more, with rounds and breaks. Workout clock, rest timer and timed holds
+- Meditation from 1 to 180 minutes, with a breathing circle
+- Nine ambient sounds, calculated on the device
+- RESET: Rain Window, Slow Waves, mindful movement, sound, and skipping the mood question
+- The Daily Code: 39 short lessons in ten collections
+- MIND can suggest a lesson a day, if switched on, and a first goal
+- A manual workflow for GitHub Pages. Not deployed
+
+**Better**
+- Today shows quests before insights. Long lists of expenses and workouts fold away
+- Keyboard focus stays where it was after changes, returns after forms, and goes to the title of a new screen
+- Messages show inside open forms and games
+
+**Fixed**
+- A session title with HTML in it was shown as HTML
+- "Start fresh" made no safety copy for someone who only had notes, lessons or favourites
+- A problem with receipt storage could block every backup
+- A session that ended yesterday was counted for today if saved later
+- Deleting health details left the painful area in an open workout
+- A second open tab could delete a picture that Undo still needed
+- "Not today" was forgotten for one suggestion
+- The volume slider had no visible track
+- Two surprise quests didn't fit the safety rules about spending and drinking
+
+**Data**
+- Format version 5. Older data is upgraded on opening, after a safety copy
+
 ## 1.0.0, 29 December 2026
 
 **New**

@@ -54,7 +54,7 @@ export const emptyState = (today, currency = 'INR') => ({
   reset: { kit: [], notes: [], messages: [], played: null },
 });
 /** Whether there is anything a person would mind losing. */
-export const hasData = (s) => s.quests.length + s.expenses.length + s.workoutLogs.length + s.ledger.length + s.goals.length + s.reset.notes.length + s.sessions.length + s.life.length > 0 || s.profile !== null || s.settings.budget > 0;
+export const hasData = (s) => [s.bills, s.own, s.reset.messages, s.reset.kit, s.code.faves, Object.keys(s.code.done), Object.keys(s.mind.notes)].some((x) => x?.length) || !!(s.session || s.workout || s.routine) || s.quests.length + s.expenses.length + s.workoutLogs.length + s.ledger.length + s.goals.length + s.reset.notes.length + s.sessions.length + s.life.length > 0 || s.profile !== null || s.settings.budget > 0;
 export const newId = () => crypto.randomUUID().slice(0, 13);
 
 const obj = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});

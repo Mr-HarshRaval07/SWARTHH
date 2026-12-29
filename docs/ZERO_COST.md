@@ -1,6 +1,6 @@
 # Zero-cost audit
 
-Checked on 29 December 2026. **Total cost: ₹0.** The running app contacts no outside service.
+Checked on 30 December 2026. **Total cost: ₹0.** The running app contacts no outside service.
 
 ## Used now
 
@@ -9,8 +9,9 @@ Checked on 29 December 2026. **Total cost: ₹0.** The running app contacts no o
 | Browser features (storage, workers, canvas, service worker) | Free | No |
 | Node.js, for the local server and tests | Free, open source | No |
 | Edge or Chrome already on this PC, for tests | Free | No |
-| Git, local only | Free, open source | No |
+| Git, and a public GitHub repository | Free, open source | No |
 | Fonts, icons, pictures | System fonts and our own drawings | No |
+| Sounds | Calculated on the device, no recordings | No |
 | npm packages | None | No |
 
 ## Options for later
@@ -27,6 +28,7 @@ Checked on 29 December 2026. **Total cost: ₹0.** The running app contacts no o
 | Service | Why |
 |---|---|
 | Firebase phone sign-in | Needs billing. Each SMS to India costs about $0.07 ([pricing](https://cloud.google.com/identity-platform/pricing)) |
+| Paid OCR and AI services | They cost money or need billing, and would receive private data |
 | Indian SMS providers | Trial credits only, and sender registration is needed |
 
 ## Sign-in today

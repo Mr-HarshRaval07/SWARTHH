@@ -10,10 +10,13 @@
 ## What it does
 
 - **Quests:** habits, timers, counters, XP, levels, streaks and a weekly boss
+- **Timers:** running, study, reading and more, workouts with rest timers, and meditation. They survive reloads
 - **Training:** a few questions lead to a plan for the gym, home or both. Every day can be edited, and exercises that load a painful area are left out
-- **Money:** expenses, monthly bills, budget, a month forecast and unusual-spending alerts
+- **Money:** expenses, monthly bills, budget, receipt pictures, a month forecast and unusual-spending alerts
 - **MIND:** at most three suggestions a day, each with its reason
-- **RESET:** five calm games with a shared 30-minute daily limit, guided exercises and private writing
+- **The Daily Code:** 39 short lessons on everyday conduct. **My Life:** a private page for what matters to you
+- **RESET:** seven calm games with a shared 30-minute daily limit, guided exercises and private writing
+- **Look and sound:** six themes for day and night, and nine ambient sounds calculated on the device
 - **Private by design:** no account, no server, no tracking. Data stays in the browser
 
 ## How it is built
@@ -21,7 +24,7 @@
 - Plain JavaScript modules, HTML and CSS. No framework and no packages
 - Logistic regression (chance of finishing a habit) and linear regression (month spending), written from scratch and trained in a Web Worker. A model is used only if it beats a simple average on later data
 - Service worker for offline use and safe updates, versioned data with upgrades, safety copies and backups
-- Rule tests with Node's test runner, and browser tests that drive a real Edge or Chrome
+- Rule tests with Node's test runner, and browser tests that drive a real Edge or Chrome. See [testing](docs/TESTING.md)
 
 ## Run it
 
@@ -34,7 +37,7 @@ npm run test:all
 
 Needs Node 22 or newer. Open `http://localhost:4173/?demo` for a demo with invented data. It never touches your own.
 
-More: [architecture](docs/ARCHITECTURE.md), [models](docs/ML_DOCUMENTATION.md), [offline use](docs/OFFLINE_GUIDE.md), [costs and sign-in](docs/ZERO_COST.md), [changes](CHANGELOG.md), [repair log](docs/PHASE1_LOG.md).
+More: [features and limits](docs/FEATURES.md), [data and privacy](docs/DATA_AND_PRIVACY.md), [requirements audit](docs/REQUIREMENTS_AUDIT.md), [architecture](docs/ARCHITECTURE.md), [themes and sound](docs/LOOK_AND_SOUND.md), [GitHub Pages](docs/GITHUB_PAGES.md), [models](docs/ML_DOCUMENTATION.md), [offline use](docs/OFFLINE_GUIDE.md), [costs and sign-in](docs/ZERO_COST.md), [changes](CHANGELOG.md), [repair log](docs/PHASE1_LOG.md).
 
 ## Trade-offs
 
@@ -60,7 +63,7 @@ More: [architecture](docs/ARCHITECTURE.md), [models](docs/ML_DOCUMENTATION.md), 
 
 **Reminders only work while the page is open.** The `.ics` file is the reliable option. A downloaded event doesn't change when the quest does.
 
-**Limits.** All data is in one `localStorage` entry, usually capped near 5 MB. Safari may erase site data after about a week without visits, so backups matter until cloud sync exists. Changing the device clock can fake days.
+**Limits.** All data except receipt pictures is in one `localStorage` entry, usually capped near 5 MB. Safari may erase site data after about a week without visits, so backups matter until cloud sync exists. Changing the device clock can fake days.
 
 ## Adding Firebase later
 

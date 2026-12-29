@@ -6,14 +6,15 @@ import { archive, daysOn, isTimed, reschedule, restore } from '../domain/quests.
 import { shown, stored, unitName } from '../domain/units.js';
 import { STAGE_IDEAS } from '../domain/goals.js';
 import { LIMITS, OPTIONS, PERSON, cleanPerson, cleanProfile, isTime, newId } from '../storage/schema.js';
-import { $, badge, chips, esc } from './common.js';
+import { $, badge, chips, esc, freeToast } from './common.js';
 import { receiptBox, receiptPart } from './receiptBox.js';
 
 const el = $('#sheet');
 el.addEventListener('click', (e) => { if (e.target === el || e.target.closest('[data-close]')) el.close(); });
 /** onSubmit returns an error to show, or nothing to close the sheet. When it has to wait, the button is off until it is done. */
 export function openSheet(title, body, onSubmit, { save = 'Save', remove = '', danger = false } = {}) {
-  el.innerHTML = `<form novalidate><div class="row"><h2 id="sheet-title">${title}</h2><button type="button" class="link" data-close>Cancel</button></div>${body}<p class="error" role="alert"></p>
+  freeToast(el);
+  el.innerHTML = `<form novalidate><div class="row"><h2 id="sheet-title">${esc(title)}</h2><button type="button" class="link" data-close>Cancel</button></div>${body}<p class="error" role="alert"></p>
     <button class="btn wide ${danger ? 'danger' : 'accent'}">${save}</button>${remove ? `<button type="button" class="btn danger wide" data-remove>${remove}</button>` : ''}</form>`;
   el.setAttribute('aria-labelledby', 'sheet-title');
   const form = $('form', el);

@@ -47,7 +47,7 @@ function swapNote(state, workout, profile) {
   return `<section class="card alert full stack" id="swaps"><p><strong>This workout changed because you reported pain or an injury.</strong></p>
     <ul>${workout.swaps.map((x) => `<li>${name(x.out)} was removed (${joints(x.joints)})${x.in ? `. You could try ${name(x.in)} instead` : ', with no replacement in the catalog'}.</li>`).join('')}</ul>
     ${workout.plan.length ? '' : '<p><strong>Nothing suitable is left in this workout, so please stop here.</strong> A doctor or physiotherapist can tell you what to do next.</p>'}
-    <p class="small">SWARTHH can't diagnose an injury or tell whether any exercise is safe for you, including the replacements. Stop if anything hurts, and get your ${joints(profile.injuries)} checked before you train.${workout.sets.length ? ' Sets you already logged are kept.' : ''}</p></section>`;
+    <p class="small">SWARTHH can't diagnose an injury or tell whether any exercise is safe for you, including the replacements. Stop if anything hurts, and get ${profile.injuries.length ? `your ${joints(profile.injuries)}` : 'it'} checked before you train.${workout.sets.length ? ' Sets you already logged are kept.' : ''}</p></section>`;
 }
 export function trainScreen({ state, today, now, trainAt }) {
   const profile = state.profile;

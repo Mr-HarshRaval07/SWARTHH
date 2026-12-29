@@ -85,11 +85,12 @@ export function timerActions({ store, say, undoable, chime, notify, today }) {
       sessionSkip() { const v = view(session(), now()); if (v.step?.kind === 'rest') { store.update((s) => ({ ...s, session: { ...s.session, elapsed: s.session.elapsed + v.left } })); seen = part(); } },
       sessionDrop() { undoable((s) => ({ ...s, session: null }), 'Session cancelled. Nothing was saved'); },
       sessionFinish() {
-        const s = session(), at = now(), units = store.state.settings.units, minutes = Math.floor(workedMs(s, at) / 60_000), quest = questFor(store.state, s, dayOf(s, at));
+        const s = session();
         if (!s) return;
+        const at = now(), units = store.state.settings.units, minutes = Math.floor(workedMs(s, at) / 60_000), quest = questFor(store.state, s, dayOf(s, at));
         if (!minutes) return confirmSheet('Less than a minute so far', "There's nothing to save yet. Keep going, or stop without saving.", 'Stop without saving', () => { store.update((x) => ({ ...x, session: null })); say('Stopped.'); }, { danger: false });
-        // The clock waits while the form is open, so thinking about the answer isn't counted.
-        const ran = s.startedAt !== null; if (ran) store.update((x) => pauseSession(x, at));
+        // The clock waits while the form is open, so thinking about the answer isn't counted. One that already ended keeps its end, because that says which day it belongs to.
+        const ran = s.startedAt !== null && !view(s, at).done; if (ran) store.update((x) => pauseSession(x, at));
         let saved = false;
         openSheet(s.title, `${fields(s, { minutes, units })}<p class="muted small">Change the minutes if you were away for part of it.</p>${quest ? `<label class="check"><input type="checkbox" name="count" checked><span>Count it for “${esc(quest.name)}”</span></label>` : ''}`, (data) => {
           const r = read(data, units);

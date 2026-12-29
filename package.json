@@ -1,6 +1,6 @@
 {
   "name": "swarthh",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "description": "Be selfish enough to build yourself. Quests, training, money, goals and calm, offline and on your own device.",
   "type": "module",
@@ -9,7 +9,7 @@
     "start": "node tools/serve.mjs",
     "stamp": "node tools/stamp.mjs",
     "test": "node --test \"tests/*.test.mjs\"",
-    "test:browser": "node --test --test-concurrency=2 \"tests/browser/*.test.mjs\"",
+    "test:browser": "node --test --test-concurrency=3 \"tests/browser/*.test.mjs\"",
     "test:all": "npm test && npm run test:browser"
   }
 }

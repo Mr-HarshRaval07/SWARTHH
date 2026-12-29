@@ -3,7 +3,7 @@ import { bmi } from '../domain/healthEngine.js';
 import { WORKOUT_DAYS, experienceFrom, suggestedWeek, whyPlan } from '../domain/plan.js';
 import { shown, stored, unitName } from '../domain/units.js';
 import { LIMITS, OPTIONS, PERSON, cleanPerson, cleanProfile, newId } from '../storage/schema.js';
-import { $, chips, esc, plural } from './common.js';
+import { $, chips, esc, plural, freeToast } from './common.js';
 
 const el = $('#sheet'), EVERY = [1, 2, 3, 4, 5, 6, 7];
 const field = (name, label, value, attrs = '') => `<label class="field"><span>${label}</span><input name="${name}" autocomplete="off" value="${esc(value ?? '')}" ${attrs}></label>`;
@@ -34,10 +34,10 @@ export function introSheet({ store, today, undoable }) {
     ['style', 'How should SWARTHH talk to you?', chips('style', PERSON.style, person.style)],
     ['plan', 'Your starting plan', '<div class="stack" data-plan></div>'],
   ];
+  freeToast(el);
   el.innerHTML = `<form novalidate class="intro"><div class="row"><p class="muted small num" data-count></p><button type="button" class="link" data-close>Close</button></div><div class="meter"><i></i></div>
-    ${steps.map(([id, title, body]) => `<section class="stack" data-step="${id}" hidden><h2 tabindex="-1" id="intro-${id}">${title}</h2>${body}</section>`).join('')}<p class="error" role="alert"></p>
+    ${steps.map(([id, title, body]) => `<section class="stack" data-step="${id}" role="group" aria-labelledby="intro-${id}" hidden><h2 tabindex="-1" id="intro-${id}">${title}</h2>${body}</section>`).join('')}<p class="error" role="alert"></p>
     <div class="row"><button type="button" class="btn" data-back>Back</button><button class="btn accent" data-next>Next</button></div></form>`;
-  el.removeAttribute('aria-labelledby');
   const form = $('form', el), data = () => new FormData(form), error = $('.error', form);
   let at = 0;
   const trains = () => { const x = data().get('place'); return x && x !== 'none'; };
@@ -73,6 +73,7 @@ export function introSheet({ store, today, undoable }) {
     error.textContent = ''; $('[data-count]', form).textContent = `${at + 1} of ${now.length}`; $('.meter i', form).style.width = `${((at + 1) / now.length) * 100}%`;
     $('[data-back]', form).hidden = at === 0;
     const answered = () => { const s = form.querySelector(`[data-step="${id}"]`), boxes = [...s.querySelectorAll('input')]; return boxes.some((x) => (['radio', 'checkbox'].includes(x.type) ? x.checked : x.value.trim())); };
+    el.setAttribute('aria-labelledby', `intro-${id}`);
     if (id === 'plan') showPlan();
     const label = () => { $('[data-next]', form).textContent = id === 'plan' ? 'Start' : answered() ? 'Next' : 'Skip'; };
     label(); form.oninput = label;

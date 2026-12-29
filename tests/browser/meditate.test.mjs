@@ -34,3 +34,9 @@ check('meditation: another length, stopping early without blame, and one session
   await p.run(() => { document.querySelector('#calm-own').value = '42'; }); await p.click('[data-do="meditateStart"]'); await p.wait(() => /4[12]:\d\d/.test(document.querySelector('[data-session-clock]')?.textContent)); assert.match(await sessionText(p), /Stopping early is fine/);
   await p.tab('timer'); assert.equal(await p.run(() => document.querySelectorAll('[data-do="sessionStart"]').length), 0); await p.tab('meditate'); await p.run((n) => window.skip(n), 3 * MIN); await p.click('[data-do="sessionFinish"]'); await p.wait(() => document.querySelector('#sheet [name=minutes]').value === '3'); assert.equal(await p.run(() => !!document.querySelector('#sheet [name=count]')), false); await p.submit(); await closed(p); assert.equal((await p.saved()).sessions[0].minutes, 3); assert.equal((await p.saved()).ledger.length, 0);
 });
+check('meditation: one that ended while the page was left alone is saved for the day it ended', async ({ start }) => {
+  const p = await start(seed({ quests: [habit('m', 'Sit', { type: 'meditation', target: 5 })] }), '#meditate', { before: CLOCK }), day = await p.run(() => { const d = new Date(Date.now() + 300_000); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; });
+  await p.click('[name="calm-minutes"][value="5"]'); await p.click('[data-do="meditateStart"]'); await p.wait(() => document.querySelector('.orb')); await p.run((n) => window.skip(n), 24 * 60 * MIN);
+  await p.wait(() => /Your time is up/.test(document.querySelector('#session').textContent)); await p.click('[data-do="sessionFinish"]'); await p.submit(); await closed(p);
+  const s = await p.saved(); assert.equal(s.sessions[0].day, day); assert.equal(s.completions.m[day].minutes, 5); assert.ok(s.ledger.some((e) => e.day === day && e.source === 'meditation'));
+});

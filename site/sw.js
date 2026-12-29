@@ -4,7 +4,7 @@
  */
 // Written by tools/stamp.mjs. Don't edit between these lines.
 // <stamp>
-const VERSION = '2d1b7ee07dd8';
+const VERSION = 'eef0f1f005fc';
 const FILES = {
  "art/books.svg": "b470eb1a0fba1de6b1faf042fa4519b5044a03641343c80a92b7612f9c677ffd",
  "art/branch.svg": "d9335196cf492d31b520828dc269bbc061f2fcb8051c986356d160e869bb61d4",
@@ -23,7 +23,7 @@ const FILES = {
  "icons/maskable-512.png": "9fa073fa9e4bc5f24d45885fb236c757db9616180be3b8491fd4035d217caaf4",
  "icons/wordmark.svg": "550a98a982823797a41b72ec1a6e170e17d3778d382d17c04d47cd0e39bdddfe",
  "index.html": "99b673f6d0fc9d3754afb696340b3c0fe6c9c8bc80aa1e3636065c5ecc6388c8",
- "js/app.js": "c187775bbaaed5ff9ef178189d86ddbe6aca1a026ae28d8704a651ea6ea5ba88",
+ "js/app.js": "0ee9c7ed809ee06812cae1dece8cdd0d57d54112df48696d27a70d8e32b06332",
  "js/audio/ambient.js": "74900762614eb8a9f6dd03f25e749163c652f84936b07c00ea743509e5dff3e9",
  "js/auth/providers.js": "bb5fe67e693bfd55bb82e5f6149461544e50467068e98f0ff8a68bd4d720b1f0",
  "js/data/demo.js": "c428b95471757d53100838a58c7c297525bd3694b6031a9b3095a624f13ce4db",
@@ -45,20 +45,20 @@ const FILES = {
  "js/domain/life.js": "499d4d7df1cc6c265b769056e71905bf8af6bb075867eb465149bcaca5a8b1d2",
  "js/domain/mlModels.js": "4eed385387fb6db085ce7c83b4c0c1bcb5ba56335b883bf6ae4395d0e307404e",
  "js/domain/plan.js": "ef9a16bcd41192c1cb7f13884cb586972fb636ce1b42a17063ce023fe224952f",
- "js/domain/quests.js": "04728feae271b8bb8ff2a34927da22caed29d4cb11c41a23e15083bee94f3736",
- "js/domain/receiptText.js": "a3761a1823a863ff96f2a3c3b8f0b21accec4dad368c1ccd57eab06340821e97",
+ "js/domain/quests.js": "707111c1c5819eae8eab4145cc9479bd6bebb1d83b0285d2e1f146a1e5fcd990",
+ "js/domain/receiptText.js": "bdff9a72978ed4f92aaae46542f12b7afddd84d6c1cfacf539e7f34afbba3e6c",
  "js/domain/reminders.js": "fa4b0989d16b579256f411bdbbef2f98a54adc6bb66514e41b4c46410831ac41",
- "js/domain/session.js": "60e31c444e935d4570f0e7742c3abe5951d92305f87152afd1a1f95225eb4857",
+ "js/domain/session.js": "024a3534e274cdd562fe1428f2d4288774ec481ea91bfb278866429cf8bb7754",
  "js/domain/streakEngine.js": "97d56dbca6c0ab83f26adee56ec7a6387dc6df025f57067d6348c8a1e1298dbb",
- "js/domain/timer.js": "96e22ac48f13e53f99b4b6156953c5eb19bd4779853bbd5f33d8da5ce62d50a2",
- "js/domain/undo.js": "9fe2395f87932a3817a1604f0f18d7ebd816476fa16ce320131947ec3cc135b7",
+ "js/domain/timer.js": "32318edeee6db78803d63245c72794808158117c155dd217ddca57bc6a2adf60",
+ "js/domain/undo.js": "93fe219c33c55db25449cce45a2a78a72c990730a46a6910e52a39a565139f5c",
  "js/domain/units.js": "815a5bdbaf4a1c3c0ad7e6967af8d0bb81e7a70eec1d162e4cf8f43f4d9162b8",
  "js/domain/workoutFilter.js": "cf87d6eec257c28fddfd587e1a80edc80bab93a420d075c7b60bb7835658ccd1",
  "js/domain/xpEngine.js": "b944ba7cce8c00cb2f7e4aea91950b81780734915c4969b51726e4243a560b25",
  "js/mind/body.js": "1b799f17408b8403460345610666cbcff3ae8b694058a2f7f1ed6682a69b1c38",
  "js/mind/goalAdvice.js": "96a31e5d07efb1b5f0cff4bd6fedf4a02feefb205ae0eb762fb97681e8be39f0",
  "js/mind/habits.js": "7e7e0727ee5617e000ca75dadab4e46804b8c09a74c794024cf04e6ea5dc53a6",
- "js/mind/life.js": "41f2550a3e1d45c2d04d4a60f630f5a09fb52e1f5f1aef96720b0c32d2704c26",
+ "js/mind/life.js": "716a54d51951103723e6d0c49223bdce1e1bb5c7c3bb01c4876906994d266359",
  "js/mind/money.js": "39aaa2e185cbc44d1a23b7a2e0f9bd5e5d2beeb1b1264ae21f863be64b79f5ef",
  "js/mind/orchestrator.js": "c39df25d95d7591b0b44a64adedc72db156302acf013f450ea961a33f1a56df8",
  "js/mind/review.js": "9e27df823a6aefff031478bb9289f55f3c283a76416e65fb3fd1571ab8e17edb",
@@ -77,48 +77,50 @@ const FILES = {
  "js/reset/games/bubbles.js": "e0a5e4029fba1302551f49aea40e8dc6e7458794294d52cf6d5c9df804d5b6ae",
  "js/reset/games/firefly.js": "a4607d4928fd2e3cafb183c3dc3904441f92f752a95de74b2476a12f9c19ee63",
  "js/reset/games/rain.js": "15994f4ee760c7d9204978d9512fe4ebaba2de37406202b5e688a5d1f2e2a58f",
- "js/reset/games/sorting.js": "25deb4bb94902f7d241f14738a47130b1717fb9e4b1a0947b41867e73efcabdc",
+ "js/reset/games/sorting.js": "fafc50288c29c2da34c9085668b88bbaec70eb616752c9f9224ff83aaf9f2912",
  "js/reset/games/tree.js": "198700c5e68de3336e2593276fde21cde3159ddaba72791c9821a44a407feedf",
  "js/reset/games/waves.js": "87a4b33b68459368c9fc7c258a1e25961d186bc648b87dcae55a6fe3fe361bce",
  "js/reset/games/zen.js": "6eb038d690b3426ae79574f12d199171a15e5c52008dc54062bb2a7c5768451d",
  "js/reset/limit.js": "5b896b86cd5194631eb7f0e3ad7e051d19bb9db91d67c9eca4878929cd2d95a8",
  "js/storage/adapters.js": "7f4d01e63c57b70e8261bbbc22a0bd41040c02e6a4621fb04ccd16158a5d7f45",
  "js/storage/migrations.js": "193950ba79492dd9cbb4bc5426b7595b337101973222815152becd5fbac0d1cb",
- "js/storage/receipts.js": "8fd61a61843a6ee92d0a48b8aa531f665f7125554548e8c6e91653a741556bad",
- "js/storage/schema.js": "84187bf75010da2f4579a46c0f3c95f9d5e1f5e843f5321598b90f3dfb9bd00e",
+ "js/storage/receipts.js": "36b5a3a32168ad49d14c3f14bac7a328f99b3866f93fed105212b10ade6aaf3e",
+ "js/storage/schema.js": "cbcb2b2aaec3e3b3f69ef77fdbe0df712a903c3339f24386021fca1f6d744010",
  "js/storage/store.js": "46b51000844ca64bff53e5adec3af39a327a8fe9880f0daa0cb9b6e70329cefa",
- "js/ui/code.js": "60c27594ae35da4588e9abc0175ccc6af1c2de91f33f27074f78b94048a22b49",
- "js/ui/common.js": "d6743cb322cd090f7a73cab5018e51954f518493df83915e05a8225480a53ec1",
+ "js/ui/code.js": "dc68ae6eba16f62ce6ee59237c608bbb57211e1bf9ce608c277f5c5f3a76374f",
+ "js/ui/common.js": "d93dfb336908b60290189d1f5799c2270a4676732772272c4fe4e33cb3d48a3c",
  "js/ui/effects.js": "b06e94a71655512bdd2a16c935d69c96f2deb50a90860d82e25bc88550635bdd",
  "js/ui/files.js": "e7d9e38f61f479a29b23919862667c3168bdc1357f836c6727d8147bb24e0e8f",
  "js/ui/goals.js": "cfd309291c1bba152561f42c4fd21458953234a9e78c9ba6e7fcd0481c788c2d",
  "js/ui/health.js": "cb982e8e9dbfce14b98c38e7b5fa456e562fd5ee2e624d16744745f3eb8058ec",
- "js/ui/intro.js": "fedcd689d5f5803a4552feb3bfe97cf178fd8a0381ae14464d080eb4c71d9faf",
+ "js/ui/intro.js": "1fbaee1f82a147fb29f74f87f50e8455d686ff96cb270955e9719a75d98a1318",
  "js/ui/life.js": "2122188a7c5c387e22d589765aac4dadb51e6b31865c90e14c7ec947974adec2",
  "js/ui/logo.js": "e948cc41aea956e78f1ed79fec5956c802cff9ca3f88da6ab39ef4afdc6fcd40",
- "js/ui/meditate.js": "ab876f63c321e5051ddfee42448fd81801751e3b91cf4b8f27ce6a761a322e80",
+ "js/ui/meditate.js": "aca7f8f4e582b35af2c44cf41aba1684c314f392a9cd5953d7d5143b4bd338e8",
  "js/ui/mind.js": "5df52a88abf93230f814982c5362e6d6fb954d880286fdadb7dfce3d6559aba2",
  "js/ui/models.js": "336586d41bf949d590ea41da03b03673f9674085bcaa8d9e3b5b26cc76c7b1d2",
  "js/ui/money.js": "33c415814a3ef94d9e19fc9ee65135d1d0c4f8f4e37756a847788237f5f53b0c",
  "js/ui/planSheet.js": "5be29e43f6a071bf62c2db28c5b6284a3b8a8534211846f5dfd74db8a32c609a",
  "js/ui/profile.js": "14c4276d9fb9e3b7289dc6d488113ce271e22e21a1f3cb67fad29fa72dd2c736",
  "js/ui/quests.js": "e370b40040ed528044930e476a2ae3c9e602e8dc1a124b8d43541f1f9048d8d4",
- "js/ui/receiptBox.js": "e5c982ac302038be0fd32e0917537bd179eddde39a5f629fef3abae56f4d8e26",
+ "js/ui/receiptBox.js": "0c2b76b5c50f275abadb84c7af7fac52a8312ebadfdcf401e4350942485cab8a",
  "js/ui/recovery.js": "40fb94e03a33b51e07fd829114161a75569ebe639862a1fc26f79f4fecb8618a",
- "js/ui/reset.js": "a5f06e8daf917b03fde454dddf28c541e5a8fd9ea068f4dc1048d7704d943dae",
- "js/ui/sheets.js": "8726d4f590f015a4a00e1c1027f91247b55863a1dbeb0f0695fa33caee8f1214",
- "js/ui/timer.js": "ab5ef57a5d62605fc3578567bf700777065c47e68541df2a696df9d786834f40",
+ "js/ui/reset.js": "8b09a334baad30cc4ddb8d7b186790cd59c1c2eb06bfa13da07b032fca7c3220",
+ "js/ui/sheets.js": "adbf8c9922bf2f4a3e1155defaa8b5051bdaf9607451c995a9584037bdf4db57",
+ "js/ui/timer.js": "fe5a2ec3422281fa1cf72ed1eff4ed41bcf845013347ee6637cffd3fb7c4c199",
  "js/ui/today.js": "c7678a7cd8b3800e99712a5e72703cd5e7ca986d285f81c7a8b198aceb4a43b8",
- "js/ui/train.js": "4ae005ca7fb2cb14219474f34126ffdcf8c825e712d64d8bdd46d93b4a4ae1fc",
+ "js/ui/train.js": "95e93d6c41e7b313cb42a7d92f619fb3b93b466f0a7d06670091d19fc733de2d",
  "js/ui/welcome.js": "873bcc3b707871aa75149555a36920027b977a1a10342f836d6fa657063752ea",
  "js/ui/workout.js": "b486b4891df659d02d5a667933427cb71f7e712384ea879235fac71aceb5e23c",
  "logo.svg": "eb22d465778b2f39f4f8b48ba851641b03e2b548027a50ce27876d14b932e8f2",
  "manifest.webmanifest": "c235edc7e7df33e8c764cc6ae209f83c854b2a2fc41d84689c22f4d74724213a",
- "offline.html": "9addeeabe575019f62bc1e4ddb5d6de003ef1cc264567493c866c0ef91655a5e",
- "style.css": "509a9114b73cce28744ecb025833177471d3fb9b32ca8f6945f4ed6913d3fe3f"
+ "offline.html": "b94dffeaaee5e2a2d606886c4d5c126b22d0e640aea902a2c83db62025034238",
+ "style.css": "ec0cf96048f2102edf0da79b6e3d4496ffb85c050a31989022b4fa9d73fe014f"
 };
 // </stamp>
-const PREFIX = 'swarthh-', CACHE = PREFIX + VERSION, scope = self.registration.scope;
+const scope = self.registration.scope, PATH = new URL(scope).pathname;
+/** The folder is part of the name, so two copies on one address never delete each other's files. */
+const PREFIX = `swarthh-${PATH}-`, CACHE = PREFIX + VERSION, OLD = /^swarthh-[0-9a-f]+$/;
 
 const hex = (buffer) => [...new Uint8Array(buffer)].map((b) => b.toString(16).padStart(2, '0')).join('');
 /** One file from the network, only if it is exactly the one this version was made with. */
@@ -137,7 +139,7 @@ self.addEventListener('install', (event) => event.waitUntil((async () => {
   catch (error) { if (!known) await caches.delete(CACHE); throw error; }
 })()));
 self.addEventListener('activate', (event) => event.waitUntil((async () => {
-  for (const name of await caches.keys()) if (name.startsWith(PREFIX) && name !== CACHE) await caches.delete(name);
+  for (const name of await caches.keys()) if ((name.startsWith(PREFIX) || OLD.test(name)) && name !== CACHE) await caches.delete(name);
   await self.clients.claim();
 })()));
 /** Tapping "your timer ended" brings SWARTHH to the front. */
@@ -150,5 +152,9 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET' || url.origin !== here.origin || !url.pathname.startsWith(here.pathname)) return;
   const path = decodeURI(url.pathname.slice(here.pathname.length)) || 'index.html';
   if (Object.hasOwn(FILES, path)) event.respondWith(saved(path).then((hit) => hit ?? fetch(request)));
-  else if (request.mode === 'navigate') event.respondWith(fetch(request).catch(async () => (await saved('offline.html')) ?? Response.error()));
+  else if (request.mode === 'navigate') event.respondWith(fetch(request).catch(async () => {
+    const page = await saved('offline.html');
+    // Its links must work from any address below this folder.
+    return page ? new Response((await page.text()).replaceAll('href="', `href="${PATH}`), { headers: { 'content-type': 'text/html; charset=utf-8' } }) : Response.error();
+  }));
 });

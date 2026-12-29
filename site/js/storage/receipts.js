@@ -4,7 +4,7 @@
  */
 export const LIMITS = { file: 15_000_000, side: 1280, picture: 2_000_000, all: 60_000_000 };
 export const TYPES = ['image/jpeg', 'image/png', 'image/webp'];
-const DAY = 86_400_000;
+const WEEK = 7 * 86_400_000;
 export class ReceiptError extends Error {}
 const wait = (request) => new Promise((ok, no) => { request.onsuccess = () => ok(request.result); request.onerror = () => no(request.error); });
 
@@ -13,12 +13,14 @@ function database(name) {
   const open = () => (opened ??= new Promise((ok, no) => {
     const r = indexedDB.open(name, 1);
     r.onupgradeneeded = () => r.result.createObjectStore('receipts', { keyPath: 'id' });
-    r.onsuccess = () => { r.result.onversionchange = () => { r.result.close(); opened = null; }; ok(r.result); };
+    r.onsuccess = () => { r.result.onversionchange = () => { r.result.close(); opened = null; }; r.result.onclose = () => { opened = null; }; ok(r.result); };
     r.onerror = () => { opened = null; no(r.error); };
   }));
-  const use = async (mode, run) => { const tx = (await open()).transaction('receipts', mode), result = await wait(run(tx.objectStore('receipts'))); if (mode === 'readwrite') await new Promise((ok, no) => { if (tx.error) return no(tx.error); tx.oncomplete = ok; tx.onabort = () => no(tx.error); }); return result; };
+  /** Browsers may drop a connection, for example after the phone slept. Then it is opened once more. */
+  const begin = async (mode) => { try { return (await open()).transaction('receipts', mode); } catch (error) { if (error?.name !== 'InvalidStateError') throw error; opened = null; return (await open()).transaction('receipts', mode); } };
+  const use = async (mode, run) => { const tx = await begin(mode), result = await wait(run(tx.objectStore('receipts'))); if (mode === 'readwrite') await new Promise((ok, no) => { if (tx.error) return no(tx.error); tx.oncomplete = ok; tx.onabort = () => no(tx.error); }); return result; };
   // Plain bytes, the simplest thing every browser can store.
-  const unpacked = (r) => r && { id: r.id, hash: r.hash, added: r.added, blob: new Blob([r.bytes], { type: 'image/jpeg' }) };
+  const unpacked = (r) => r && { id: r.id, hash: r.hash, added: r.added, loose: r.loose, blob: new Blob([r.bytes], { type: 'image/jpeg' }) };
   return { get: async (id) => unpacked(await use('readonly', (s) => s.get(id))), all: async () => (await use('readonly', (s) => s.getAll())).map(unpacked), put: async ({ blob, ...r }) => { const bytes = await blob.arrayBuffer(); return use('readwrite', (s) => s.put({ ...r, bytes })); }, remove: (id) => use('readwrite', (s) => s.delete(id)) };
 }
 /** For the demo: pictures are gone when the tab closes. */
@@ -55,13 +57,17 @@ export function createReceipts({ demo = false, name = 'swarthh-receipts', onChan
       try { await box.put({ id, blob, hash, added: Date.now() }); } catch { throw new ReceiptError("The picture couldn't be stored. This browser may be full or in private mode. Remove the picture to save the expense without it."); }
       await quiet(count);
     },
-    /** Deletes pictures that nothing mentions any more. New ones wait a day, because another tab may still be saving. */
+    /** Deletes pictures that nothing has mentioned for a week. Until then another open tab may still save or undo something that needs them. */
     async tidy(texts, now = Date.now()) {
-      await quiet(async () => { for (const r of await box.all()) if (now - r.added > DAY && !texts.some((t) => t.includes(r.id))) await box.remove(r.id); await count(); });
+      await quiet(async () => { for (const r of await box.all()) {
+        const wanted = texts.some((t) => t.includes(r.id));
+        if (wanted ? r.loose : !r.loose) await box.put({ ...r, loose: wanted ? undefined : now }); else if (!wanted && now - r.loose > WEEK) await box.remove(r.id);
+      } await count(); });
     },
     /** Pictures as text for a backup file. */
     async pack(ids) {
       const out = [];
+      if (!ids.size) return out;
       for (const r of await box.all()) if (ids.has(r.id)) out.push({ id: r.id, hash: r.hash, data: await new Promise((ok, no) => { const f = new FileReader(); f.onload = () => ok(f.result.slice(f.result.indexOf(',') + 1)); f.onerror = () => no(f.error); f.readAsDataURL(r.blob); }) });
       return out;
     },
