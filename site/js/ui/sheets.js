@@ -7,16 +7,25 @@ import { shown, stored, unitName } from '../domain/units.js';
 import { STAGE_IDEAS } from '../domain/goals.js';
 import { LIMITS, OPTIONS, PERSON, cleanPerson, cleanProfile, isTime, newId } from '../storage/schema.js';
 import { $, badge, chips, esc } from './common.js';
+import { receiptBox, receiptPart } from './receiptBox.js';
 
 const el = $('#sheet');
 el.addEventListener('click', (e) => { if (e.target === el || e.target.closest('[data-close]')) el.close(); });
-/** onSubmit returns an error to show, or nothing to close the sheet. */
+/** onSubmit returns an error to show, or nothing to close the sheet. When it has to wait, the button is off until it is done. */
 export function openSheet(title, body, onSubmit, { save = 'Save', remove = '', danger = false } = {}) {
   el.innerHTML = `<form novalidate><div class="row"><h2 id="sheet-title">${title}</h2><button type="button" class="link" data-close>Cancel</button></div>${body}<p class="error" role="alert"></p>
     <button class="btn wide ${danger ? 'danger' : 'accent'}">${save}</button>${remove ? `<button type="button" class="btn danger wide" data-remove>${remove}</button>` : ''}</form>`;
   el.setAttribute('aria-labelledby', 'sheet-title');
   const form = $('form', el);
-  form.onsubmit = (e) => { e.preventDefault(); const error = onSubmit(new FormData(form)); if (error) $('.error', form).textContent = error; else el.close(); };
+  const finish = (error) => { if (!form.isConnected) return; if (error) $('.error', form).textContent = error; else el.close(); }, go = $('.btn.wide', form);
+  form.onsubmit = (e) => {
+    e.preventDefault();
+    if (go.disabled) return;
+    const result = onSubmit(new FormData(form));
+    if (!result?.then) return finish(result);
+    go.disabled = true;
+    result.then(finish, () => finish("That didn't work, and nothing was saved. Please try again.")).finally(() => { go.disabled = false; });
+  };
   el.showModal();
   return form;
 }
@@ -33,7 +42,7 @@ function watchAmount(form, locale, show) {
 }
 const amountError = ({ unclear }, text) => (unclear ? `“${text}” could mean two amounts. Type it like 1250 or 1250.50.` : 'Enter an amount, like 120 or 49.50.');
 
-export function expenseSheet({ store, today, currency, model, saved, undoable, show, locale }, { id, day: startDay } = {}) {
+export function expenseSheet({ store, today, currency, model, saved, undoable, show, locale, receipts }, { id, day: startDay } = {}) {
   const { state } = store, old = state.expenses.find((e) => e.id === id);
   const bill = old?.billId ? state.bills.find((b) => b.id === old.billId) : null, counts = new Map();
   for (const e of state.expenses.slice(-60)) { const k = `${e.category}|${e.note}`; if (e.note && !e.billId) counts.set(k, { e, n: (counts.get(k)?.n ?? 0) + 1 }); }
@@ -44,19 +53,24 @@ export function expenseSheet({ store, today, currency, model, saved, undoable, s
     ${input('note', 'Note', old?.note, 'maxlength="80" placeholder="Lunch, bus ticket"')}
     <fieldset><legend>Category</legend>${chips('category', Object.fromEntries(CATEGORIES.map((c) => [c, c])), old?.category ?? 'Food')}<p class="small hint" id="hint" aria-live="polite"></p></fieldset>
     ${input('day', 'Date', old?.day ?? startDay ?? today, `type="date" max="${today}"`)}
-    <label class="check"><input type="checkbox" name="monthly" ${old?.billId ? 'checked' : ''}><span>${bill ? `Payment for ${esc(bill.name)}` : 'Monthly bill'}<br><span class="muted small">${bill ? 'Changing this payment leaves the bill as it is. Edit the bill on the Money screen.' : 'It comes back every month and is set aside from your daily allowance.'}</span></span></label>`, (data) => {
+    <label class="check"><input type="checkbox" name="monthly" ${old?.billId ? 'checked' : ''}><span>${bill ? `Payment for ${esc(bill.name)}` : 'Monthly bill'}<br><span class="muted small">${bill ? 'Changing this payment leaves the bill as it is. Edit the bill on the Money screen.' : 'It comes back every month and is set aside from your daily allowance.'}</span></span></label>
+    ${receiptPart(old)}`, (data) => {
     const read = readAmount(data.get('amount'), locale), amount = read.minor, day = data.get('day'), category = data.get('category');
     if (!amount) return amountError(read, data.get('amount'));
     if (!isDay(day) || day > today) return 'Choose today or an earlier date.';
+    const doubt = receipt.check({ amount, day });
+    if (doubt) return doubt;
     // Choosing something other than the suggestion is a correction, and teaches the model.
     const corrected = old ? old.corrected || category !== old.category : suggestion !== null && category !== suggestion;
-    saved(monthOf(day));
-    const note = data.get('note').trim(), record = { id: old?.id ?? newId(), amount, category, note, day, createdDay: old?.createdDay ?? today, corrected, billId: old?.billId ?? null }, monthly = data.get('monthly') === 'on', verdict = store.state.budgetDays[day], final = verdict && !verdict.noBudget;
-    undoable((s) => { const { [day]: _, ...noSpend } = s.noSpend; 
+    const note = data.get('note').trim(), details = data.get('details').trim(), record = { id: old?.id ?? newId(), amount, category, note, day, createdDay: old?.createdDay ?? today, corrected, billId: old?.billId ?? null, ...(receipt.id ? { receipt: receipt.id } : {}), ...(details ? { details } : {}) }, monthly = data.get('monthly') === 'on', verdict = store.state.budgetDays[day], final = verdict && !verdict.noBudget;
+    const save = () => { saved(monthOf(day)); undoable((s) => { const { [day]: _, ...noSpend } = s.noSpend;
       let next = { ...s, noSpend, expenses: put(s.expenses, record) };
       if (monthly && !record.billId) { const made = billFrom(newId(), record); next = { ...next, bills: [...next.bills, made], expenses: put(next.expenses, { ...record, billId: made.id }) }; }
       return monthly ? next : unlink(next, record.id);
-    }, `${old ? 'Expense changed' : 'Expense added'}: ${note || category}, ${show(amount)}`, final ? "That day's budget result was already final, so its XP stays the same." : '');
+    }, `${old ? 'Expense changed' : 'Expense added'}: ${note || category}, ${show(amount)}`, final ? "That day's budget result was already final, so its XP stays the same." : ''); };
+    // The picture first: an expense never points to a picture that couldn't be stored.
+    const waiting = receipt.keep();
+    return waiting ? waiting.then(() => { save(); }, (error) => error.message) : save();
   }, { remove: old && 'Delete expense' });
   const suggest = () => {
     if (touched) return;
@@ -66,6 +80,7 @@ export function expenseSheet({ store, today, currency, model, saved, undoable, s
     $('#hint', form).innerHTML = s ? `${badge(s.status)} ${s.status === 'average' ? 'Your most common category.' : s.sure ? `Suggested ${s.category}. Tap another to correct it.` : 'Not sure about this one, so it is set to Other.'}`
       : model.status === 'insufficient' && form.elements.note.value ? `${badge('insufficient')} Suggestions start after ${model.need} expenses with notes. You have ${model.have}.` : '';
   };
+  const receipt = receiptBox(form, { receipts, state: () => store.state, old, today, locale, show, monthFirst: state.settings.dates === 'month', onText: () => suggest() });
   const reading = watchAmount(form, locale, show);
   form.elements.note.oninput = suggest;
   form.addEventListener('change', (e) => { if (e.target.name === 'category') { touched = true; $('#hint', form).textContent = ''; } });

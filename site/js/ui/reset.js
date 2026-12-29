@@ -1,4 +1,5 @@
 import { playLeft } from '../reset/limit.js';
+import { elapsed, isRunning, newClock, pause as hold, position, resume } from '../domain/clock.js';
 import { newId } from '../storage/schema.js';
 import { ALL, AWAY, EXERCISES, GAMES, KIND_WORDS, MOODS, PROMPTS, SUPPORT, find, soundsUrgent, suggestions } from '../reset/content.js';
 import { bubbles } from '../reset/games/bubbles.js';
@@ -77,17 +78,17 @@ function finished() {
 export function guide(id, then) {
   const x = EXERCISES.find((e) => e.id === id), steps = x.steps ?? Array.from({ length: x.rounds }, () => x.breath).flat();
   openStage(x.name, `<div class="guide"><div class="breath ${x.breath ? '' : 'still'}" aria-hidden="true"></div><p class="step" role="status"></p><p class="num muted" data-left aria-hidden="true"></p>${x.note ? `<p class="small muted">${x.note}</p>` : ''}</div><div class="tools"><button type="button" class="btn" data-pause>Pause</button><button type="button" class="btn" data-skip>${x.breath ? 'Finish' : 'Next'}</button></div>`, 'guide-stage', then);
-  let at = 0, left = steps[0][1] * 1000, last = Date.now(), paused = false;
+  const parts = steps.map(([name, seconds]) => ({ name, ms: seconds * 1000 }));
+  let clock = newClock(Date.now()), at = 0;
   const step = $('.step', stage), time = $('[data-left]', stage), orb = $('.breath', stage), pause = $('[data-pause]', stage);
   const show = () => { step.textContent = steps[at][0]; if (x.breath) { orb.style.transitionDuration = `${steps[at][1]}s`; orb.classList.toggle('in', at % 2 === 0); } };
-  function next() {
-    at++;
-    if (at < steps.length) { left = steps[at][1] * 1000; show(); return; }
+  function end() {
     clearInterval(timer); step.textContent = 'That was all. Stay as long as you like.'; time.textContent = ''; $('.tools', stage).remove(); orb.classList.remove('in');
   }
-  const timer = setInterval(() => { const t = Date.now(); if (!paused) left -= t - last; last = t; if (left <= 0) next(); if (at < steps.length) time.textContent = x.breath ? Math.max(1, Math.ceil(left / 1000)) : countdown(left); }, 200);
-  pause.onclick = () => { paused = !paused; pause.textContent = paused ? 'Continue' : 'Pause'; if (paused) orb.classList.remove('in'); else show(); };
-  $('[data-skip]', stage).onclick = () => { if (x.breath) at = steps.length; next(); };
+  function tick() { const p = position(parts, elapsed(clock, Date.now())); if (p.done) return end(); if (p.index !== at) { at = p.index; show(); } time.textContent = x.breath ? Math.max(1, Math.ceil(p.left / 1000)) : countdown(p.left); }
+  const timer = setInterval(tick, 200);
+  pause.onclick = () => { const on = isRunning(clock), t = Date.now(); clock = on ? hold(clock, t) : resume(clock, t); pause.textContent = on ? 'Continue' : 'Pause'; if (on) orb.classList.remove('in'); else show(); };
+  $('[data-skip]', stage).onclick = () => { if (x.breath) return end(); clock = { ...clock, elapsed: clock.elapsed + position(parts, elapsed(clock, Date.now())).left }; tick(); };
   stop = () => clearInterval(timer); requestAnimationFrame(show);
 }
 export function write(id, { save, then }) {

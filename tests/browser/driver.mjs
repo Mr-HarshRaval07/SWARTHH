@@ -9,6 +9,8 @@ const PLACES = [process.env.BROWSER_PATH, 'C:/Program Files (x86)/Microsoft/Edge
   '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/microsoft-edge'];
 export const browserPath = PLACES.find((p) => p && existsSync(p));
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+/** A browser that stops answering fails with the name of the step, instead of hanging until the whole test runs out of time. */
+const within = (ms, what, promise) => { let t; return Promise.race([promise, new Promise((_, no) => { t = setTimeout(() => no(new Error(`The browser gave no answer in ${ms / 1000} s: ${what}`)), ms); })]).finally(() => clearTimeout(t)); };
 
 /** A new browser with its own empty profile in the temp folder. It never touches a real one. */
 export async function launch() {
@@ -53,7 +55,7 @@ export async function launch() {
         ready: () => page.wait(() => document.querySelector('#main')?.children.length > 0),
         /** Runs a function inside the page. Arguments must be plain JSON. */
         run: async (fn, ...args) => {
-          const r = await call('Runtime.evaluate', { expression: `(${fn})(...${JSON.stringify(args)})`, awaitPromise: true, returnByValue: true, userGesture: true });
+          const r = await within(25_000, String(fn).slice(0, 160), call('Runtime.evaluate', { expression: `(${fn})(...${JSON.stringify(args)})`, awaitPromise: true, returnByValue: true, userGesture: true }));
           if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description ?? r.exceptionDetails.text);
           return r.result.value;
         },
@@ -77,11 +79,13 @@ export async function launch() {
       if (url) await page.goto(url);
       return page;
     }
-    return { open, close: () => send('Target.disposeBrowserContext', { browserContextId }) };
+    return { open, /** The checks are over by now, so a slow clean-up is reported but fails nothing. The whole browser is closed at the end anyway. */
+      close: () => within(8000, 'closing a test user', send('Target.disposeBrowserContext', { browserContextId })).catch((e) => { console.warn(e.message); }) };
   }
   async function close() {
-    await send('Browser.close').catch(() => {});
-    await Promise.race([new Promise((r) => { child.once('exit', r); }), sleep(3000)]);
+    const gone = new Promise((r) => { child.once('exit', r); });
+    await within(5000, 'closing', send('Browser.close')).catch(() => {});
+    await Promise.race([gone, sleep(3000).then(() => { child.kill(); })]);
     await rm(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }).catch(() => {});
   }
   return { user, close };

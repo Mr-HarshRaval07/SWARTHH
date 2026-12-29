@@ -15,6 +15,8 @@ export function startTimer(state, questId, now) {
   const next = stopTimer(state, now), quest = next.quests.find((q) => q.id === questId);
   return { ...next, timer: { questId, startedAt: now, elapsed: 0 } , ...(quest ? {} : { timer: null }) };
 }
+/** Ends the timer without counting anything. */
+export const dropTimer = (state) => ({ ...state, timer: null });
 export const pauseTimer = (state, now) => ({ ...state, timer: pause(state.timer, now) });
 export function timeLeft(state, now) {
   const quest = state.quests.find((q) => q.id === state.timer.questId);

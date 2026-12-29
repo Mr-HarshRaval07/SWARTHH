@@ -6,6 +6,9 @@ import { RECOVERY_TEXT, recovery } from '../domain/healthEngine.js';
 import { shown, unitName, withUnit } from '../domain/units.js';
 import { XP } from '../domain/xpEngine.js';
 import { OPTIONS } from '../storage/schema.js';
+import { elapsed } from '../domain/clock.js';
+import { currentOf, workoutBar } from './workout.js';
+import { clockText } from './timer.js';
 import { button, dateText, dayText, esc, plural } from './common.js';
 
 const PATTERN = { squat: 'leg', push: 'pushing', hinge: 'hip', pull: 'pulling', core: 'core', calf: 'calf', arms: 'arm' };
@@ -24,16 +27,17 @@ function injuryNote(hidden, profile) {
   return `<section class="card alert full stack"><p><strong>${plural(hidden.length, 'exercise')} hidden</strong> because of your ${joints(profile.injuries)}. Please have a doctor or physiotherapist check it before you train. The rest may still not be right for you.</p>
     ${hidden.length ? `<details id="hidden"><summary>See what's hidden</summary><ul>${hidden.map((h) => `<li>${esc(h.exercise.name)} (${joints(h.joints)})</li>`).join('')}</ul></details>` : ''}</section>`;
 }
-function logger(state, x, p) {
+function logger(state, x, p, now) {
   const sets = state.workout.sets.filter((s) => s.exerciseId === x.id), last = sets.at(-1) ?? lastSet(state, x.id);
   return `${sets.length ? `<ol class="sets num">${sets.map((s, i) => `<li>${s.reps} ${x.hold ? 'sec' : 'reps'}${s.weight ? ` × ${withUnit('weight', s.weight, state.settings.units)}` : ''}${i === sets.length - 1 ? ` <button class="link small" data-do="undoSet" data-id="${x.id}" data-k="u${x.id}" aria-label="Remove last set, ${esc(x.name)}">Remove</button>` : ''}</li>`).join('')}</ol>` : ''}
+    ${x.hold ? `<div class="row start">${state.workout.timed?.exerciseId === x.id ? `<b class="num" data-hold>${clockText(elapsed(state.workout.timed, now))}</b>${button('Stop', 'holdStop', { data: { id: x.id }, cls: 'accent', key: `h${x.id}` })}` : button('Time this hold', 'holdStart', { data: { id: x.id }, key: `h${x.id}` })}</div>` : ''}
     <form class="log" data-log="${x.id}"><label class="field"><span>${x.hold ? 'Seconds' : 'Reps'}</span><input id="reps-${x.id}" data-keep name="reps" inputmode="numeric" autocomplete="off" value="${last?.reps ?? ''}"></label>
     ${x.loaded ? `<label class="field"><span>Weight (${unitName('weight', state.settings.units)})</span><input id="kg-${x.id}" data-keep name="weight" inputmode="decimal" autocomplete="off" value="${shown('weight', last?.weight, state.settings.units) || ''}"></label>` : ''}
     <button class="btn ${sets.length < p.sets ? 'accent' : ''}" data-k="l${x.id}">${sets.length < p.sets ? `Log set ${sets.length + 1}` : 'Extra set'}</button></form>`;
 }
 const history = (state, today) => `<section class="stack full"><h2>History</h2>${state.workoutLogs.length ? `<ul class="list">${state.workoutLogs.toReversed().slice(0, 20).map((l) => {
   const by = Map.groupBy ? Map.groupBy(l.sets, (s) => s.exerciseId) : l.sets.reduce((m, s) => m.set(s.exerciseId, [...(m.get(s.exerciseId) ?? []), s]), new Map());
-  return `<li class="pad"><details id="log-${esc(l.id)}"><summary class="row"><span>${dayText(l.day, today)}, ${esc(l.title)}</span><span class="muted num">${plural(l.sets.length, 'set')}</span></summary><ul class="plain">${[...by].map(([id, sets]) => `<li>${esc(nameOf(state, id))}<br><span class="muted small num">${sets.map((s) => (s.weight ? `${s.reps} × ${withUnit('weight', s.weight, state.settings.units)}` : s.reps)).join(', ')}</span></li>`).join('')}</ul></details></li>`; }).join('')}</ul>` : '<p class="muted">Finished workouts appear here.</p>'}</section>`;
+  return `<li class="pad"><details id="log-${esc(l.id)}"><summary class="row"><span>${dayText(l.day, today)}, ${esc(l.title)}</span><span class="muted num">${plural(l.sets.length, 'set')}${l.minutes ? `, ${l.minutes} min` : ''}</span></summary><ul class="plain">${[...by].map(([id, sets]) => `<li>${esc(nameOf(state, id))}<br><span class="muted small num">${sets.map((s) => (s.weight ? `${s.reps} × ${withUnit('weight', s.weight, state.settings.units)}` : s.reps)).join(', ')}</span></li>`).join('')}</ul></details></li>`; }).join('')}</ul>` : '<p class="muted">Finished workouts appear here.</p>'}</section>`;
 
 /** What changed in an open workout after an injury was reported, in plain words and without promises. */
 function swapNote(state, workout, profile) {
@@ -44,14 +48,14 @@ function swapNote(state, workout, profile) {
     ${workout.plan.length ? '' : '<p><strong>Nothing suitable is left in this workout, so please stop here.</strong> A doctor or physiotherapist can tell you what to do next.</p>'}
     <p class="small">SWARTHH can't diagnose an injury or tell whether any exercise is safe for you, including the replacements. Stop if anything hurts, and get your ${joints(profile.injuries)} checked before you train.${workout.sets.length ? ' Sets you already logged are kept.' : ''}</p></section>`;
 }
-export function trainScreen({ state, today, trainAt }) {
+export function trainScreen({ state, today, now, trainAt }) {
   const profile = state.profile;
   if (!profile) return `<h1 class="full">Train</h1><section class="card stack full"><h2>Tell us what fits you</h2><p>Your goal, equipment and any injuries decide which exercises you see. A few questions are enough for a first plan, and you can change all of it.</p><div class="row wrap start">${button('Build my plan', 'intro', { cls: 'accent' })}${button('Fill in the details myself', 'profile')}</div></section>${DISCLAIMER}`;
   const sorted = filterExercises(EXERCISES, profile), note = injuryNote(sorted.injury, profile);
   if (state.workout) {
     const w = state.workout, need = Math.max(1, Math.ceil(plannedSets(w.plan) / 2));
-    return `<header class="full row"><h1>${esc(w.title)}</h1><span class="muted num">${w.sets.length} of ${plannedSets(w.plan)} sets</span></header>${swapNote(state, w, profile)}${note}
-      ${w.plan.map((p) => { const x = lookup(state, p.exerciseId); return x ? `<section class="card stack"><div><h2>${esc(x.name)}</h2><p class="muted small num">${target(p)}</p></div>${logger(state, x, p)}${how(x)}</section>` : ''; }).join('')}
+    return `<header class="full row"><h1>${esc(w.title)}</h1><span class="muted num">${w.sets.length} of ${plannedSets(w.plan)} sets</span></header>${workoutBar(state, now)}${swapNote(state, w, profile)}${note}
+      ${w.plan.map((p) => { const x = lookup(state, p.exerciseId); const here = p === currentOf(w); return x ? `<section class="card stack ${here ? 'here' : ''}" id="do-${x.id}" ${here ? 'aria-current="step"' : ''}><div><h2>${esc(x.name)}</h2><p class="muted small num">${here ? '<strong>Now.</strong> ' : ''}${target(p)}</p></div>${logger(state, x, p, now)}${how(x)}</section>` : ''; }).join('')}
       <div class="stack full">${button(`Finish workout, +${XP.workout} XP`, 'finishWorkout', { cls: 'accent wide', attrs: canFinish(w) ? '' : 'disabled' })}
       ${canFinish(w) ? '' : w.plan.length ? `<p class="muted small">Log at least ${need} sets to finish.</p>` : ''}${button('Discard workout', 'discardWorkout', { cls: 'wide danger' })}</div>${DISCLAIMER}`;
   }
@@ -71,5 +75,6 @@ export function trainScreen({ state, today, trainAt }) {
       <ul class="plain">${week.map((d, i) => `<li class="row"><div class="grow"><strong>${esc(d.title)}</strong> <span class="muted small">${d.place}${i === finished % week.length ? ', next' : ''}</span><br><span class="muted small">${d.items.map((x) => esc(nameOf(state, x.exerciseId))).join(', ') || 'Nothing suitable'}</span></div>${button('Edit', 'planDay', { data: { index: i }, key: `day${i}`, attrs: `aria-label="Edit day ${i + 1}, ${esc(d.title)}"` })}</li>`).join('')}</ul>
       <div class="row wrap start">${week.length < 7 ? button('Add a day', 'planDay', { data: { index: week.length }, key: 'dayNew' }) : ''}${state.routine ? button('Use a new suggestion', 'planReset') : ''}</div>
       <details id="why-plan"><summary>Why this plan</summary>${state.routine ? '<p>You edited this week, so it stays as you made it. Painful areas are still checked before every workout.</p>' : `<ul>${whyPlan(profile, finished).map((x) => `<li>${esc(x)}</li>`).join('')}</ul>`}</details></section>
+    <section class="card full row wrap" id="other-moves"><div class="grow"><h2>Running, walking, cycling, yoga</h2><p class="muted small">Time them and add the distance yourself.</p></div><a class="btn" href="#timer">Open the timer</a></section>
     ${history(state, today)}${DISCLAIMER}`;
 }

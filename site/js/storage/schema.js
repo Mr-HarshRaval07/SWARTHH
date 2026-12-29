@@ -142,7 +142,7 @@ export function sanitize(raw, today) {
     routine: cleanRoutine(raw.routine), own: uniqueBy(list(raw.own).filter((x) => idOk(x?.id) && x.id.startsWith('own-') && text(x.name, 60)).map((x) => ({ id: x.id, name: text(x.name, 60) }))),
     expenses: uniqueBy(list(raw.expenses).filter((e) => idOk(e?.id) && Number.isSafeInteger(e.amount) && e.amount > 0 && isDay(e.day)).map((e) => ({
       id: e.id, amount: e.amount, day: e.day, createdDay: isDay(e.createdDay) ? e.createdDay : e.day, note: text(e.note, 80),
-      category: CATEGORIES.includes(e.category) ? e.category : 'Other', corrected: e.corrected === true, billId: billIds.has(e.billId) ? e.billId : null, ...(idOk(e.receipt) ? { receipt: e.receipt } : {}),
+      category: CATEGORIES.includes(e.category) ? e.category : 'Other', corrected: e.corrected === true, billId: billIds.has(e.billId) ? e.billId : null, ...(idOk(e.receipt) ? { receipt: e.receipt } : {}), ...(text(e.details, 500) ? { details: text(e.details, 500) } : {}),
     }))),
     bills,
     noSpend: dayMap(raw.noSpend, (x) => x === true),

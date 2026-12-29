@@ -1,4 +1,3 @@
-import { EXERCISES, exercise } from './data/exercises.js';
 import { demoState } from './data/demo.js';
 import { amountLocale, defaultCurrency, money } from './domain/budgetEngine.js';
 import { pendingBills } from './domain/bills.js';
@@ -10,34 +9,36 @@ import { createModels } from './ml/service.js';
 import { answer, outlooksFor, recommend } from './mind/orchestrator.js';
 import { weeklyReview } from './mind/review.js';
 import { find as resetItem } from './reset/content.js';
-import { addCount, isDone, isDue, knowsDays, restore, setCompletion, stampTimes } from './domain/quests.js';
+import { addCount, isDone, knowsDays, restore, setCompletion, stampTimes } from './domain/quests.js';
 import { waiting } from './domain/reminders.js';
 import { backupStatus } from './domain/backup.js';
 import { streaks } from './domain/streakEngine.js';
-import { pauseTimer, startTimer, stopTimer, timeLeft } from './domain/timer.js';
-import { canFinish } from './domain/workoutFilter.js';
-import { nextSession } from './domain/plan.js';
-import { isBest, milestones, workoutsThisMonth } from './domain/encourage.js';
+import { dropTimer, pauseTimer, startTimer, stopTimer, timeLeft } from './domain/timer.js';
+import { milestones } from './domain/encourage.js';
 import { addPlay, playLeft } from './reset/limit.js';
 import { introSheet } from './ui/intro.js';
-import { daySheet, nameOf } from './ui/planSheet.js';
+import { daySheet } from './ui/planSheet.js';
 import { bossView } from './domain/bossEngine.js';
 import { XP, progress } from './domain/xpEngine.js';
 import { LocalStorageAdapter } from './storage/adapters.js';
 import { emptyState, hasData, newId } from './storage/schema.js';
+import { createReceipts } from './storage/receipts.js';
 import { createStore } from './storage/store.js';
 import { createApp } from './pwa.js';
 import { saveFile } from './ui/files.js';
 import { copiesCard, recoveryScreen } from './ui/recovery.js';
 import { emblem, wordmark } from './ui/logo.js';
 import { lifeActions, lifeScreen } from './ui/life.js';
+import { timerActions, timerScreen, bigClock, clockText } from './ui/timer.js';
+import { restLeft, workoutActions } from './ui/workout.js';
+import { view } from './domain/session.js';
+import { elapsed } from './domain/clock.js';
 import { goalsScreen } from './ui/goals.js';
 import { healthScreen } from './ui/health.js';
 import { mindScreen } from './ui/mind.js';
 import { modelsScreen } from './ui/models.js';
 import { welcomeScreen } from './ui/welcome.js';
 import { choose, gentleReturn, guide, play, resetScreen, write } from './ui/reset.js';
-import { stored, unitName } from './domain/units.js';
 import { $, setDateOrder, ICON, button, countdown, esc, memo } from './ui/common.js';
 import { celebrate, enter, floatXp, hitBoss, pop, settle, snapshot } from './ui/effects.js';
 import { moneyScreen } from './ui/money.js';
@@ -60,14 +61,18 @@ const storage = safeStorage();
 let started = false;
 const store = createStore({ adapter: new LocalStorageAdapter(storage, KEY), today, firstState: (day) => (DEMO ? demoState(day, homeCurrency) : emptyState(day, homeCurrency)), finish: (before, after) => stampTimes(before, after, today(), minutesNow()) });
 
+/** Pictures are outside the main data. A redraw after a change keeps their count in Profile right. */
+const receipts = createReceipts({ demo: DEMO, onChange: () => { if (started && !store.locked && tab() === 'profile') render(); } });
+const pictureIds = (state) => new Set(state.expenses.map((e) => e.receipt).filter(Boolean));
 /** `side` screens are in the sidebar on wide screens only. Phones reach them from Today and the header. `null` has no tab. */
-const SCREENS = { today: ['Today', todayScreen], quests: ['Quests', questsScreen], train: ['Train', trainScreen], money: ['Money', moneyScreen], goals: ['Goals', goalsScreen, 'side'], reset: ['RESET', resetScreen], life: ['My Life', lifeScreen, 'side'], profile: ['Profile', profileScreen, 'side'], mind: ['MIND', mindScreen, null], health: ['Health', healthScreen, null], models: ['Models', modelsScreen, null] };
+const SCREENS = { today: ['Today', todayScreen], quests: ['Quests', questsScreen], train: ['Train', trainScreen], money: ['Money', moneyScreen], goals: ['Goals', goalsScreen, 'side'], reset: ['RESET', resetScreen], life: ['My Life', lifeScreen, 'side'], profile: ['Profile', profileScreen, 'side'], mind: ['MIND', mindScreen, null], health: ['Health', healthScreen, null], models: ['Models', modelsScreen, null], timer: ['Timer', timerScreen, null] };
 const main = $('#main'), toast = $('#toast');
-let month = monthOf(today()), rest = null;
+let month = monthOf(today());
 /** Where a hybrid user trains today, chosen on the Train screen. Forgotten after the workout. */
 let trainAt = null;
 function minutesNow() { return new Date().getHours() * 60 + new Date().getMinutes(); }
-const tab = () => (Object.hasOwn(SCREENS, location.hash.slice(1)) ? location.hash.slice(1) : 'today');
+/** `#code/queues` is the screen `code` with something chosen in it. */
+const tab = () => { const id = location.hash.slice(1).split('/')[0]; return Object.hasOwn(SCREENS, id) ? id : 'today'; };
 
 // Streaks and models depend on few fields, so ticking a habit doesn't retrain the expense models.
 const getStreaks = memo((quests, completions, day) => streaks({ quests, completions }, day));
@@ -94,6 +99,7 @@ function context() {
     get mind() { return recommend({ state, today: day, nowMinutes: minutesNow(), streaks: this.streaks, outlooks: this.outlooks, forecast: this.forecast, cash: (n) => money(n, state.settings.currency, navigator.language) }); },
     get unusual() { return getUnusual(state.expenses); },
     get storageSize() { return `${Math.ceil((store.original()?.length ?? 0) / 1024)} KB`; },
+    pictures: receipts.info,
     get copies() { return copiesCard(store.copies()); },
     history: store.history, app, backup: backupStatus(state, day),
   };
@@ -198,14 +204,19 @@ function comeBack() { gentleReturn({ go: (to) => { choose({ mood: null, support:
 function undoMind(change, message) { const { mind, reset } = store.state; store.update(change); const after = store.state; say(message, () => { if (store.state.mind !== after.mind || store.state.reset !== after.reset) return say("That changed again since, so it can't be undone."); store.update((s) => ({ ...s, mind, reset })); say('Undone.'); }); }
 /** Remembers that SWARTHH was open today, so habits left undone count as missed and other days don't. */
 function markSeen() { const day = today(); if (!store.locked && !store.state.seen[day]) store.update((s) => ({ ...s, seen: { ...s.seen, [day]: true } })); }
-/** A true and friendly line after a workout. The count includes the one being saved. */
-function cheerFor(day) { const sets = store.state.workout.sets.length, n = workoutsThisMonth(store.state, day) + 1; return `${sets} ${sets === 1 ? 'set' : 'sets'} done. That's ${n === 1 ? 'your first workout' : `${n} workouts`} this month`; }
+/** After the data itself is safe, the pictures from the same file follow. */
+async function bringPictures(text, next) {
+  const ids = pictureIds(next);
+  if (!ids.size) return;
+  const { added, failed } = await receipts.unpack(JSON.parse(text).receipts, ids);
+  if (added || failed) say(`Backup restored, with ${added} receipt ${added === 1 ? 'picture' : 'pictures'}.${failed ? ` ${failed} couldn't be used.` : ''}`);
+}
 let originalSaved = false;
 function recover(next, message) { try { quietly(() => store.recover(next, { originalSaved })); models.forget(); say(message); location.hash = 'today'; markSeen(); } catch (error) { say(error.message); } }
 
 async function askNotify() { try { return globalThis.Notification ? await Notification.requestPermission() : 'denied'; } catch { return 'denied'; } }
 // ---- Actions ----
-const sheetContext = () => ({ store, today: today(), currency: store.state.settings.currency, model: getModel(store.state.expenses), undoable, locale: amountLocale(store.state.settings.currency, navigator.language), show: (n) => money(n, store.state.settings.currency, navigator.language), saved: (m) => { month = m; } });
+const sheetContext = () => ({ store, receipts, today: today(), currency: store.state.settings.currency, model: getModel(store.state.expenses), undoable, locale: amountLocale(store.state.settings.currency, navigator.language), show: (n) => money(n, store.state.settings.currency, navigator.language), saved: (m) => { month = m; } });
 const quest = (id) => store.state.quests.find((q) => q.id === id);
 const ALL = [1, 2, 3, 4, 5, 6, 7];
 const actions = {
@@ -236,9 +247,13 @@ const actions = {
   keep({ id }) { store.update((s) => ({ ...s, reset: { ...s.reset, kit: s.reset.kit.includes(id) ? s.reset.kit.filter((x) => x !== id) : [...s.reset.kit, id] } })); },
   resetDropMessage({ id }) { undoMind((s) => ({ ...s, reset: { ...s.reset, messages: s.reset.messages.filter((m) => m.id !== id) } }), 'Message removed.'); },
   resetDropNote({ id }) { confirmSheet('Delete this writing?', "It can't be brought back from here.", 'Delete', () => { store.update((s) => ({ ...s, reset: { ...s.reset, notes: s.reset.notes.filter((n) => n.id !== id) } })); say('Deleted.'); }); },
-  timerStart({ id }) { store.update((s) => startTimer(s, id, Date.now())); },
+  timerStart({ id }) {
+    const { timer } = store.state, now = Date.now();
+    if (timer && timer.questId !== id && timeLeft(store.state, now) <= 0) return confirmSheet('One moment', `The timer of “${esc(quest(timer.questId).name)}” ran out. Did you do it?`, 'Yes, count it', () => store.update((s) => startTimer(s, id, now)), { danger: false });
+    store.update((s) => startTimer(s, id, now));
+  },
   timerPause() { store.update((s) => pauseTimer(s, Date.now())); },
-  timerStop() { undoable((s) => stopTimer(s, Date.now()), 'Timer stopped. Whole minutes were saved.'); },
+  timerStop() { undoable((s) => stopTimer(s, Date.now()), 'Whole minutes saved'); }, timerDrop() { undoable(dropTimer, 'Timer cancelled. Nothing was counted'); },
   starter() {
     const from = today(), q = (name, type, target, days = ALL) => ({ id: newId(), name, type, target, unit: '', reminder: null, archived: false, resumeDays: null, schedule: [{ from, days }] });
     store.update((s) => ({ ...s, quests: [...s.quests, q('Read a book', 'reading', 10), q('Meditate', 'meditation', 5), q('Workout', 'workout', 10, [1, 3, 5]), ...(s.quests.some((x) => x.id === 'water') ? [] : [{ id: 'water', ...NUTRITION.water, archived: false, resumeDays: null, reminder: null, schedule: [{ from, days: ALL }] }])] }));
@@ -270,20 +285,9 @@ const actions = {
     const chosen = id ? [quest(id)] : store.state.quests.filter((q) => !q.archived && q.reminder);
     saveFile('swarthh-quests.ics', toIcs(chosen, today()), 'text/calendar'); say('Open the calendar file to add the alarms.');
   },
-  startWorkout() { const day = today(); store.update((s) => { const { title, plan, swaps } = nextSession(EXERCISES, s, s.profile.place === 'hybrid' ? trainAt : null); return { ...s, workout: { day, title, plan, sets: [], swaps } }; }); trainAt = null; scrollTo(0, 0); },
-  undoSet({ id }) { store.update((s) => { const i = s.workout.sets.findLastIndex((x) => x.exerciseId === id); return { ...s, workout: { ...s.workout, sets: s.workout.sets.toSpliced(i, 1) } }; }); },
   trainAt({ place }) { trainAt = place; render(); },
   intro: () => introSheet(sheetContext()), planDay: ({ index }) => daySheet(sheetContext(), { index: Number(index) }),
   planReset() { undoable((s) => ({ ...s, routine: null }), 'SWARTHH suggests your week again'); },
-  finishWorkout() {
-    const day = today();
-    if (!canFinish(store.state.workout)) return;
-    rest = null;
-    undoable((s) => s.quests.filter((q) => q.type === 'workout' && isDue(q, day)).reduce((n, q) => setCompletion(n, q.id, day, { done: true }),
-      { ...s, workout: null, workoutLogs: [...s.workoutLogs, { id: newId(), day, title: s.workout.title, sets: s.workout.sets }] }), 'Workout saved', cheerFor(day));
-    scrollTo(0, 0);
-  },
-  discardWorkout() { rest = null; undoable((s) => ({ ...s, workout: null }), 'Workout discarded'); },
   month({ by }) { month = addMonths(month, Number(by)); render(); },
   payBill({ id }) {
     const day = today(), bill = pendingBills(store.state, monthOf(day)).find((b) => b.billId === id);
@@ -293,7 +297,9 @@ const actions = {
   csv() { saveFile(`swarthh-expenses-${today()}.csv`, toCsv(store.state.expenses, store.state.settings.currency), 'text/csv'); },
   async backup() {
     const day = today();
-    if (!await saveForSure(`swarthh-backup-${day}.json`, store.exportJson())) return say("Not confirmed, so this doesn't count as a backup.");
+    let file = store.exportJson();
+    try { const pictures = await receipts.pack(pictureIds(store.state)); if (pictures.length) file = `${file.slice(0, file.lastIndexOf('}'))},\n"receipts": ${JSON.stringify(pictures)}}`; } catch { return say("Your receipt pictures couldn't be read, so no backup was made. Please try again."); }
+    if (!await saveForSure(`swarthh-backup-${day}.json`, file)) return say("Not confirmed, so this doesn't count as a backup.");
     store.update((s) => ({ ...s, backup: { last: day, snoozed: null } })); say('Backup saved.');
   },
   backupLater() { const day = today(); store.update((s) => ({ ...s, backup: { ...s.backup, snoozed: day } })); say("OK. You'll be reminded in a week."); },
@@ -302,22 +308,18 @@ const actions = {
   wipe() { confirmSheet('Start fresh?', 'This clears your quests, workouts, expenses and XP. A safety copy stays in this browser, in Profile, until you delete it. Save a backup file too if you want to keep this data.', 'Start fresh', () => { if (swap(emptyState(today(), store.state.settings.currency), 'before-start-fresh', 'Started fresh. Your old data is under Safety copies in Profile.')) { month = monthOf(today()); location.hash = 'today'; } }); },
 };
 /** What the feature files need from here. Each of them adds its own actions. */
-const kit = { store, say, undoable, render, sheetContext, chime, today };
+/** Only says that a timer ended, never what it was for. Works while SWARTHH is open in the background. */
+async function notify() {
+  if (!store.state.settings.notify || !document.hidden || globalThis.Notification?.permission !== 'granted') return;
+  try { const worker = await navigator.serviceWorker?.getRegistration(); if (worker) await worker.showNotification('SWARTHH', { body: 'Your timer has reached its next step.', tag: 'timer', icon: 'icons/icon-192.png' }); else new Notification('SWARTHH', { body: 'Your timer has reached its next step.', tag: 'timer' }); } catch (error) { console.warn('No notification was shown.', error.name); }
+}
+const kit = { store, say, undoable, render, sheetContext, chime, notify, today, trainAt: { take() { const place = trainAt; trainAt = null; return place; } } };
 const life = lifeActions(kit);
-Object.assign(actions, life.actions);
+const timer = timerActions(kit), workout = workoutActions(kit);
+Object.assign(actions, life.actions, timer.actions, workout.actions);
 let touched = null;
 main.addEventListener('click', (e) => { const target = e.target.closest('[data-do]'); if (!target) return; const box = target.getBoundingClientRect(); touched = { x: box.left + Math.min(box.width / 2, 120), y: box.top, key: target.dataset.k, at: Date.now() }; actions[target.dataset.do]({ ...target.dataset }); });
-main.addEventListener('submit', (e) => {
-  e.preventDefault();
-  const x = exercise(e.target.dataset.log) ?? { id: e.target.dataset.log, name: nameOf(store.state, e.target.dataset.log) }, data = new FormData(e.target), reps = Number(data.get('reps')), text = (data.get('weight') ?? '').trim(), units = store.state.settings.units, weight = stored('weight', Number(text.replace(',', '.') || 0), units);
-  if (!Number.isInteger(reps) || reps < 1 || reps > 999) return say(x.hold ? 'Enter the seconds you held.' : 'Enter how many reps you did.');
-  if (!(weight >= 0 && weight <= 999)) return say(`Enter the weight in ${unitName('weight', units)}, like 12.5.`);
-  const planned = store.state.workout.plan.find((p) => p.exerciseId === x.id), best = !x.hold && isBest(store.state, { exerciseId: x.id, reps, weight });
-  rest = { until: Date.now() + planned.rest * 1000 };
-  store.update((s) => ({ ...s, workout: { ...s.workout, sets: [...s.workout.sets, { exerciseId: x.id, reps, weight }] } }));
-  showRest();
-  if (best) say(`New personal best: ${x.name}. Nice work.`);
-});
+main.addEventListener('submit', (e) => { e.preventDefault(); if (e.target.dataset.log) workout.log(e.target); });
 main.addEventListener('change', async (e) => {
   const setting = e.target.closest('[data-setting]')?.dataset.setting;
   if (setting) {
@@ -326,28 +328,25 @@ main.addEventListener('change', async (e) => {
     store.update((s) => ({ ...s, settings: { ...s.settings, [setting]: value } }));
     if (setting === 'chime') chime();
   } else if ('restore' in e.target.dataset && e.target.files[0]) {
-    try { const next = store.parseBackup(await e.target.files[0].text()); confirmSheet('Restore this backup?', `It has ${next.quests.length} quests, ${next.expenses.length} expenses and ${next.workoutLogs.length} workouts, and replaces what you have now. A safety copy of your current data is kept.`, 'Restore backup', () => swap(next, 'before-restore', 'Backup restored.')); } catch (error) { say(error.message); }
+    try { const text = await e.target.files[0].text(), next = store.parseBackup(text); confirmSheet('Restore this backup?', `It has ${next.quests.length} quests, ${next.expenses.length} expenses and ${next.workoutLogs.length} workouts, and replaces what you have now. A safety copy of your current data is kept.`, 'Restore backup', () => { if (swap(next, 'before-restore', 'Backup restored.')) bringPictures(text, next); }); } catch (error) { say(error.message); }
     e.target.value = '';
   } else if ('recover' in e.target.dataset && e.target.files[0]) {
-    try { recover(store.parseBackup(await e.target.files[0].text()), 'Backup restored. The old data is under Safety copies in Profile.'); } catch (error) { say(error.message); }
+    try { const text = await e.target.files[0].text(), next = store.parseBackup(text); recover(next, 'Backup restored. The old data is under Safety copies in Profile.'); if (!store.locked) bringPictures(text, next); } catch (error) { say(error.message); }
   }
 });
-function showRest() {
-  if (!rest) return;
-  const left = rest.until - Date.now();
-  if (left <= 0) { rest = null; say('Rest over. Next set.'); chime(); return; }
-  clearTimeout(toastTimer);
-  if (!$('[data-rest]', toast)) { toast.innerHTML = '<span>Rest <b class="num" data-rest aria-live="off"></b></span><button>Skip</button>'; $('button', toast).onclick = () => { rest = null; toast.innerHTML = ''; }; }
-  $('[data-rest]', toast).textContent = countdown(left);
-}
-
 // ---- Clock ----
-let shownDay, shownMinute, known = new Set();
+let shownDay, shownMinute, rang = null, known = new Set();
+/** Someone writing on the page or in a form shouldn't have it redrawn under their hands. */
+const typing = () => /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName ?? '') && main.contains(document.activeElement);
+const put = (selector, text) => { const at = $(selector); if (at && at.textContent !== text) at.textContent = text; };
 function beat() {
   if (store.locked) return;
   const now = Date.now(), { state } = store, day = today(), minute = minutesNow();
-  showRest();
-  if (state.timer?.startedAt && timeLeft(state, now) <= 0) { const name = quest(state.timer.questId).name; store.update((s) => stopTimer(s, now)); say(`${name}: time's up. Well done.`); chime(); }
+  workout.beat();
+  if (timer.beat() && !typing()) render();
+  // Time that ran out by itself proves nothing, so the user says whether it counts.
+  const over = state.timer?.startedAt && timeLeft(state, now) <= 0 ? `${state.timer.questId}${state.timer.startedAt}` : null;
+  if (over && over !== rang) { rang = over; if (timeLeft(state, now) > -60_000) { say(`${quest(state.timer.questId).name}: time's up.`); chime(); notify(); } if (!typing()) render(); }
   if (day !== shownDay) { if (month === monthOf(shownDay)) month = monthOf(day); shownDay = day; store.update((s) => s); markSeen(); models.refresh(store.state, day); }
   if (minute !== shownMinute) {
     shownMinute = minute;
@@ -357,8 +356,12 @@ function beat() {
     // Leave the page alone while someone is typing in it.
     if (tab() === 'today') render(); else showTitle();
   }
-  const left = $('#left');
-  if (left && store.state.timer) left.textContent = countdown(timeLeft(store.state, now));
+  const { timer: quests, session, workout: w } = store.state;
+  if (quests) put('#left', countdown(timeLeft(store.state, now)));
+  if (session) { put('[data-session-clock]', bigClock(session, now)); put('[data-session-total]', clockText(view(session, now).ms)); }
+  if (w?.clock) put('[data-work-clock]', clockText(elapsed(w.clock, now)));
+  if (w?.rest) put('[data-rest]', countdown(restLeft(w, now)));
+  if (w?.timed) put('[data-hold]', clockText(elapsed(w.timed, now)));
 }
 
 /** What progress looked like at the last redraw, to spot what was just earned. */
@@ -393,7 +396,11 @@ store.subscribe((event) => {
 shownDay = today(); shownMinute = minutesNow();
 known = new Set(waiting(store.state, shownDay, shownMinute).map((w) => `${shownDay}${w.quest.id}`));
 markSeen(); render(); started = true;
-if (!store.locked) models.refresh(store.state, today());
+if (!store.locked) {
+  models.refresh(store.state, today());
+  // Pictures of deleted expenses go now, unless a safety copy still mentions them.
+  receipts.tidy([store.original() ?? '', JSON.stringify(store.state.expenses), ...store.copies().map((c) => store.copyText(c.id) ?? '')]);
+}
 addEventListener('hashchange', () => { month = monthOf(today()); render(); scrollTo(0, 0); });
 darkMode.addEventListener('change', render);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) beat(); });

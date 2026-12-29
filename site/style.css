@@ -194,6 +194,13 @@ section.next .cta .btn { min-height: 3.1rem; padding-inline: 1.5rem; font-size: 
 .looks input:checked + span { border-color: var(--ink); } .looks input:checked + span::after { content: "Chosen"; font-size: .75rem; font-weight: 600; color: var(--muted); } .looks input:focus-visible + span { outline: 3px solid var(--ring); outline-offset: 2px; }
 .life li { padding: .15rem 0; } .life h3 { font-size: 1rem; } .life .block + .block { border-top: 1px solid var(--line); padding-top: .85rem; } .quote { font-size: 1.125rem; line-height: 1.5; }
 
+img.receipt { display: block; max-width: 100%; max-height: 9rem; border-radius: .75rem; border: 1px solid var(--line); } details[open] > summary > img.receipt { max-height: none; width: 100%; } #receipt-big summary { list-style: none; cursor: pointer; }
+
+/* ---- Timers ---- */
+.clock { font-size: clamp(3rem, 16vw, 4.5rem); font-weight: 700; line-height: 1.1; letter-spacing: -.02em; } .choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: .6rem; } .choices .btn { border-radius: 1rem; min-height: 3.5rem; }
+.workbar { position: sticky; top: .5rem; z-index: 2; box-shadow: 0 6px 20px #0003; gap: .6rem; } .card.here { outline: 2px solid var(--accent); } main .card[id^="do-"] { scroll-margin-top: 11rem; } a.card { text-decoration: none; }
+select { font: inherit; color: inherit; width: 100%; min-height: 3rem; padding: .4rem .8rem; border-radius: .9rem; border: 1px solid var(--edge); background: var(--surface); }
+
 /* ---- Goals, health and model evaluation ---- */
 .stages { list-style: none; padding: 0; gap: 0; } .stages li + li { border-top: 1px solid var(--line); } .stages .item { padding-inline: 0; min-height: 3rem; }
 .tip { border-radius: .9rem; padding: .7rem .9rem; background: color-mix(in srgb, var(--accent) 16%, var(--surface)); }

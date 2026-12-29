@@ -12,7 +12,7 @@ function backupCard({ last, days, level }) {
     <p>${last ? `Last backup: <strong>${on}</strong>, ${ago}.` : '<strong>No backup saved yet.</strong>'}</p>
     ${level === 'late' ? `<p class="over">${last ? "That's a long time." : `You've been using SWARTHH for ${days} days without one.`} If this browser's data is cleared, everything ${last ? 'since then' : ''} is lost.</p>` : ''}
     <div class="row wrap start">${button('Save backup', 'backup', { cls: level === 'late' || level === 'due' ? 'accent' : '' })}<label class="btn file">Restore backup<input type="file" accept=".json,application/json" data-restore></label></div>
-    <p class="muted small">The file is saved ${savePlace()}${last ? `. The last one was named swarthh-backup-${last}.json` : ''}. Keep a copy somewhere else too, such as a cloud drive, in case you lose this device. SWARTHH reminds you once a month while it's open.</p></section>`;
+    <p class="muted small">The file is saved ${savePlace()}${last ? `. The last one was named swarthh-backup-${last}.json` : ''}. It holds everything, receipt pictures and private notes included, and it isn't locked with a password. Keep a copy somewhere else too, such as a cloud drive, in case you lose this device. SWARTHH reminds you once a month while it's open.</p></section>`;
 }
 function appCard(app) {
   const separate = "It may start empty, because some devices keep an installed app's data apart from the browser's. Save a backup first, then restore it there.";
@@ -24,7 +24,7 @@ function appCard(app) {
 }
 
 const milestoneCard = (list) => { const got = list.filter((m) => m.earned), next = list.filter((m) => !m.earned && m.have > 0).sort((a, b) => b.have / b.need - a.have / a.need).slice(0, 3); return `<section class="card stack" id="milestones"><div class="row"><h2>Milestones</h2><span class="muted num">${got.length} of ${list.length}</span></div>${got.length ? `<ul class="wins">${got.map((m) => `<li>${ICON.star}${m.name}</li>`).join('')}</ul>` : '<p class="muted">Your first one is closer than you think.</p>'}${next.map((m) => `<div><div class="row small"><span>${m.name}</span><span class="num muted">${m.have.toLocaleString()} of ${m.need.toLocaleString()}</span></div><div class="meter"><i style="width:${(m.have / m.need) * 100}%"></i></div></div>`).join('')}</section>`; };
-export function profileScreen({ milestones, state, storageSize, copies, history, app, backup }) {
+export function profileScreen({ pictures, milestones, state, storageSize, copies, history, app, backup }) {
   const p = progress(state), st = stats(state), profile = state.profile, most = Math.max(10, ...Object.values(st));
   const food = ['water', 'protein', 'wholefood'].map((id) => state.quests.find((q) => q.id === id && !q.archived)).filter(Boolean);
   const facts = profile && [['Goal', OPTIONS.goal[profile.goal]], ['Experience', OPTIONS.experience[profile.experience]], ['Trains', `${OPTIONS.place[profile.place]}, ${plural(profile.daysPerWeek, 'day')} a week`],
@@ -44,6 +44,6 @@ export function profileScreen({ milestones, state, storageSize, copies, history,
     ${copies}
     ${history.length ? `<section class="card stack"><h2>Recent changes</h2><p class="muted small">Undo reverses only that change and keeps everything else. This list clears when you close the page.</p><ul class="plain">${history.map((h, i) => `<li class="row"><span class="grow">${esc(h.label)}</span>${button('Undo', 'undoEntry', { data: { index: i } })}</li>`).join('')}</ul></section>` : ''}
     <section class="card stack" id="account"><h2>Account</h2><p>You don't need one. SWARTHH works without signing in, and a backup file moves your data to another device.</p><details id="signin"><summary>Sign-in options</summary><ul class="plain">${PROVIDERS.map((p) => `<li><div class="row"><strong>${p.name}</strong><span class="badge">${STATUS[p.status]}</span></div><p class="muted small">${p.note}</p></li>`).join('')}</ul></details></section>
-    <section class="card stack"><h2>Data and reset</h2><dl><dt>Data version</dt><dd>${VERSION}</dd><dt>Stored size</dt><dd>${storageSize}</dd><dt>Expenses</dt><dd>${state.expenses.length}</dd><dt>XP entries</dt><dd>${state.ledger.length}</dd></dl>
+    <section class="card stack"><h2>Data and reset</h2><dl><dt>Data version</dt><dd>${VERSION}</dd><dt>Stored size</dt><dd>${storageSize}</dd><dt>Receipt pictures</dt><dd>${pictures.count ? `${pictures.count}, ${(pictures.bytes / 1e6).toFixed(1)} MB of 60 MB` : 'None'}</dd><dt>Expenses</dt><dd>${state.expenses.length}</dd><dt>XP entries</dt><dd>${state.ledger.length}</dd></dl>
       <div class="row wrap start">${state.demo ? button('Restart demo', 'restartDemo') : button('See a demo', 'seeDemo') + button('Start fresh', 'wipe', { cls: 'danger' })}</div><p class="small"><a href="#models">Developer: model evaluation</a></p></section></div>`;
 }

@@ -1,4 +1,5 @@
 import { addDays } from '../domain/dates.js';
+import { sessionMinutes } from '../domain/session.js';
 import { completion, isTimed } from '../domain/quests.js';
 import { habitOutlook, observedDays } from '../ml/habitModel.js';
 import { bodyAdvice } from './body.js';
@@ -15,9 +16,9 @@ export function outlooksFor(state, model, today, nowMinutes) {
   const observed = observedDays(state);
   return new Map(state.quests.filter((q) => !q.archived).map((q) => [q.id, habitOutlook(model, state, q, today, nowMinutes, observed)]));
 }
-/** Minutes already spent on timed quests and workouts today. */
+/** Minutes already spent today on timed quests, workouts and saved sessions. */
 export function minutesUsed(state, today) {
-  return state.quests.filter(isTimed).reduce((t, q) => t + (completion(state, q.id, today)?.minutes ?? 0), 0) + (state.workoutLogs.some((l) => l.day === today) ? 35 : 0);
+  return state.quests.filter(isTimed).reduce((t, q) => t + (completion(state, q.id, today)?.minutes ?? 0), 0) + state.workoutLogs.filter((l) => l.day === today).reduce((t, l) => t + (l.minutes ?? 35), 0) + sessionMinutes(state, today);
 }
 
 /**
