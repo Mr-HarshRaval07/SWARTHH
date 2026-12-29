@@ -17,14 +17,15 @@ const STEPS = {
   },
 };
 
-export class DataError extends Error {}
+/** reason: 'newer' for data from a later version, 'space' when a safety copy doesn't fit, otherwise 'unreadable'. */
+export class DataError extends Error { constructor(message, reason = 'unreadable') { super(message); this.reason = reason; } }
 
 export function migrate(raw, today) {
-  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new DataError("This isn't Riseward data.");
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new DataError("This isn't SWARTHH data.");
   let version = raw.version;
   if (version === undefined && Array.isArray(raw.habits) && Array.isArray(raw.expenses)) version = 1;
-  if (!Number.isInteger(version) || version < 1) throw new DataError("This isn't Riseward data.");
-  if (version > VERSION) throw new DataError('This data comes from a newer version of Riseward. Reload the page to update, then try again.');
+  if (!Number.isInteger(version) || version < 1) throw new DataError("This isn't SWARTHH data.");
+  if (version > VERSION) throw new DataError('This data was saved by a newer version of SWARTHH.', 'newer');
   let data = raw;
   for (; version < VERSION; version++) {
     try { data = STEPS[version](data, today); } catch { throw new DataError("This older data couldn't be upgraded."); }

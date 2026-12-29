@@ -14,6 +14,8 @@ import { progress } from './domain/xpEngine.js';
 import { LocalStorageAdapter } from './storage/adapters.js';
 import { emptyState, newId } from './storage/schema.js';
 import { createStore } from './storage/store.js';
+import { saveFile } from './ui/files.js';
+import { copiesCard, recoveryScreen } from './ui/recovery.js';
 import { $, ICON, LOGO, button, countdown, esc, memo } from './ui/common.js';
 import { celebrate, enter, floatXp, hitBoss, pop, settle, snapshot } from './ui/effects.js';
 import { moneyScreen } from './ui/money.js';
@@ -50,7 +52,9 @@ function context() {
     get risk() { return getRisk(state.quests, state.completions, day); },
     get forecast() { return getForecast(state.expenses, state.settings.budget, day); },
     get unusual() { return getUnusual(state.expenses); },
-    get storageSize() { return `${Math.ceil(store.exportJson().length / 1024)} KB`; },
+    get storageSize() { return `${Math.ceil((store.original()?.length ?? 0) / 1024)} KB`; },
+    get copies() { return copiesCard(store.copies()); },
+    history: store.history,
   };
 }
 const darkMode = matchMedia('(prefers-color-scheme: dark)');
@@ -60,6 +64,7 @@ function render() {
   const focused = document.activeElement?.dataset?.k ?? document.activeElement?.id;
   const open = new Set([...main.querySelectorAll('details[open]')].map((d) => d.id)), typed = new Map([...main.querySelectorAll('[data-keep]')].map((i) => [i.id, i.value]));
   const before = same ? snapshot(main) : null;
+  if (store.locked) { main.innerHTML = recoveryScreen(store.locked); main.dataset.tab = 'locked'; $('#tabs').innerHTML = ''; document.title = 'SWARTHH'; return; }
   main.innerHTML = `${state.demo ? `<div class="demo full row wrap"><span>You're looking at demo data.</span>${button('Start fresh', 'fresh')}</div>` : ''}${SCREENS[current][1](context())}`;
   if (same) {
     main.querySelectorAll('details').forEach((d) => { d.open = open.has(d.id); });
@@ -88,7 +93,13 @@ function say(message, undo) {
 /** Swapping in other data isn't an achievement, so it shouldn't celebrate. */
 let quiet = false;
 function quietly(run) { quiet = true; try { run(); } finally { quiet = false; } }
-function undoable(change, message) { const before = store.state; store.update(change); say(message, () => store.replace(before)); }
+/** Runs one action and offers to reverse just that action. Anything done in the meantime stays. */
+function undoable(change, message) { const entry = store.act(change, message); if (entry) say(message, () => undo(entry)); }
+function undo(entry) { say(store.undo(entry) ?? `Undone: ${entry.label}`); }
+/** Big swaps can't be undone piece by piece, so they keep a safety copy instead. */
+function swap(next, reason, message) {
+  try { quietly(() => store.replace(next, reason)); say(message); return true; } catch (error) { say(error.message); return false; }
+}
 let audio;
 function chime() {
   if (!store.state.settings.chime) return;
@@ -106,14 +117,21 @@ function chime() {
 // Browsers only allow sound after a tap, so get ready on the first one.
 addEventListener('pointerdown', () => { if (store.state?.settings.chime) { audio ??= new AudioContext(); audio.resume(); } }, { once: true });
 
-function download(name, text, type) {
-  const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(new Blob([text], { type })), download: name });
-  document.body.append(a); a.click(); a.remove();
-  setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
+/** Saves the data exactly as stored. True only when the file is known to exist. */
+async function saveOriginal() {
+  const result = await saveFile(`swarthh-original-${today()}.json`, store.original() ?? '', 'application/json');
+  if (result !== 'unknown') return result === 'saved';
+  return new Promise((done) => {
+    let yes = false;
+    confirmSheet('Did the file save?', "Your browser doesn't tell SWARTHH whether it did. Look for it in your downloads before you continue.", "Yes, I can see the file", () => { yes = true; });
+    $('#sheet').addEventListener('close', () => done(yes), { once: true });
+  });
 }
+let originalSaved = false;
+function recover(next, message) { try { quietly(() => store.recover(next, { originalSaved })); say(message); location.hash = 'today'; } catch (error) { say(error.message); } }
 
 // ---- Actions ----
-const sheetContext = () => ({ store, today: today(), currency: store.state.settings.currency, model: getModel(store.state.expenses), undoable, saved: (m) => { month = m; } });
+const sheetContext = () => ({ store, today: today(), currency: store.state.settings.currency, model: getModel(store.state.expenses), undoable, show: (n) => money(n, store.state.settings.currency, navigator.language), saved: (m) => { month = m; } });
 const quest = (id) => store.state.quests.find((q) => q.id === id);
 const ALL = [1, 2, 3, 4, 5, 6, 7];
 const actions = {
@@ -132,9 +150,19 @@ const actions = {
     store.update((s) => ({ ...s, quests: [...s.quests, q('Read a book', 'reading', 10), q('Meditate', 'meditation', 5), q('Workout', 'workout', 10, [1, 3, 5]), ...(s.quests.some((x) => x.id === 'water') ? [] : [{ id: 'water', ...NUTRITION.water, archived: false, reminder: null, schedule: [{ from, days: ALL }] }])] }));
   },
   restoreQuest({ id }) { const day = today(); store.update((s) => ({ ...s, quests: s.quests.map((q) => (q.id === id ? { ...reschedule(q, q.schedule.findLast((e) => e.days.length)?.days ?? ALL, day), archived: false } : q)) })); },
+  async recoverSave() { originalSaved = await saveOriginal(); say(originalSaved ? 'Original saved as a file.' : 'Not confirmed. Your data is still stored here, unchanged.'); },
+  recoverUpdate() { location.reload(); },
+  recoverUpgrade() { if (!originalSaved) return say('Save the original as a file first.'); recover(store.parseBackup(store.original()), 'Your data was upgraded.'); },
+  recoverFresh() { confirmSheet('Start with empty data?', 'A safety copy of the data you have now stays in this browser, in Profile.', 'Start with empty data', () => recover(emptyState(today(), homeCurrency), 'Started fresh. The old data is under Safety copies in Profile.')); },
+  copySave({ id }) { saveFile(`swarthh-safety-copy-${id.match(/\d{4}-\d\d-\d\d/)?.[0] ?? 'older'}.json`, store.copyText(id), 'application/json'); },
+  copyRestore({ id }) {
+    try { const next = store.parseBackup(store.copyText(id)); confirmSheet('Restore this copy?', 'It replaces what you have now. A safety copy of your current data is kept.', 'Restore', () => swap(next, 'before-restore', 'Safety copy restored.')); } catch (error) { say(error.message); }
+  },
+  copyDelete({ id }) { confirmSheet('Delete this safety copy?', "It can't be brought back.", 'Delete copy', () => { store.removeCopy(id); render(); say('Safety copy deleted.'); }); },
+  undoEntry({ index }) { undo(store.history[index]); },
   ics({ id }) {
     const chosen = id ? [quest(id)] : store.state.quests.filter((q) => !q.archived && q.reminder);
-    download('riseward-quests.ics', toIcs(chosen, today()), 'text/calendar'); say('Calendar file ready. Open it to add the alarms.');
+    saveFile('swarthh-quests.ics', toIcs(chosen, today()), 'text/calendar'); say('Open the calendar file to add the alarms.');
   },
   startWorkout() { const day = today(); store.update((s) => { const { title, plan } = nextWorkout(EXERCISES, s.profile, s.workoutLogs.length); return { ...s, workout: { day, title, plan, sets: [] } }; }); scrollTo(0, 0); },
   undoSet({ id }) { store.update((s) => { const i = s.workout.sets.findLastIndex((x) => x.exerciseId === id); return { ...s, workout: { ...s.workout, sets: s.workout.sets.toSpliced(i, 1) } }; }); },
@@ -152,16 +180,16 @@ const actions = {
     const day = today(), bill = pendingBills(store.state, monthOf(day))[index];
     undoable((s) => ({ ...s, expenses: [...s.expenses, { id: newId(), amount: bill.amount, category: bill.category, note: bill.note, day, createdDay: day, corrected: false, recurring: true }] }), `${bill.note || bill.category} logged`);
   },
-  csv() { download(`riseward-expenses-${today()}.csv`, toCsv(store.state.expenses, store.state.settings.currency), 'text/csv'); },
-  backup() { download(`riseward-backup-${today()}.json`, store.exportJson(), 'application/json'); },
+  csv() { saveFile(`swarthh-expenses-${today()}.csv`, toCsv(store.state.expenses, store.state.settings.currency), 'text/csv'); },
+  backup() { saveFile(`swarthh-backup-${today()}.json`, store.exportJson(), 'application/json'); },
   expense: (data) => expenseSheet(sheetContext(), data), budget: () => budgetSheet(sheetContext()), quest: (data) => questSheet(sheetContext(), data),
   profile: () => profileSheet(sheetContext()), nutrition: () => nutritionSheet(sheetContext()),
-  fresh() { quietly(() => undoable((s) => ({ ...emptyState(today(), s.settings.currency), settings: { ...s.settings, budget: 0 } }), 'Demo data cleared')); location.hash = 'today'; },
+  fresh() { swap({ ...emptyState(today(), store.state.settings.currency), settings: { ...store.state.settings, budget: 0 } }, 'before-start-fresh', 'Demo data cleared'); location.hash = 'today'; },
   demo() {
-    const load = () => quietly(() => undoable(() => demoState(today(), homeCurrency), 'Demo data loaded'));
-    if (store.state.demo) load(); else confirmSheet('Load demo data?', 'This replaces what you have now. You can undo it for a few seconds. Save a backup first if you want to keep your data.', 'Replace with demo data', load);
+    const load = () => swap(demoState(today(), homeCurrency), 'before-restore', 'Demo data loaded');
+    if (store.state.demo) load(); else confirmSheet('Load demo data?', 'This replaces what you have now. A safety copy is kept in Profile.', 'Replace with demo data', load);
   },
-  wipe() { confirmSheet('Delete everything?', 'This permanently deletes all your quests, workouts, expenses and XP from this browser. It can’t be undone.', 'Delete everything', () => { month = monthOf(today()); store.deleteAll(homeCurrency); say('Everything was deleted'); location.hash = 'today'; }); },
+  wipe() { confirmSheet('Start fresh?', 'This clears your quests, workouts, expenses and XP. A safety copy stays in this browser, in Profile, until you delete it. Save a backup file too if you want to keep this data.', 'Start fresh', () => { if (swap(emptyState(today(), store.state.settings.currency), 'before-start-fresh', 'Started fresh. Your old data is under Safety copies in Profile.')) { month = monthOf(today()); location.hash = 'today'; } }); },
 };
 let touched = null;
 main.addEventListener('click', (e) => { const target = e.target.closest('[data-do]'); if (!target) return; const box = target.getBoundingClientRect(); touched = { x: box.left + Math.min(box.width / 2, 120), y: box.top, key: target.dataset.k, at: Date.now() }; actions[target.dataset.do]({ ...target.dataset }); });
@@ -181,8 +209,10 @@ main.addEventListener('change', async (e) => {
     store.update((s) => ({ ...s, settings: { ...s.settings, [setting]: setting === 'chime' ? e.target.checked : e.target.value } }));
     if (setting === 'chime') chime();
   } else if ('restore' in e.target.dataset && e.target.files[0]) {
-    try { const next = store.parseBackup(await e.target.files[0].text()), before = store.state; store.replace(next); say('Backup restored', () => store.replace(before)); } catch (error) { say(error.message); }
+    try { const next = store.parseBackup(await e.target.files[0].text()); confirmSheet('Restore this backup?', `It has ${next.quests.length} quests, ${next.expenses.length} expenses and ${next.workoutLogs.length} workouts, and replaces what you have now. A safety copy of your current data is kept.`, 'Restore backup', () => swap(next, 'before-restore', 'Backup restored.')); } catch (error) { say(error.message); }
     e.target.value = '';
+  } else if ('recover' in e.target.dataset && e.target.files[0]) {
+    try { recover(store.parseBackup(await e.target.files[0].text()), 'Backup restored. The old data is under Safety copies in Profile.'); } catch (error) { say(error.message); }
   }
 });
 function showRest() {
@@ -197,6 +227,7 @@ function showRest() {
 // ---- Clock ----
 let shownDay, shownMinute, known = new Set();
 function beat() {
+  if (store.locked) return;
   const now = Date.now(), { state } = store, day = today(), minute = minutesNow();
   showRest();
   if (state.timer?.startedAt && timeLeft(state, now) <= 0) { const name = quest(state.timer.questId).name; store.update((s) => stopTimer(s, now)); say(`${name}: time's up. Well done.`); chime(); }
@@ -227,19 +258,19 @@ function react(now) {
   else if (beaten) celebrate('★', `${now.boss.name} defeated`, `+100 XP${levelled ? `, and you reached level ${now.level}` : ''}`, now.rank);
   else if (levelled) celebrate(now.level, `Level ${now.level} reached`, now.nextRank ? `${(now.nextRank.xp - now.xp).toLocaleString()} XP to Rank ${now.nextRank.rank}` : '', now.rank);
 }
-const problem = await store.open();
+await store.open();
 last = standing();
 store.subscribe((event) => {
   if (event.error) return say(event.error);
+  if (event.locked && main.dataset.tab === 'locked') return;
   const now = standing();
   render();
-  if (!quiet && !event.replaced) react(now);
+  if (!quiet && !event.replaced && !event.undone && !store.locked) react(now);
   last = now;
 });
 shownDay = today(); shownMinute = minutesNow();
 known = new Set(waiting(store.state, shownDay, shownMinute).map((w) => `${shownDay}${w.quest.id}`));
 render();
-if (problem) say(problem);
 addEventListener('hashchange', () => { month = monthOf(today()); render(); scrollTo(0, 0); });
 darkMode.addEventListener('change', render);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) beat(); });

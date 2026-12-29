@@ -79,7 +79,7 @@ test('CSV: quoting, order and formula safety', () => {
   assert.equal(rows[1], '2026-12-01,1.00,INR,Food,"\'=HYPERLINK(""x"")",no'); assert.equal(rows[2], '2026-12-02,120.50,INR,Food,"Tea, ""large""",yes');
 });
 
-const memory = (text) => { const m = new Map(text === undefined ? [] : [['kept', text]]); return { m, getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, v), removeItem: (k) => m.delete(k) }; };
+const memory = (text) => { const m = new Map(text === undefined ? [] : [['kept', text]]); return { m, getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, v), removeItem: (k) => m.delete(k), get length() { return m.size; }, key: (i) => [...m.keys()][i] ?? null }; };
 globalThis.addEventListener ??= () => {};
 const open = async (text) => { const disk = memory(text), store = createStore({ adapter: new LocalStorageAdapter(disk), today: () => TODAY }); return { disk, store, problem: await store.open() }; };
 test('demo data passes validation unchanged and repeats exactly', () => {
@@ -90,9 +90,9 @@ test('the first draft\'s data is upgraded without free XP', async () => {
   const { store } = await open(JSON.stringify({ habits: [{ id: 'h', name: 'Read', days: ALL, done: ['2026-12-29'] }], expenses: [{ id: 'e', amount: 500, category: 'Food', note: '', day: '2026-12-29' }], budget: 9000, currency: '$' }));
   assert.equal(store.state.version, 2); assert.equal(store.state.settings.currency, 'USD'); assert.equal(store.state.quests[0].schedule[0].from, '2026-12-29'); assert.equal(store.state.expenses.length, 1);
 });
-test('unreadable data is set aside, and newer data is never overwritten', async () => {
+test('unreadable data stays where it is until the user chooses, and newer data is never overwritten', async () => {
   const broken = await open('{oops');
-  assert.ok(broken.problem); assert.equal(broken.disk.m.get('kept-unreadable'), '{oops');
+  assert.equal(broken.problem.reason, 'unreadable'); await broken.store.update((s) => ({ ...s, demo: true })); assert.equal(broken.disk.m.get('kept'), '{oops');
   const newer = await open('{"version":99}');
   await newer.store.update((s) => ({ ...s, demo: true })); assert.equal(newer.disk.m.get('kept'), '{"version":99}');
 });

@@ -3,7 +3,7 @@ import { CURRENCIES } from '../domain/budgetEngine.js';
 import { OPTIONS, VERSION } from '../storage/schema.js';
 import { button, chips, esc, plural } from './common.js';
 
-export function profileScreen({ state, storageSize }) {
+export function profileScreen({ state, storageSize, copies, history }) {
   const p = progress(state), st = stats(state), profile = state.profile, most = Math.max(10, ...Object.values(st));
   const food = ['water', 'protein', 'wholefood'].map((id) => state.quests.find((q) => q.id === id && !q.archived)).filter(Boolean);
   const facts = profile && [['Goal', OPTIONS.goal[profile.goal]], ['Experience', OPTIONS.experience[profile.experience]], ['Trains', `${OPTIONS.place[profile.place]}, ${plural(profile.daysPerWeek, 'day')} a week`],
@@ -18,7 +18,9 @@ export function profileScreen({ state, storageSize }) {
       <fieldset data-setting="currency"><legend>Currency</legend>${chips('currency', Object.fromEntries(CURRENCIES.map((c) => [c, c])), state.settings.currency)}</fieldset><p class="muted small">Changing currency doesn't convert amounts.</p>
       <label class="check"><input type="checkbox" name="chime" data-setting="chime" ${state.settings.chime ? 'checked' : ''}><span>Play a soft chime when a quest is due<br><span class="muted small">Works only while Riseward is open.</span></span></label></section>
     <section class="card stack"><h2>Backup</h2><p>Everything is stored in this browser only. Clearing browser data erases it, so save a backup now and then.</p><div class="row wrap start">${button('Save backup', 'backup')}<label class="btn file">Restore backup<input type="file" accept=".json,application/json" data-restore></label></div></section>
+    ${copies}
+    ${history.length ? `<section class="card stack"><h2>Recent changes</h2><p class="muted small">Undo reverses only that change and keeps everything else. This list clears when you close the page.</p><ul class="plain">${history.map((h, i) => `<li class="row"><span class="grow">${esc(h.label)}</span>${button('Undo', 'undoEntry', { data: { index: i } })}</li>`).join('')}</ul></section>` : ''}
     <section class="card stack"><h2>Cloud sync</h2><p class="muted">Coming soon with Google login. For now, use a backup to move to another device.</p></section>
     <section class="card stack"><h2>Data and reset</h2><dl><dt>Data version</dt><dd>${VERSION}</dd><dt>Stored size</dt><dd>${storageSize}</dd><dt>Expenses</dt><dd>${state.expenses.length}</dd><dt>XP entries</dt><dd>${state.ledger.length}</dd></dl>
-      <div class="row wrap start">${button('Load demo data', 'demo')}${button('Delete everything', 'wipe', { cls: 'danger' })}</div></section></div>`;
+      <div class="row wrap start">${button('Load demo data', 'demo')}${button('Start fresh', 'wipe', { cls: 'danger' })}</div></section></div>`;
 }

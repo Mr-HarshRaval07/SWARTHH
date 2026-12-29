@@ -5,3 +5,7 @@ export const quest = (id, extra = {}) => ({ id, name: id, type: 'habit', target:
 export const expense = (id, day, amount, extra = {}) => ({ id, day, createdDay: day, amount, category: 'Food', note: '', corrected: false, recurring: false, ...extra });
 export const state = (extra = {}, from = '2026-12-01') => ({ ...emptyState(from), ...extra });
 export const done = (...days) => Object.fromEntries(days.map((d) => [d, { done: true }]));
+export function memory(text) {
+  const m = new Map(text === undefined ? [] : [['kept', text]]);
+  return { m, room: Infinity, getItem: (k) => m.get(k) ?? null, setItem(k, v) { if (v.length > this.room) throw new Error('QuotaExceededError'); m.set(k, String(v)); }, removeItem: (k) => m.delete(k), get length() { return m.size; }, key: (i) => [...m.keys()][i] ?? null };
+}

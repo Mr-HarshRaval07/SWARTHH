@@ -1,48 +1,106 @@
 import { advance } from '../domain/game.js';
+import { changesBetween, reverse } from '../domain/undo.js';
 import { DataError, migrate } from './migrations.js';
-import { emptyState, sanitize } from './schema.js';
+import { VERSION, emptyState, hasData, sanitize } from './schema.js';
 
-/** Holds the current state. Every change goes through update(), which re-runs the game rules and saves. */
+const HISTORY = 10;
+/**
+ * Holds the current state. Every change goes through update() or act(), which re-run the game rules and save.
+ *
+ * When the saved data can't be used as it is, the store is locked: { reason: 'newer' | 'unreadable' | 'space', message }.
+ * A locked store refuses every change. Only recover(), which the user has to choose, unlocks it.
+ */
 export function createStore({ adapter, today, firstState = emptyState }) {
-  let state = null, readOnly = false;
+  let state = null, locked = null, history = [];
   const listeners = new Set();
   const tell = (event) => { for (const f of listeners) f(event); };
   const read = (raw) => advance(sanitize(migrate(raw, today()), today()), today());
-  async function save() {
-    if (readOnly) return;
-    try { await adapter.save(state); } catch { tell({ error: 'Not saved. Your browser is blocking storage, or it is full.' }); }
+  function lock(error) {
+    const reason = error.reason ?? 'unreadable';
+    locked = { reason, message: error instanceof DataError ? error.message : "Your saved data couldn't be read." };
   }
+  async function save() {
+    if (locked) return;
+    try { await adapter.save(state); } catch { tell({ error: 'Not saved. Your browser is blocking storage, or it is full. Save a backup file now.' }); }
+  }
+  /** Another tab may have saved since. Build on that, and never on top of data this version can't read. */
+  function catchUp() {
+    const text = adapter.changed?.() ?? null;
+    if (text === null) return;
+    try { state = read(JSON.parse(text)); } catch (error) { lock(error); }
+  }
+  function refuse() { tell({ locked: true }); return Promise.resolve(false); }
+  /** A copy of what is on disk, made before anything replaces it. */
+  function keep(reason, originalSaved) {
+    try { adapter.addCopy(reason); } catch { if (!originalSaved) throw new DataError('There is no room for a safety copy, so nothing was changed. Save your data as a file first, then try again.', 'space'); }
+  }
+  function swap(next) { state = advance(next, today()); history = []; tell({ replaced: true }); return save(); }
+
   const store = {
     get state() { return state; },
-    get readOnly() { return readOnly; },
+    get locked() { return locked; },
+    get history() { return history; },
     subscribe(f) { listeners.add(f); return () => listeners.delete(f); },
     async open() {
-      let problem = null;
       try {
         const raw = await adapter.load();
         state = raw ? read(raw) : advance(firstState(today()), today());
-      } catch (error) {
-        problem = error instanceof DataError ? error.message : "Your saved data couldn't be read, so a copy was set aside.";
-        // Never write over data this version can't understand.
-        readOnly = error instanceof DataError;
-        try { await adapter.keepCopy(); } catch { /* storage is unavailable */ }
-        state = advance(emptyState(today()), today());
-      }
-      adapter.subscribe(async () => { try { state = read(await adapter.load()); tell({}); } catch { /* keep what is on screen */ } });
+        if (raw && raw.version !== VERSION) keep('before-upgrade');
+      } catch (error) { lock(error); state = advance(emptyState(today()), today()); }
+      adapter.subscribe(() => { const was = locked; catchUp(); tell({ locked: !!locked && !was, replaced: true }); });
       await save();
-      return problem;
+      return locked;
     },
-    update(change) { state = advance(change(state), today()); tell({}); return save(); },
-    /** Undo and restore: puts back a whole state exactly. */
-    replace(next) { readOnly = false; state = advance(next, today()); tell({ replaced: true }); return save(); },
+    update(change) {
+      if (!locked) catchUp();
+      if (locked) return refuse();
+      state = advance(change(state), today()); tell({}); return save();
+    },
+    /** Like update(), but remembered so that this one action can be reversed later. Returns its entry, or null if refused. */
+    act(change, label) {
+      if (!locked) catchUp();
+      if (locked) { refuse(); return null; }
+      const before = state, facts = change(state), entry = { label, changes: changesBetween(before, facts) };
+      if (entry.changes.length) history = [entry, ...history].slice(0, HISTORY);
+      state = advance(facts, today()); tell({}); save();
+      return entry;
+    },
+    /** Reverses one action. Returns a sentence explaining why when it can't, and then changes nothing. */
+    undo(entry) {
+      if (!locked) catchUp();
+      if (locked) { refuse(); return locked.message; }
+      if (!history.includes(entry)) return "That can't be undone any more.";
+      const { state: next, problem } = reverse(state, entry.changes);
+      if (problem) return problem;
+      history = history.filter((h) => h !== entry);
+      state = advance(next, today()); tell({ undone: true }); save();
+      return null;
+    },
+    /** Swaps in a whole state, keeping a safety copy of the old one. Throws, changing nothing, when no copy can be made. */
+    replace(next, reason) {
+      if (locked) return refuse();
+      if (reason && hasData(state)) keep(reason);
+      return swap(next);
+    },
+    /** The only way out of a locked store. The original is copied first and stays in the browser. */
+    recover(next, { originalSaved = false } = {}) {
+      if (!locked) return refuse();
+      keep(`before-recovery-${locked.reason}`, originalSaved);
+      locked = null;
+      return swap(next ?? emptyState(today()));
+    },
     exportJson: () => JSON.stringify(state, null, 2),
+    /** Exactly what is stored, even when this version can't read it. */
+    original: () => adapter.original(),
+    copies: () => adapter.copies(),
+    copyText: (id) => adapter.copyText(id),
+    removeCopy: (id) => adapter.removeCopy(id),
     /** Throws DataError, and changes nothing, when the text isn't a usable backup. */
     parseBackup(text) {
       let raw;
-      try { raw = JSON.parse(text); } catch { throw new DataError("That file isn't a Riseward backup."); }
+      try { raw = JSON.parse(text); } catch { throw new DataError("That file isn't a SWARTHH backup."); }
       return read(raw);
     },
-    async deleteAll(currency) { readOnly = false; await adapter.clear(); return store.replace(emptyState(today(), currency)); },
   };
   return store;
 }

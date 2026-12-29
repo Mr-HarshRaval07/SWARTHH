@@ -21,7 +21,7 @@ export const confirmSheet = (title, text, save, onYes) => openSheet(title, `<p>$
 const put = (list, item) => (list.some((x) => x.id === item.id) ? list.map((x) => (x.id === item.id ? item : x)) : [...list, item]);
 const input = (name, label, value = '', attrs = '') => `<label class="field"><span>${label}</span><input name="${name}" autocomplete="off" value="${esc(value ?? '')}" ${attrs}></label>`;
 
-export function expenseSheet({ store, today, currency, model, saved, undoable }, { id } = {}) {
+export function expenseSheet({ store, today, currency, model, saved, undoable, show }, { id } = {}) {
   const { state } = store, old = state.expenses.find((e) => e.id === id);
   const counts = new Map();
   for (const e of state.expenses.slice(-60)) { const k = `${e.category}|${e.note}`; if (e.note && !e.recurring) counts.set(k, { e, n: (counts.get(k)?.n ?? 0) + 1 }); }
@@ -39,7 +39,8 @@ export function expenseSheet({ store, today, currency, model, saved, undoable },
     // Choosing something other than the suggestion is a correction, and teaches the model.
     const corrected = old ? old.corrected || category !== old.category : suggestion !== null && category !== suggestion;
     saved(monthOf(day));
-    store.update((s) => { const { [day]: _, ...noSpend } = s.noSpend; return { ...s, noSpend, expenses: put(s.expenses, { id: old?.id ?? newId(), amount, category, note: data.get('note').trim(), day, createdDay: old?.createdDay ?? today, corrected, recurring: data.get('recurring') === 'on' }) }; });
+    const note = data.get('note').trim(), record = { id: old?.id ?? newId(), amount, category, note, day, createdDay: old?.createdDay ?? today, corrected, recurring: data.get('recurring') === 'on' };
+    undoable((s) => { const { [day]: _, ...noSpend } = s.noSpend; return { ...s, noSpend, expenses: put(s.expenses, record) }; }, `${old ? 'Expense changed' : 'Expense added'}: ${note || category}, ${show(amount)}`);
   }, { remove: old && 'Delete expense' });
   const suggest = () => {
     if (touched) return;
@@ -54,15 +55,15 @@ export function expenseSheet({ store, today, currency, model, saved, undoable },
   form.addEventListener('click', (e) => {
     const pick = e.target.closest('[data-quick]');
     if (pick) { const q = quick[pick.dataset.quick]; form.elements.note.value = q.note; form.elements.category.value = q.category; if (!form.elements.amount.value) form.elements.amount.value = editable(q.amount); touched = true; suggestion = null; $('#hint', form).textContent = ''; form.elements.amount.focus(); }
-    if (e.target.closest('[data-remove]')) { el.close(); undoable((s) => ({ ...s, expenses: s.expenses.filter((x) => x.id !== id) }), 'Expense deleted'); }
+    if (e.target.closest('[data-remove]')) { el.close(); undoable((s) => ({ ...s, expenses: s.expenses.filter((x) => x.id !== id) }), `Expense deleted: ${old.note || old.category}`); }
   });
 }
 
-export function budgetSheet({ store, currency }) {
+export function budgetSheet({ store, currency, undoable }) {
   openSheet('Monthly budget', `${input('amount', `Amount (${currency})`, editable(store.state.settings.budget), 'class="amount num" inputmode="decimal" autofocus')}<p class="muted">Include your fixed bills. Leave it empty for no budget.</p>`, (data) => {
     const text = data.get('amount').trim(), budget = text ? parseAmount(text) : 0;
     if (budget === null) return 'Enter an amount, like 10000.';
-    store.update((s) => ({ ...s, settings: { ...s.settings, budget } }));
+    undoable((s) => ({ ...s, settings: { ...s.settings, budget } }), 'Budget changed');
   });
 }
 
@@ -80,15 +81,15 @@ export function questSheet({ store, today, undoable }, { id } = {}) {
     if (needsTarget && !(Number.isInteger(target) && target >= 1 && target <= 180)) return 'Enter a whole number from 1 to 180.';
     const base = old ?? { id: newId(), type: kind, unit: '', archived: false, schedule: [{ from: today, days: chosen }] };
     const next = { ...base, name, target: needsTarget ? target : base.target ?? 10, reminder: isTime(time) ? time : null };
-    store.update((s) => ({ ...s, quests: put(s.quests, old && chosen.join() !== days.join() ? reschedule(next, chosen, today) : next) }));
+    undoable((s) => ({ ...s, quests: put(s.quests, old && chosen.join() !== days.join() ? reschedule(next, chosen, today) : next) }), `${old ? 'Quest changed' : 'Quest added'}: ${name}`);
   }, { remove: old && 'Archive quest' });
   const sync = () => { const t = form.elements.type?.value ?? type; $('[data-target]', form).hidden = !(isTimed({ type: t }) || t === 'count'); };
   sync();
   form.addEventListener('change', sync);
-  form.addEventListener('click', (e) => { if (e.target.closest('[data-remove]')) { el.close(); undoable((s) => ({ ...s, timer: s.timer?.questId === id ? null : s.timer, quests: s.quests.map((q) => (q.id === id ? { ...reschedule(q, [], today), archived: true } : q)) }), 'Quest archived'); } });
+  form.addEventListener('click', (e) => { if (e.target.closest('[data-remove]')) { el.close(); undoable((s) => ({ ...s, timer: s.timer?.questId === id ? null : s.timer, quests: s.quests.map((q) => (q.id === id ? { ...reschedule(q, [], today), archived: true } : q)) }), `Quest archived: ${old.name}`); } });
 }
 
-export function profileSheet({ store }) {
+export function profileSheet({ store, undoable }) {
   const p = store.state.profile ?? cleanProfile({});
   const form = openSheet('Your details', `<fieldset><legend>Goal</legend>${chips('goal', OPTIONS.goal, p.goal)}</fieldset><fieldset><legend>Experience</legend>${chips('experience', OPTIONS.experience, p.experience)}</fieldset>
     <fieldset><legend>Where do you train?</legend>${chips('place', OPTIONS.place, p.place)}</fieldset><fieldset data-home><legend>What do you have?</legend>${chips('equipment', OPTIONS.equipment, p.equipment, 'checkbox')}</fieldset>
@@ -102,7 +103,7 @@ export function profileSheet({ store }) {
       raw[k] = text ? n : null;
     }
     const profile = cleanProfile({ ...raw, daysPerWeek: Number(data.get('daysPerWeek')), injuries: data.getAll('injuries'), equipment: data.getAll('equipment') });
-    store.update((s) => ({ ...s, profile }));
+    undoable((s) => ({ ...s, profile }), 'Details changed');
   });
   const sync = () => { $('[data-home]', form).hidden = form.elements.place.value === 'gym'; };
   sync();
@@ -110,7 +111,7 @@ export function profileSheet({ store }) {
 }
 
 export const NUTRITION = { water: { name: 'Drink water', type: 'count', target: 6, unit: 'glasses' }, protein: { name: 'Protein with meals', type: 'count', target: 3, unit: 'meals' }, wholefood: { name: 'Eat a mostly whole-food meal', type: 'habit', target: 10, unit: '' } };
-export function nutritionSheet({ store, today }) {
+export function nutritionSheet({ store, today, undoable }) {
   const find = (id) => store.state.quests.find((q) => q.id === id), on = (id) => !!find(id) && !find(id).archived;
   openSheet('Nutrition habits', `${Object.entries(NUTRITION).map(([id, n]) => `<div class="row"><label class="check"><input type="checkbox" name="${id}" ${on(id) ? 'checked' : ''}><span>${n.name}</span></label>${n.type === 'count' ? `<label class="field short"><span>${n.unit}</span><input name="${id}-n" inputmode="numeric" autocomplete="off" value="${find(id)?.target ?? n.target}"></label>` : ''}</div>`).join('')}
     <p class="muted small">Needs differ with size, heat and activity, so treat these as starting points. This isn't medical or nutrition advice.</p>`, (data) => {
@@ -122,6 +123,6 @@ export function nutritionSheet({ store, today }) {
       else if (old && wanted) quests = put(quests, { ...(old.archived ? reschedule(old, [1, 2, 3, 4, 5, 6, 7], today) : old), archived: false, target });
       else if (old && !old.archived) quests = put(quests, { ...reschedule(old, [], today), archived: true });
     }
-    store.update((s) => ({ ...s, quests }));
+    undoable((s) => ({ ...s, quests }), 'Nutrition habits changed');
   });
 }

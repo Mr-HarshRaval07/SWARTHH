@@ -22,6 +22,8 @@ export const emptyState = (today, currency = 'INR') => ({
   expenses: [], noSpend: {}, budgetDays: {},
   ledger: [], bosses: {},
 });
+/** Whether there is anything a person would mind losing. */
+export const hasData = (s) => s.quests.length + s.expenses.length + s.workoutLogs.length + s.ledger.length > 0 || s.profile !== null || s.settings.budget > 0;
 export const newId = () => crypto.randomUUID().slice(0, 13);
 
 const obj = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
