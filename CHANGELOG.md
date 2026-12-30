@@ -29,6 +29,7 @@
 - "Not today" was forgotten for one suggestion
 - The volume slider had no visible track
 - Two surprise quests didn't fit the safety rules about spending and drinking
+- The number of matching lessons, read by screen readers, went blank if the screen redrew after a search
 
 **Data**
 - Format version 5. Older data is upgraded on opening, after a safety copy

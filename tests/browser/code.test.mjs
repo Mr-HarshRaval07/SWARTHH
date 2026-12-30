@@ -15,6 +15,11 @@ check('daily code: search, filter, favourite, read, quiz and continue reading', 
   const s = await p.saved(); assert.equal(s.code.done['waiter-kindness'], today()); assert.equal(s.ledger.length, 0); await p.reload(); await p.wait(() => /Mark as not read/.test(document.querySelector('main').textContent));
   await p.run(() => { location.hash = 'code/path-gentleman'; }); await p.wait(() => /1 of 8 read/.test(document.querySelector('main').textContent)); await p.run(() => { location.hash = 'code/nonsense'; }); await p.wait(() => document.querySelector('#code-search')); await p.run(() => { location.hash = 'code/%'; }); await p.wait(() => document.querySelector('#code-search'));
 });
+check('daily code: the number of matches survives a redraw', async ({ start }) => {
+  const p = await start(seed(), '#code'); await p.wait(() => document.querySelectorAll('#code-list .item').length === 39); await search(p, 'waiter');
+  await p.call('Network.emulateNetworkConditions', { offline: true, latency: 0, downloadThroughput: -1, uploadThroughput: -1 }); await p.wait(() => /You're offline/.test(document.querySelector('#main').innerText));
+  const shown = await items(p); assert.ok(shown > 0 && shown < 5); assert.match(await p.run(() => document.querySelector('#code-count').textContent), new RegExp(`^${shown} lesson`));
+});
 check('daily code: one lesson a day only when switched on, on its page and on Today', async ({ start }) => {
   const p = await start(seed()); assert.doesNotMatch(await p.run(() => document.querySelector('main').textContent), /Read: /);
   await p.tab('code'); await p.wait(() => document.querySelector('[data-k="code-daily"]')); await p.click('[data-k="code-daily"]'); await p.wait(() => document.querySelector('#code-today'));

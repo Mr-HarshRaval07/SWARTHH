@@ -14,6 +14,7 @@ function row(l, { done, faves }) {
   return `<li class="item ${done[l.id] ? 'read' : ''}" style="--c:var(--${COLOUR[l.pillar]})"><a class="grow row start" href="#code/${l.id}"><span class="tick">${ICON.tick}</span><span><span class="name">${esc(l.title)}</span><br><span class="muted small">${fact(l)}${done[l.id] ? ' · Read' : ''}</span></span></a>
     <button type="button" class="icon heart" data-do="codeFave" data-id="${l.id}" data-k="f-${l.id}" aria-pressed="${loved}" aria-label="Favourite: ${esc(l.title)}">${ICON.heart}</button></li>`;
 }
+const matches = (html) => plural(html.split('<li class="item').length - 1, 'lesson');
 function found(state) {
   const { code } = state, keep = { faves: (l) => code.faves.includes(l.id), done: (l) => !!code.done[l.id], open: (l) => !code.done[l.id] }[view.show] ?? ((l) => view.show === 'all' || l.pillar === view.show);
   const list = searchLessons(book.LESSONS.filter(keep), view.text);
@@ -24,7 +25,7 @@ function found(state) {
 const back = (to, text) => `<a class="link" href="${to}">${ICON.back} ${text}</a>`;
 
 function overview({ state, today }) {
-  const { code } = state, { LESSONS, COLLECTIONS } = book, read = LESSONS.filter((l) => code.done[l.id]).length, last = LESSONS.find((l) => l.id === code.last && !code.done[l.id]), daily = lessonToday(state, today);
+  const list = found(state), { code } = state, { LESSONS, COLLECTIONS } = book, read = LESSONS.filter((l) => code.done[l.id]).length, last = LESSONS.find((l) => l.id === code.last && !code.done[l.id]), daily = lessonToday(state, today);
   const card = (l, label, id) => `<a class="card timing stack tight" id="${id}" href="#code/${l.id}"><span class="eyebrow">${ICON.code} ${label}</span><strong class="big-title">${esc(l.title)}</strong><span class="muted small">${fact(l)}</span></a>`;
   return `<header class="full"><h1>The Daily Code</h1><p class="muted">Small lessons. Better character.</p></header>
   <div class="stack column">${daily ? card(daily, code.done[daily.id] ? "Today's lesson, read" : "Today's lesson", 'code-today') : ''}${last && last !== daily ? card(last, 'Continue reading', 'code-last') : ''}
@@ -32,7 +33,7 @@ function overview({ state, today }) {
       <p class="muted num">${read} of ${LESSONS.length} read</p><label class="check"><input type="checkbox" data-code="daily" data-k="code-daily" ${code.daily ? 'checked' : ''}><span>Suggest one lesson a day</span></label></section>
     <details id="paths" ${innerWidth >= 896 ? 'open' : ''}><summary><h2>Collections</h2></summary><ul class="list">${Object.entries(COLLECTIONS).map(([id, [name, line, ids]]) => `<li><a class="item" href="#code/${PATH}${id}"><span class="grow"><span class="name">${esc(name)}</span><br><span class="muted small">${esc(line)}</span></span><span class="muted small num">${ids.filter((x) => code.done[x]).length} of ${ids.length}</span></a></li>`).join('')}</ul></details></div>
   <section class="stack column" id="lessons"><h2>All lessons</h2><label class="field"><span>Search</span><input type="search" id="code-search" data-k="code-search" autocomplete="off" maxlength="60" value="${esc(view.text)}"></label>
-    <div data-code="show" role="group" aria-label="Which lessons to show">${chips('code-show', SHOW, view.show)}</div><p class="sr" role="status" id="code-count"></p><div class="stack" id="code-list">${found(state)}</div></section>`;
+    <div data-code="show" role="group" aria-label="Which lessons to show">${chips('code-show', SHOW, view.show)}</div><p class="sr" role="status" id="code-count">${view.text || view.show !== 'all' ? matches(list) : ''}</p><div class="stack" id="code-list">${list}</div></section>`;
 }
 function path(state, id) {
   const [name, line, ids] = book.COLLECTIONS[id], list = ids.map((x) => book.LESSONS.find((l) => l.id === x));
@@ -58,7 +59,7 @@ export function codeScreen(ctx) {
   return id?.startsWith(PATH) && Object.hasOwn(book.COLLECTIONS, id.slice(PATH.length)) ? path(ctx.state, id.slice(PATH.length)) : overview(ctx);
 }
 export function codeActions({ store, render, today }) {
-  const list = () => { $('#code-list').innerHTML = found(store.state); $('#code-count').textContent = plural($('#code-list').querySelectorAll('.item').length, 'lesson'); };
+  const list = () => { const html = found(store.state); $('#code-list').innerHTML = html; $('#code-count').textContent = matches(html); };
   return {
     /** Loads the lessons when the screen or the daily suggestion needs them, and remembers where someone was reading. */
     async open(onScreen) {

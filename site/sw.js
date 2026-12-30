@@ -4,7 +4,7 @@
  */
 // Written by tools/stamp.mjs. Don't edit between these lines.
 // <stamp>
-const VERSION = '3ef7421e70e2';
+const VERSION = 'e17f6a9002eb';
 const FILES = {
  "art/books.svg": "b470eb1a0fba1de6b1faf042fa4519b5044a03641343c80a92b7612f9c677ffd",
  "art/branch.svg": "d9335196cf492d31b520828dc269bbc061f2fcb8051c986356d160e869bb61d4",
@@ -87,7 +87,7 @@ const FILES = {
  "js/storage/receipts.js": "36b5a3a32168ad49d14c3f14bac7a328f99b3866f93fed105212b10ade6aaf3e",
  "js/storage/schema.js": "cbcb2b2aaec3e3b3f69ef77fdbe0df712a903c3339f24386021fca1f6d744010",
  "js/storage/store.js": "46b51000844ca64bff53e5adec3af39a327a8fe9880f0daa0cb9b6e70329cefa",
- "js/ui/code.js": "dc68ae6eba16f62ce6ee59237c608bbb57211e1bf9ce608c277f5c5f3a76374f",
+ "js/ui/code.js": "6fbd309c7a27f01b0b6551ea46012907333ff152a19043c7041c267c6215eb00",
  "js/ui/common.js": "d93dfb336908b60290189d1f5799c2270a4676732772272c4fe4e33cb3d48a3c",
  "js/ui/effects.js": "b06e94a71655512bdd2a16c935d69c96f2deb50a90860d82e25bc88550635bdd",
  "js/ui/files.js": "e7d9e38f61f479a29b23919862667c3168bdc1357f836c6727d8147bb24e0e8f",

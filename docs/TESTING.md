@@ -5,7 +5,7 @@ npm test                # rules, about a second
 npm run test:browser    # real Edge or Chrome, about 3 minutes
 ```
 
-119 rule tests and 84 browser tests, last run in full on 30 December 2026 on Windows 11 with Edge: all passed. No packages are needed. The browser is driven through its own debugging connection, in a temporary profile that is separate from yours.
+119 rule tests and 85 browser tests, last run in full on 30 December 2026 on Windows 11 with Edge: all passed. No packages are needed. The browser is driven through its own debugging connection, in a temporary profile that is separate from yours.
 
 | Area | Where |
 |---|---|
