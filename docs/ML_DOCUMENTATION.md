@@ -37,6 +37,8 @@ Days when SWARTHH was not opened and nothing was recorded are left out. Nobody k
 
 These come from **invented demo data**, measured on 30 December 2026. The patterns were put into that data on purpose: weaker weekends, and more spending in the first ten days of a month. **They show that the code works. They say nothing about real people.** The demo moves with the date, so other days give different numbers: a day earlier, log loss was 0.171 against 0.205 and MAE ₹435 against ₹1,601.
 
+`npm run evaluate` prints these scores again. Add another day to try it, such as `npm run evaluate 2026-12-29`.
+
 | Habit model (698 training rows, 245 validation rows) | Model | Rival |
 |---|---|---|
 | Log loss (lower is better) | 0.199 | 0.212 |

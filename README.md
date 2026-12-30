@@ -1,14 +1,27 @@
 # SWARTHH
 
-**Be selfish enough to build yourself.** An offline-first web app for self-discipline: daily quests, training plans, spending, goals and calm moments, with two small machine learning models that train in the browser.
+**Be selfish enough to build yourself.** One private web app for habits, workouts, money, goals and calm moments. It installs like an app and works without internet after the first visit.
 
-**[Open the app](https://mr-harshraval07.github.io/SWARTHH/)** or [try the demo](https://mr-harshraval07.github.io/SWARTHH/?demo) with invented data. No account needed.
+**[Try the demo](https://mr-harshraval07.github.io/SWARTHH/?demo)** with invented data, or **[open the app](https://mr-harshraval07.github.io/SWARTHH/)** and start your own. No account needed.
+
+<img src="docs/images/demo.gif" width="300" alt="Moving tour on a phone screen: Today, Quests, Train, Money, a calm game, then a blue theme in day and night mode">
+
+## Why it exists
+
+Habits, workouts and spending usually live in separate apps, and many want an account and a connection. SWARTHH keeps them together on the user's own device, so one day's plan can take all of them into account.
+
+The interesting parts of the code:
+
+- **Offline first.** A service worker stores the whole app. A new version replaces the old one only when every file has arrived intact
+- **Machine learning from scratch.** Two small models train in the browser, and are used only when they beat a simple baseline
+- **Data that survives change.** Versioned upgrades with safety copies, backup and restore, and undo
+- **No packages.** Plain JavaScript modules, checked by 200+ rule and browser tests
 
 ![Today and Money on a desktop](docs/images/desktop.png)
 ![Phone screens](docs/images/phone.png)
 ![Four of the six themes](docs/images/themes.png)
 
-*Screenshots show the built-in demo with invented data.*
+*All pictures show the built-in demo with invented data.*
 
 ## What it does
 
@@ -29,6 +42,20 @@
 - Service worker for offline use and safe updates, versioned data with upgrades, safety copies and backups
 - Rule tests with Node's test runner, and browser tests that drive a real Edge or Chrome. See [testing](docs/TESTING.md)
 
+## Model results
+
+**These scores come from invented demo data, not real users.** They show that the code works, not how well it predicts real people.
+
+| | Habit model | Spending model |
+|---|---|---|
+| Predicts | Chance that a habit gets done | What will still be spent this month |
+| Method | Logistic regression, gradient descent | Linear regression, normal equations |
+| Checked on | Later days than it learned from | Later months than it learned from |
+| Baseline | How often it was done before | Average day so far × days left |
+| Error, model against baseline | Log loss **0.199** against 0.212 | Average error **₹521** against ₹1,567 |
+
+The habit model wins only narrowly: 92.2% accuracy against 91.8%. Run `npm run evaluate` to get the same numbers. [How the models work](docs/ML_DOCUMENTATION.md).
+
 ## Run it
 
 ```
@@ -36,6 +63,7 @@ npm start               # http://localhost:4173
 npm test                # rules
 npm run test:browser    # real browser, uses the Edge or Chrome already installed
 npm run test:all
+npm run evaluate        # model scores on the demo data
 ```
 
 Needs Node 22 or newer. Open `http://localhost:4173/?demo` for a demo with invented data. It never touches your own.
