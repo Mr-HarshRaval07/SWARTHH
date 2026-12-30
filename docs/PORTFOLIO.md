@@ -15,7 +15,7 @@
 \end{itemize}
 ```
 
-Four bullets are enough. If space is short, drop the third. Don't add model accuracy: the scores come from invented data. Don't write "deployed" or "used by" unless that becomes true.
+Four bullets are enough. If space is short, drop the third. Don't add model accuracy: the scores come from invented data. The app is live at <https://mr-harshraval07.github.io/SWARTHH/>, so "deployed" is true. Don't write "used by" unless that becomes true.
 
 ## Short description
 

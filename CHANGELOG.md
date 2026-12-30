@@ -12,7 +12,7 @@
 - RESET: Rain Window, Slow Waves, mindful movement, sound, and skipping the mood question
 - The Daily Code: 39 short lessons in ten collections
 - MIND can suggest a lesson a day, if switched on, and a first goal
-- A manual workflow for GitHub Pages. Not deployed
+- Live on GitHub Pages, published by a manual workflow
 
 **Better**
 - Today shows quests before insights. Long lists of expenses and workouts fold away

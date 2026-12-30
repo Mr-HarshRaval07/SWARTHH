@@ -28,7 +28,7 @@ Checked on 30 December 2026 on branch `feature/complete-swarthh`. "Verified" mea
 | Speed with three years of data | Implemented and verified | [TESTING.md](TESTING.md#speed) |
 | Zero cost, no outside services | Implemented and verified | No packages, services or accounts. The Content Security Policy blocks outside servers |
 | Google, email or phone sign-in | Deferred | No server. Phone codes cost money and stay marked unavailable |
-| GitHub Pages | Prepared, not deployed | [GITHUB_PAGES.md](GITHUB_PAGES.md) |
+| GitHub Pages | Implemented and verified | Live. Every screen opened with the network cut after one visit, in Edge. See [GITHUB_PAGES.md](GITHUB_PAGES.md) |
 
 ## The 17 findings of the first audit
 

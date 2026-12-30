@@ -1,8 +1,8 @@
-# Putting SWARTHH on GitHub Pages
+# SWARTHH on GitHub Pages
 
-**Status: prepared, not deployed.** Nothing here runs by itself.
+**Status: live since 30 December 2026** at <https://mr-harshraval07.github.io/SWARTHH/>. The site changes only when someone runs the workflow, not on every push.
 
-## What is ready
+## How it works
 
 - All addresses in the site are relative. A browser test runs it under `/SWARTHH/`, checks that every file loads from inside that folder, and opens it again with the server switched off.
 - `.github/workflows/pages.yml` tests the rules and publishes `site/`. It starts only when someone presses the button.
@@ -14,12 +14,13 @@
 - **All project sites of one GitHub account share one browser address**, `mr-harshraval07.github.io`. Scripts on another project page of the same account can read SWARTHH's stored data. Publish only pages you trust there, or use a separate address (a custom domain costs money; Cloudflare Pages has a free one per project).
 - Data doesn't move by itself from `localhost:4173` to the new address. Save a backup there and restore it on the new one.
 
-## Steps, when you decide to
+## Publishing a new version
 
-1. Bring the finished branch into `main`.
-2. On GitHub: Settings, Pages, Source: **GitHub Actions**.
-3. Actions, "Deploy to GitHub Pages", **Run workflow**.
-4. Open the address it shows, then switch off the internet and reload to check offline use.
+1. Bring the finished work into `main`.
+2. Actions, "Deploy to GitHub Pages", **Run workflow**.
+3. Open the address, then switch off the internet and reload to check offline use.
+
+A copy of the project also needs this once: Settings, Pages, Source: **GitHub Actions**.
 
 To take it down: Settings, Pages, Unpublish site.
 

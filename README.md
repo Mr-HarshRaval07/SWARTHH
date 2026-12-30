@@ -2,6 +2,8 @@
 
 **Be selfish enough to build yourself.** An offline-first web app for self-discipline: daily quests, training plans, spending, goals and calm moments, with two small machine learning models that train in the browser.
 
+**[Open the app](https://mr-harshraval07.github.io/SWARTHH/)** or [try the demo](https://mr-harshraval07.github.io/SWARTHH/?demo) with invented data. No account needed.
+
 ![Today and Money on a desktop](docs/images/desktop.png)
 ![Phone screens](docs/images/phone.png)
 ![Four of the six themes](docs/images/themes.png)
@@ -70,7 +72,7 @@ After changing anything in `site/`, run `npm run stamp` to refresh the offline f
 - [Themes and sound](docs/LOOK_AND_SOUND.md)
 - [Testing and speed](docs/TESTING.md)
 - [Requirements audit](docs/REQUIREMENTS_AUDIT.md)
-- [Publishing on GitHub Pages](docs/GITHUB_PAGES.md), prepared but not done
+- [Publishing on GitHub Pages](docs/GITHUB_PAGES.md)
 - [Changelog](CHANGELOG.md)
 
 Built with an AI coding assistant (Claude). Idea, requirements and decisions by Harsh Raval.
