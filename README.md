@@ -4,7 +4,7 @@
 
 **[Try the demo](https://mr-harshraval07.github.io/SWARTHH/?demo)** with invented data, or **[open the app](https://mr-harshraval07.github.io/SWARTHH/)** and start your own. No account needed.
 
-<img src="docs/images/demo.gif" width="300" alt="Moving tour on a phone screen: Today, the large timer, to-dos, Quests, Train, Money, the Daily Code, popping bubble wrap, then a blue theme">
+<img src="docs/images/demo.gif" width="300" alt="Moving tour on a phone screen: Today, the large timer, to-dos, Quests, Train, Money, the Daily Code, popping bubble wrap, writing down tomorrow's tasks before bed, then a blue theme">
 
 ## Why it exists
 

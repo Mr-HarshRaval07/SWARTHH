@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.3.0, not released yet
+## 1.3.0, 1 January 2027
 
 **New**
 - Breaks for illness, exams or travel: quests rest and streaks stay safe. A break can be planned, left open, or started up to 14 days ago. No reason is asked
