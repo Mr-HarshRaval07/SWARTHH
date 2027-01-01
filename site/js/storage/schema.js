@@ -1,10 +1,11 @@
 import { CATEGORIES, CURRENCIES } from '../domain/budgetEngine.js';
 import { isDay, isMonth } from '../domain/dates.js';
 import { QUEST_TYPES } from '../domain/quests.js';
+import { MOST_TODOS, TODO_MAX } from '../domain/todos.js';
 import { LIFE, MOST_PER_KIND } from '../domain/life.js';
 import { ACTIVITIES, LONGEST } from '../domain/session.js';
 
-export const VERSION = 5;
+export const VERSION = 6;
 export const THEMES = ['system', 'light', 'dark'];
 /** The six looks. Everyone can use all of them, and Basic is the start for everyone. Day and night work with each. */
 export const PALETTES = { basic: 'Basic', honey: 'Honey & Cream', ocean: 'Ocean Blue', rose: 'Rose & Terracotta', sage: 'Sage Garden', lavender: 'Lavender' };
@@ -29,13 +30,15 @@ export const LIMITS = { age: [13, 100], height: [100, 250], weight: [25, 350], d
 
 export const emptyState = (today, currency = 'INR') => ({
   version: VERSION, demo: false, startedDay: today,
-  settings: { currency, theme: 'system', palette: 'basic', budget: 0, chime: false, notify: false, units: 'metric', dates: 'day', sound: null, volume: 50, meditation: 5 },
+  settings: { currency, theme: 'system', palette: 'basic', budget: 0, chime: false, notify: false, units: 'metric', dates: 'day', sound: null, volume: 50, meditation: 5, askTick: false, gameSound: null },
   profile: null,
   quests: [], completions: {}, surprises: {}, timer: null,
   workout: null, workoutLogs: [],
   /** session: the activity being timed. sessions: what the user confirmed. */
   session: null, sessions: [],
   life: [],
+  /** One-time tasks for a day. They earn nothing and cost nothing. */
+  todos: [],
   /** The Daily Code: when a lesson was finished, favourites, the last one opened, and whether MIND may suggest one a day. */
   code: { done: {}, faves: [], last: null, daily: false },
   /** The week the user edited, or null while SWARTHH suggests one. own: exercises they added by name. */
@@ -54,7 +57,7 @@ export const emptyState = (today, currency = 'INR') => ({
   reset: { kit: [], notes: [], messages: [], played: null },
 });
 /** Whether there is anything a person would mind losing. */
-export const hasData = (s) => [s.bills, s.own, s.reset.messages, s.reset.kit, s.code.faves, Object.keys(s.code.done), Object.keys(s.mind.notes)].some((x) => x?.length) || !!(s.session || s.workout || s.routine) || s.quests.length + s.expenses.length + s.workoutLogs.length + s.ledger.length + s.goals.length + s.reset.notes.length + s.sessions.length + s.life.length > 0 || s.profile !== null || s.settings.budget > 0;
+export const hasData = (s) => [s.todos, s.bills, s.own, s.reset.messages, s.reset.kit, s.code.faves, Object.keys(s.code.done), Object.keys(s.mind.notes)].some((x) => x?.length) || !!(s.session || s.workout || s.routine) || s.quests.length + s.expenses.length + s.workoutLogs.length + s.ledger.length + s.goals.length + s.reset.notes.length + s.sessions.length + s.life.length > 0 || s.profile !== null || s.settings.budget > 0;
 export const newId = () => crypto.randomUUID().slice(0, 13);
 
 const obj = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
@@ -126,7 +129,7 @@ export function sanitize(raw, today) {
   const s = obj(raw.settings), t = raw.timer, w = raw.workout, rest = cleanClock(w?.rest), held = cleanClock(w?.timed);
   return {
     version: VERSION, demo: raw.demo === true, startedDay: isDay(raw.startedDay) ? raw.startedDay : today,
-    settings: { currency: CURRENCIES.includes(s.currency) ? s.currency : 'INR', theme: THEMES.includes(s.theme) ? s.theme : 'system', palette: Object.hasOwn(PALETTES, s.palette) ? s.palette : 'basic', notify: s.notify === true, sound: Object.hasOwn(SOUNDS, s.sound) ? s.sound : null, volume: whole(s.volume, 0, 100) ? s.volume : 50, meditation: whole(s.meditation, 1, 180) ? s.meditation : 5, budget: whole(s.budget, 0, 1e13) ? s.budget : 0, chime: s.chime === true, units: s.units === 'imperial' ? 'imperial' : 'metric', dates: s.dates === 'month' ? 'month' : 'day' },
+    settings: { currency: CURRENCIES.includes(s.currency) ? s.currency : 'INR', theme: THEMES.includes(s.theme) ? s.theme : 'system', palette: Object.hasOwn(PALETTES, s.palette) ? s.palette : 'basic', notify: s.notify === true, sound: Object.hasOwn(SOUNDS, s.sound) ? s.sound : null, volume: whole(s.volume, 0, 100) ? s.volume : 50, meditation: whole(s.meditation, 1, 180) ? s.meditation : 5, budget: whole(s.budget, 0, 1e13) ? s.budget : 0, chime: s.chime === true, units: s.units === 'imperial' ? 'imperial' : 'metric', dates: s.dates === 'month' ? 'month' : 'day', askTick: s.askTick === true, gameSound: typeof s.gameSound === 'boolean' ? s.gameSound : null },
     profile: cleanProfile(raw.profile),
     quests,
     completions: Object.fromEntries(quests.map((q) => [q.id, dayMap(obj(raw.completions)[q.id], (c) => (c && typeof c === 'object' ? { done: c.done === true, ...(whole(c.at, 0, 1439) ? { at: c.at } : {}), ...(whole(c.minutes, 0, 1440) ? { minutes: c.minutes } : {}), ...(whole(c.count, 1, 200) ? { count: c.count } : {}) } : null))])),
@@ -138,6 +141,7 @@ export function sanitize(raw, today) {
     session: cleanSession(raw.session, goalIds),
     sessions: uniqueBy(list(raw.sessions).filter((x) => idOk(x?.id) && isDay(x.day) && whole(x.minutes, 1, LONGEST)).map((x) => ({ id: x.id, kind: kindOf(x.kind), title: text(x.title, 60) || 'Activity', day: x.day, minutes: x.minutes, planned: within(x.planned, 0.1, LONGEST * 60) ? x.planned : null, distance: whole(x.distance, 1, 1_000_000) ? x.distance : null, goalId: goalIds.has(x.goalId) ? x.goalId : null, questId: questIds.has(x.questId) ? x.questId : null }))),
     life: cleanLife(raw.life),
+    todos: uniqueBy(list(raw.todos).filter((t) => idOk(t?.id) && text(t.text, TODO_MAX) && isDay(t.day)).slice(0, MOST_TODOS).map((t) => ({ id: t.id, text: text(t.text, TODO_MAX), day: t.day, done: isDay(t.done) ? t.done : null }))),
     code: { done: Object.fromEntries(Object.entries(obj(raw.code?.done)).filter(([k, d]) => slug(k) && isDay(d))), faves: [...new Set(list(raw.code?.faves).filter(slug))].slice(0, 500), last: slug(raw.code?.last) ? raw.code.last : null, daily: raw.code?.daily === true },
     routine: cleanRoutine(raw.routine), own: uniqueBy(list(raw.own).filter((x) => idOk(x?.id) && x.id.startsWith('own-') && text(x.name, 60)).map((x) => ({ id: x.id, name: text(x.name, 60) }))),
     expenses: uniqueBy(list(raw.expenses).filter((e) => idOk(e?.id) && Number.isSafeInteger(e.amount) && e.amount > 0 && isDay(e.day)).map((e) => ({

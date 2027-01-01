@@ -1,6 +1,7 @@
 import { coach, goalView } from '../domain/goals.js';
 import { PERSON } from '../storage/schema.js';
 import { sessionsLine } from './timer.js';
+import { goodToKnow } from './learn.js';
 import { ICON, button, dateText, esc, plural } from './common.js';
 
 const PACE = { behind: 'A little behind your date', past: 'Past your date', on: 'On pace', open: 'No date set' };
@@ -12,5 +13,5 @@ export function goalsScreen({ state, today }) {
     <p class="tip">${esc(coach(g, today, state.person.style))}</p>${v.phase === 'finished' ? `<div>${button('Close this goal', 'closeGoal', { data: { id: g.id }, cls: 'accent' })}</div>` : `<div>${button('Start a session', 'sessionStart', { data: { kind: g.focus === 'body' ? 'other' : 'study', goal: g.id } })}</div>`}</section>`; };
   return `<header class="full row"><h1>Goals</h1>${button('New goal', 'goal', { cls: 'accent' })}</header>
     ${open.length ? open.map(card).join('') : `<section class="card stack full"><h2>What would you like to build?</h2><p>Choose one goal and SWARTHH splits it into small stages. MIND then suggests only the next one.</p><div>${button('Create a goal', 'goal', { cls: 'accent' })}</div></section>`}
-    ${closed.length ? `<details class="card full" id="closed-goals"><summary>Finished (${closed.length})</summary><ul class="plain">${closed.map((g) => `<li class="row"><span>${esc(g.name)}</span><span class="muted small">${dateText(g.closed, { day: 'numeric', month: 'short', year: 'numeric' })}</span></li>`).join('')}</ul></details>` : ''}`;
+    ${goodToKnow('goals')}${closed.length ? `<details class="card full" id="closed-goals"><summary>Finished (${closed.length})</summary><ul class="plain">${closed.map((g) => `<li class="row"><span>${esc(g.name)}</span><span class="muted small">${dateText(g.closed, { day: 'numeric', month: 'short', year: 'numeric' })}</span></li>`).join('')}</ul></details>` : ''}`;
 }

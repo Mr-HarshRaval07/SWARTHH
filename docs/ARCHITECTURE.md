@@ -14,7 +14,7 @@ state ─► ml/trainer.js (privacy filter) ─► Web Worker ─► saved param
 |---|---|---|
 | `site/js/app.js` | Connects taps, clock, screens and storage | The only file that knows all the others |
 | `site/js/ui/` | One file per screen, plus forms | Returns HTML text. Everything a user typed is escaped |
-| `site/js/domain/` | Rules for quests, XP, bosses, streaks, budget, bills, forecast, goals, health, timers, receipt text, lessons, backups and undo | Pure functions. No page, no storage, no clock |
+| `site/js/domain/` | Rules for quests, XP, bosses, streaks, budget, bills, forecast, goals, health, timers, to-dos, receipt text, lessons, backups and undo | Pure functions. No page, no storage, no clock |
 | `site/js/mind/` | One advice file per part of life, plus the orchestrator and weekly review | Only reads. Never changes a record |
 | `site/js/ml/` | Both models, scores, training and the background worker | Never receives health details, notes, moods or names |
 | `site/js/reset/` | Games, exercises, prompts and danger words | Writes nothing by itself, except today's total playing time |
@@ -31,7 +31,7 @@ state ─► ml/trainer.js (privacy filter) ─► Web Worker ─► saved param
 - **Order of authority in MIND:** fixed health rules, then the user's own answers, then scores. A model can move a suggestion up or down. It can't override a health rule.
 - **The training plan is rules, not a model** (`domain/plan.js`). It uses goal, experience, time, place and equipment. BMI and age can only make the start gentler. Once a day is edited, the week stays as the user made it, but painful areas are still checked before every workout.
 - **Games share one daily total** (`reset/limit.js`). Only today's milliseconds are kept, not which game was played.
-- **The storage key is still `kept`,** the first name of the site, so older data keeps opening. The data format is version 5. Versions 1 to 4 are upgraded on opening.
+- **The storage key is still `kept`,** the first name of the site, so older data keeps opening. The data format is version 6. Versions 1 to 5 are upgraded on opening.
 - **One clock for every timer** (`domain/clock.js`). It stores a start time and the time before the last pause. Workouts, rests, sessions, meditation and quest timers all use it, so a reload or a sleeping tab can't change the time.
 - **Screens add their own actions.** Newer screens export `xxxActions(kit)`, and `app.js` merges them. That keeps each feature in its own file.
 - **Focus survives a redraw.** Every control has a name that stays the same (`keyOf` in `ui/common.js`), and a new screen starts at its title.

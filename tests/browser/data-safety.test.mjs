@@ -6,7 +6,7 @@ check('delete an expense, tick a habit, Undo: the expense returns and the habit 
   const page = await start(seed({ quests: [habit('h1', 'Stretch')], expenses: [expense('e1', 5000, 'Lunch')] }), '#money');
   await page.click('[data-do=expense][data-id=e1]'); await page.press('Delete expense');
   await page.tab('today'); await page.click('[data-do=tick][data-id=h1]');
-  await page.press('Undo');
+  await page.tab('profile'); await page.click('[data-do=undoEntry][data-index="1"]');
   const s = await page.saved();
   assert.equal(s.expenses.length, 1); assert.equal(s.expenses[0].id, 'e1'); assert.equal(s.completions.h1[day].done, true);
   assert.equal(s.ledger.reduce((t, e) => t + e.xp, 0), 10);

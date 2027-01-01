@@ -30,8 +30,9 @@ The interesting parts of the code:
 - **Training:** a few questions lead to a plan for the gym, home or both. Every day can be edited, and exercises that load a painful area are left out
 - **Money:** expenses, monthly bills, budget, receipt pictures, a month forecast and unusual-spending alerts
 - **MIND:** at most three suggestions a day, each with its reason
-- **The Daily Code:** 39 short lessons on everyday conduct. **My Life:** a private page for what matters to you
-- **RESET:** seven calm games with a shared 30-minute daily limit, guided exercises and private writing
+- **The Daily Code:** 39 short lessons on everyday conduct, one small idea at a time. **My Life:** a private page for what matters to you
+- **To do today:** one-off tasks, without points or pressure
+- **RESET:** ten calm games with soft sound effects and a shared 30-minute daily limit, guided exercises and private writing
 - **Look and sound:** six themes for day and night, and nine ambient sounds calculated on the device
 - **Private by design:** no account, no server, no tracking. Data stays in the browser
 

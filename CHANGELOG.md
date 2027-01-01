@@ -1,5 +1,28 @@
 # Changelog
 
+## 1.2.0, not published yet
+
+**New**
+- To do today: one-off tasks without XP, streaks or penalties. Unfinished ones wait until you move or remove them
+- Three games: Let It Go, Calm Chimes and Bubble Wrap. Ten in total, still sharing 30 minutes a day
+- Soft sound effects in every game, calculated on the device. Off until you say yes, and the answer is remembered
+- "Make my day better": say how you feel and get one small thing to do. The feeling is not stored
+- "Good to know": short answers on Quests, Train, Money, Goals, Health, RESET, Meditate and Profile, with sources where a fact comes from research
+- Reminders card on Quests: a message while the app is open, an optional notification, or one calendar reminder a day
+
+**Better**
+- Start opens a large countdown, and a bar on every screen shows what is running
+- Undo appears after a tick. "Ask before ticking" can be switched on in Profile
+- Today starts with the next step, quests and to-dos
+- The Daily Code opens with one small idea and four doors instead of a long list
+
+**Fixed**
+- The timer started further down the page, so Start seemed to do nothing
+- Meditation said 1 to 30 minutes. It is 1 to 180
+
+**Data**
+- Format 6 adds to-dos and two settings. Older data is upgraded on opening, with a safety copy first
+
 ## 1.1.0, 30 December 2026
 
 **New**

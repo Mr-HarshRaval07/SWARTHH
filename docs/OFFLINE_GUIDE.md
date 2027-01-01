@@ -5,12 +5,12 @@ Open SWARTHH once with internet. After that, the whole app is saved in the brows
 | Works offline | Needs internet |
 |---|---|
 | Today, MIND, weekly review and goals | The first visit |
-| Quests, timers, XP, bosses and streaks | Getting a new version |
+| Quests, to-dos, timers, XP, bosses and streaks | Getting a new version |
 | Workouts and health pages | Links to exercise sources |
 | Expenses, bills, budget and forecasts | |
 | Training both models | |
 | Starting questions, training plan and its editor | |
-| All seven RESET games with their 30-minute daily limit, exercises and writing | |
+| All ten RESET games with their 30-minute daily limit, exercises and writing | |
 | Timers, meditation and every sound | |
 | The Daily Code lessons and My Life | |
 | Receipt pictures and reading pasted text | |

@@ -46,7 +46,7 @@ check('everything new works with no server, even screens never opened before', a
   try {
     const page = await start(seed({ quests: [habit('h1', 'Stretch')] }), '', { base: site.base });
     await installed(page); await site.down(); await page.reload();
-    await page.tab('code'); await page.wait(() => document.querySelectorAll('#code-list .item').length === 39);
+    await page.tab('code'); await page.click('[name="code-show"][value="all"]'); await page.wait(() => document.querySelectorAll('#code-list .item').length === 39);
     await page.tab('meditate'); await page.click('[data-do="soundPlay"]'); await page.wait(() => document.querySelector('.topbar [data-do="soundStop"]')); await page.click('.topbar [data-do="soundStop"]');
     await page.click('[data-do="meditateStart"]'); await page.wait(() => document.querySelector('[data-session-clock]')); await page.click('[data-do="sessionDrop"]');
     await page.tab('timer'); await page.tab('life'); await page.tab('reset');
@@ -101,9 +101,9 @@ check('a half-uploaded version is refused and the working one stays', async ({ s
 check('a locked older version can fetch the update that understands the data', async ({ start }) => {
   const site = await copySite();
   try {
-    const page = await start(JSON.stringify({ version: 6, expenses: [] }), '', { base: site.base }); await installed(page);
+    const page = await start(JSON.stringify({ version: 7, expenses: [] }), '', { base: site.base }); await installed(page);
     await page.press('Check for an update'); await page.wait(() => /newest version available/.test(document.body.innerText));
-    await site.change('js/storage/schema.js', 'VERSION = 5', 'VERSION = 6'); await site.release();
+    await site.change('js/storage/schema.js', 'VERSION = 6', 'VERSION = 7'); await site.release();
     await page.press('Check for an update'); await page.wait(() => document.querySelector('#main').dataset.tab === 'today');
   } finally { await site.end(); }
 });
@@ -125,6 +125,6 @@ check('GitHub Pages: the site works under /SWARTHH/, offline too, and stays insi
     assert.deepEqual(await page.run(() => performance.getEntriesByType('resource').map((e) => new URL(e.name).pathname).filter((x) => !x.startsWith('/SWARTHH/'))), []);
     const { url, errors } = await page.call('Page.getAppManifest'); assert.ok(url.endsWith('/SWARTHH/manifest.webmanifest')); assert.deepEqual(errors, []);
     await new Promise((done) => { server.close(done); server.closeAllConnections(); });
-    await page.reload(); assert.match(await page.text(), /Stretch/); await page.tab('code'); await page.wait(() => document.querySelectorAll('#code-list .item').length === 39);
+    await page.reload(); assert.match(await page.text(), /Stretch/); await page.tab('code'); await page.click('[name="code-show"][value="all"]'); await page.wait(() => document.querySelectorAll('#code-list .item').length === 39);
   } finally { server.closeAllConnections(); server.close(); await rm(folder, { recursive: true, force: true }); }
 });

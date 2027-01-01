@@ -1,4 +1,5 @@
 import { RECOVERY_TEXT, bmi, recovery } from '../domain/healthEngine.js';
+import { goodToKnow } from './learn.js';
 import { button } from './common.js';
 
 const RANGE = {
@@ -21,5 +22,6 @@ export function healthScreen({ state, today }) {
   return `<h1 class="full">Health</h1>${bmiCard(p)}
   <div class="stack column"><section class="card stack"><h2>Recovery</h2><p>${r.status === 'done' ? 'You trained today. Food, water and sleep do the rest.' : r.status === 'rest' ? `<strong>A rest day is a good idea.</strong> ${RECOVERY_TEXT[r.reason](r)}` : r.last ? `You've had ${r.since === 1 ? 'a day' : `${r.since} days`} since your last workout. Train if you feel well.` : 'No workouts logged yet.'}</p><p class="muted small">Pain means stop, not push through. If it stays, see a doctor or physiotherapist.</p><div><a class="btn" href="#train">Open training</a></div></section>
     <section class="card stack"><h2>Eating well, in general</h2><ul><li>Vegetables or fruit with most meals.</li><li>Some protein each time, such as dal, eggs, curd, fish or beans.</li><li>Whole grains more often than refined ones.</li><li>Water through the day, and more in the heat.</li></ul><p class="muted small">General information only. SWARTHH doesn't suggest supplements, medicines or target weights.</p><div>${button('Nutrition habits', 'nutrition')}</div></section></div>
-  <section class="card stack full"><h2>Your health details</h2><p>Age, height, weight and painful areas are optional. They are used only for this page and to leave out exercises. The learning models never see them, and they stay on this device.</p><div class="row wrap start">${button('Edit', 'profile')}${stored ? button('Delete my health details', 'dropHealth', { cls: 'danger' }) : ''}</div></section>`;
+  <section class="card stack full"><h2>Your health details</h2><p>Age, height, weight and painful areas are optional. They are used only for this page and to leave out exercises. The learning models never see them, and they stay on this device.</p><div class="row wrap start">${button('Edit', 'profile')}${stored ? button('Delete my health details', 'dropHealth', { cls: 'danger' }) : ''}</div></section>
+  ${goodToKnow('health')}`;
 }

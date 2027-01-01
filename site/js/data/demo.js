@@ -35,6 +35,7 @@ export function demoState(today, currency) {
   const timed = (q, day) => { const c = s.completions[q.id]?.[day]; if (c) s = { ...s, completions: { ...s.completions, [q.id]: { ...s.completions[q.id], [day]: { ...c, at: Math.min(1439, Math.round(usual[q.id] + (clock() - 0.5) * 100)) } } } }; };
   s.person = { name: '', focus: 'mind', minutes: 60, style: 'gentle', barrier: 'time', asked: true };
   s.goals = [{ id: 'demo-goal', name: 'Pass the DBMS exam', focus: 'mind', start: addDays(today, -12), due: addDays(today, 24), minutes: 25, closed: null, stages: [['List the topics', -11], ['Study normalisation', -6], ['Practise SQL joins', null], ['Learn transactions', null], ['Solve two old papers', null]].map(([name, ago], i) => ({ id: `demo-s${i}`, name, done: ago === null ? null : addDays(today, ago) })) }];
+  s.todos = [['Deep clean my room', 0, null], ['Return the library book', 0, 0], ['Call grandma', 2, null]].map(([text, ahead, done], i) => ({ id: `demo-t${i}`, text, day: addDays(today, ahead), done: done === null ? null : today }));
   s.bills = [{ id: 'demo-bill', name: 'Mobile recharge', category: 'Bills', amount: 30000, day: 3, from: start.slice(0, 7), until: null, skipped: [] }];
   let n = 0;
   const spend = (day, category, note, units, billId = null) => { s = { ...s, expenses: [...s.expenses, { id: `demo-x${n++}`, amount: Math.max(10, Math.round(units / 5) * 5) * 100, category, note, day, createdDay: day, corrected: false, billId }] }; };

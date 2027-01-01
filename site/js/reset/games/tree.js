@@ -1,6 +1,6 @@
 import { between, canvasGame, glow, sky, tools } from '../canvas.js';
 
-export function tree(host) {
+export function tree(host, { fx }) {
   // The shape is drawn once from fixed random numbers. Growing only reveals more of it.
   const branches = [], extras = [];
   (function grow(x, y, angle, len, depth) {
@@ -9,10 +9,10 @@ export function tree(host) {
   })(0, 0, -Math.PI / 2, 0.24, 0);
   let life = 0.32, bloom = 0, wind = 0.2, night = 0, wantNight = 0, falling = [], touched = 0;
   const mark = () => { host.dataset.touched = ++touched; };
-  const stopTools = tools(host, [['water', 'Water'], ['sun', 'Sunshine'], ['wind', 'Breeze'], ['night', 'Day or night']], (id) => { mark(); if (id === 'water') life = Math.min(1, life + 0.09); if (id === 'sun') bloom = Math.min(1, bloom + 0.12); if (id === 'wind') { wind = Math.min(1.6, wind + 0.7); for (let i = 0; i < 8; i++) falling.push({ x: between(0.25, 0.75), y: between(0.2, 0.5), vx: between(0.03, 0.1), p: between(0, 7) }); } if (id === 'night') wantNight = wantNight ? 0 : 1; });
+  const stopTools = tools(host, [['water', 'Water'], ['sun', 'Sunshine'], ['wind', 'Breeze'], ['night', 'Day or night']], (id) => { mark(); fx.play(id); if (id === 'water') life = Math.min(1, life + 0.09); if (id === 'sun') bloom = Math.min(1, bloom + 0.12); if (id === 'wind') { wind = Math.min(1.6, wind + 0.7); for (let i = 0; i < 8; i++) falling.push({ x: between(0.25, 0.75), y: between(0.2, 0.5), vx: between(0.03, 0.1), p: between(0, 7) }); } if (id === 'night') wantNight = wantNight ? 0 : 1; });
   const stop = canvasGame(host, 'A tree that grows. Use the buttons, or press Space to add a flower.', {
-    down(p, { w, h }) { extras.push({ x: p.x / w, y: p.y / h, bird: p.y < h * 0.55, hue: between(330, 400), born: null }); if (extras.length > 30) extras.shift(); mark(); },
-    key(k) { if (k !== ' ' && k !== 'Enter') return false; extras.push({ x: between(0.08, 0.92), y: between(0.84, 0.97), bird: false, hue: between(330, 400), born: null }); if (extras.length > 30) extras.shift(); mark(); return true; },
+    down(p, { w, h }) { extras.push({ x: p.x / w, y: p.y / h, bird: p.y < h * 0.55, hue: between(330, 400), born: null }); fx.play(p.y < h * 0.55 ? 'bird' : 'flower'); if (extras.length > 30) extras.shift(); mark(); },
+    key(k) { if (k !== ' ' && k !== 'Enter') return false; extras.push({ x: between(0.08, 0.92), y: between(0.84, 0.97), bird: false, hue: between(330, 400), born: null }); fx.play('flower'); if (extras.length > 30) extras.shift(); mark(); return true; },
     draw(ctx, { w, h, t, dt }) {
       life = Math.min(1, life + dt * 0.004); wind += (0.2 - wind) * dt * 0.35; night += (wantNight - night) * dt * 0.9;
       sky(ctx, w, h, [[0, '#f8c98c'], [0.65, '#f4a988'], [1, '#c77e77']]); ctx.globalAlpha = night; sky(ctx, w, h, [[0, '#141b3d'], [0.7, '#36406e'], [1, '#4a4668']]); ctx.globalAlpha = 1;

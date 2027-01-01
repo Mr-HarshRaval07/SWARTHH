@@ -9,6 +9,9 @@ export const SUPPORT = { calm: 'Help me calm down', distract: 'Distract me', out
 
 export const GAMES = [
   { id: 'bubbles', name: 'Bubble Calm', line: 'Pop slow bubbles', art: 'bubbles', help: 'Tap a bubble to pop it. With a keyboard, press Space.' },
+  { id: 'wrap', name: 'Bubble Wrap', line: 'Pop, pop, fresh sheet', art: 'wrap', help: 'Tap a bubble, or slide across them. With a keyboard, use the arrow keys and Space.' },
+  { id: 'letgo', name: 'Let It Go', line: 'Send a worry away', art: 'letgo', help: 'Write what is on your mind and let it float off. Your words are never saved.' },
+  { id: 'chimes', name: 'Calm Chimes', line: 'Every note fits', art: 'chimes', help: 'Tap a chime or slide across them. Nothing you play can sound wrong. With a keyboard, use 1 to 0.' },
   { id: 'firefly', name: 'Firefly Focus', line: 'Follow the light', art: 'firefly', help: 'Follow the brightest firefly with your finger, your mouse or the arrow keys.' },
   { id: 'zen', name: 'Zen Garden', line: 'Rake sand, place stones', art: 'zen', help: 'Drag to rake the sand. Choose Stone to place or move stones. With a keyboard, use the arrow keys and Space.' },
   { id: 'rain', name: 'Rain Window', line: 'Watch it rain', art: 'rain', help: 'Wipe the glass with your finger, or tap to add a drop. With a keyboard, use the arrow keys and Space.' },
@@ -39,8 +42,8 @@ export const find = (id) => ALL.find((x) => x.id === id);
 
 /** What fits the kind of support someone asked for, best first. The mood only changes the order. */
 export function suggestions(support, mood = null) {
-  const list = { calm: ['breathing', 'grounding', 'jaw', 'rain', 'bubbles', 'firefly', 'muscles'], distract: ['bubbles', 'sorting', 'waves', 'zen', 'firefly', 'tree'], move: ['walk', 'movement', 'stretch', 'step', 'water', 'music'], space: ['pause', 'rain', 'quiet', 'waves', 'tree', 'music', 'water'], out: ['list', 'talk'], figure: ['talk', 'list'] }[support] ?? [];
-  const first = { angry: ['walk', 'muscles', 'step'], stressed: ['breathing', 'zen'], sad: ['talk', 'rain', 'music', 'tree'], overwhelmed: ['grounding', 'quiet'], bored: ['sorting', 'zen'], unmotivated: ['stretch', 'tree'] }[mood] ?? [];
+  const list = { calm: ['breathing', 'grounding', 'letgo', 'jaw', 'chimes', 'rain', 'bubbles', 'firefly', 'muscles'], distract: ['wrap', 'bubbles', 'chimes', 'sorting', 'waves', 'zen', 'firefly', 'tree'], move: ['walk', 'movement', 'stretch', 'step', 'water', 'music'], space: ['pause', 'rain', 'quiet', 'waves', 'tree', 'music', 'water'], out: ['list', 'talk'], figure: ['talk', 'list'] }[support] ?? [];
+  const first = { angry: ['walk', 'muscles', 'step'], stressed: ['breathing', 'wrap', 'zen'], sad: ['talk', 'chimes', 'rain', 'music', 'tree'], overwhelmed: ['grounding', 'letgo', 'quiet'], bored: ['sorting', 'zen'], unmotivated: ['stretch', 'tree'] }[mood] ?? [];
   return [...list.filter((id) => first.includes(id)), ...list.filter((id) => !first.includes(id))];
 }
 

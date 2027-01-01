@@ -19,7 +19,7 @@ Checked on 30 December 2026 on branch `feature/complete-swarthh`. "Verified" mea
 | Meditation | Implemented and verified | `browser/meditate` |
 | Screen stays on while meditating | Implemented but not fully verified | Needs a real phone |
 | Nine sounds without downloads | Implemented and verified | `browser/meditate`. Not heard on an iPhone |
-| RESET: seven games, 30 minutes a day in total, exercises, writing | Implemented and verified | `browser/experience` |
+| RESET: ten games, 30 minutes a day in total, exercises, writing | Implemented and verified | `browser/experience` |
 | The Daily Code | Implemented and verified | `code`, `browser/code` |
 | Everything works offline after one visit | Implemented and verified | `browser/offline`, with the server switched off |
 | Notifications when a timer ends | Implemented but not fully verified | Works while SWARTHH is open. Real system messages were not checked |

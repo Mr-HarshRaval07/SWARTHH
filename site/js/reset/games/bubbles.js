@@ -1,12 +1,12 @@
 import { between, canvasGame, sky } from '../canvas.js';
 
-export function bubbles(host) {
+export function bubbles(host, { fx }) {
   let list = [], drops = [], touched = 0;
   const make = ({ w, h }, anywhere) => ({ r: between(22, 58), x: between(30, w - 30), y: anywhere ? between(0, h) : h + 70, speed: between(12, 26), sway: between(0, 7), tint: between(190, 320) });
   function pop(b, size) {
     if (!b) return;
     for (let i = 0; i < 12; i++) { const a = (i / 12) * 6.283; drops.push({ x: b.x + Math.cos(a) * b.r * 0.8, y: b.y + Math.sin(a) * b.r * 0.8, vx: Math.cos(a) * 46, vy: Math.sin(a) * 46 - 18, life: 1, tint: b.tint }); }
-    drops.push({ ring: true, x: b.x, y: b.y, r: b.r, life: 1 });
+    fx.play('bubble', (b.r - 22) / 36); drops.push({ ring: true, x: b.x, y: b.y, r: b.r, life: 1 });
     list = list.map((x) => (x === b ? make(size, false) : x)); host.dataset.touched = ++touched;
   }
   return canvasGame(host, 'Bubbles floating up slowly. Press Space to pop one.', {

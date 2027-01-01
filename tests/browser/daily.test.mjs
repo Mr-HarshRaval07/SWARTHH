@@ -48,8 +48,8 @@ check('the habit reward limit is explained and counts down; XP follows it', asyn
 check('yesterday can be completed before its budget result is final', async ({ start }) => {
   const page = await start(seed({ startedDay: yesterday, settings: { budget: 9_000_000 }, expenses: [expense('y', 100, 'Tea', { day: yesterday, createdDay: yesterday })] }));
   assert.equal(Object.keys((await page.saved()).budgetDays).length, 0);
-  await page.click('#check [data-do=expense]'); await page.fill({ amount: '80000', note: 'Forgotten' }); await page.submit();
-  await page.wait(() => /₹80,001/.test(document.querySelector('#check')?.innerText)); await page.click('#check [data-do=closeDay]');
+  await page.click('#check [data-do=expense]'); await page.fill({ amount: '95000', note: 'Forgotten' }); await page.submit();
+  await page.wait(() => /₹95,001/.test(document.querySelector('#check')?.innerText)); await page.click('#check [data-do=closeDay]');
   const s = await page.saved(); assert.equal(s.budgetDays[yesterday].kept, false); assert.equal(await page.run(() => document.querySelector('#check')), null);
 });
 check('HTML in a restored backup is shown as text everywhere and never runs', async ({ start }) => {

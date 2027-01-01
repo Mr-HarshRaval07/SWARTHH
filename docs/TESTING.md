@@ -5,7 +5,7 @@ npm test                # rules, about a second
 npm run test:browser    # real Edge or Chrome, about 3 minutes
 ```
 
-119 rule tests and 85 browser tests, last run in full on 30 December 2026 on Windows 11 with Edge: all passed. No packages are needed. The browser is driven through its own debugging connection, in a temporary profile that is separate from yours.
+124 rule tests and 93 browser tests, last run in full on 1 January 2027 on Windows 11 with Edge: all passed. No packages are needed. The browser is driven through its own debugging connection, in a temporary profile that is separate from yours.
 
 | Area | Where |
 |---|---|
@@ -13,6 +13,7 @@ npm run test:browser    # real Edge or Chrome, about 3 minutes
 | Data format, upgrades from every version, bad files, safety copies, Undo | `data`, `safety`, `browser/data-safety`, `browser/backup` |
 | Both models: maths, no leaks from later days, private fields left out | `ml`, `mind` |
 | Timers, sessions, meditation, sounds | `life`, `browser/timer`, `browser/meditate` |
+| To-dos, large timer, game sounds, new games, better-day button, reminders | `todos`, `browser/everyday` |
 | Receipts | `receipts`, `browser/receipts` |
 | Lessons | `code`, `browser/code` |
 | Contrast in twelve looks | `look`, `browser/looks` |
@@ -31,12 +32,13 @@ npm run test:browser    # real Edge or Chrome, about 3 minutes
 | 3 years (946 KB) | 44 ms | 42 ms |
 | 3 years, processor slowed 4 times | 330 ms | 315 ms |
 
-Ten habits and three expenses a day, measured on 30 December 2026. The slowed run is a rough stand-in for a weak phone, and there a tap is noticeable. The whole site is 111 files, 616 KB, or about 236 KB when compressed. It was 449 KB before this version.
+Ten habits and three expenses a day, measured on 30 December 2026. The slowed run is a rough stand-in for a weak phone, and there a tap is noticeable. Version 1.2.0 is 124 files, 686 KB, or about 262 KB when compressed. Version 1.1.0 was 616 KB.
 
 ## Not tested
 
 - Real phones, iOS and Safari, Firefox
 - Screen readers. Names, roles and focus are checked, but nobody has listened to the result
+- How the sounds feel to a person. Tests check only that they are audible and never distort
 - Real notifications on a locked phone, and keeping the screen awake
 - Models on real people's data. All scores come from invented data
 - Whether the training plans or lessons help anyone

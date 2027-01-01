@@ -9,6 +9,7 @@ import { OPTIONS } from '../storage/schema.js';
 import { elapsed } from '../domain/clock.js';
 import { currentOf, workoutBar } from './workout.js';
 import { clockText } from './timer.js';
+import { goodToKnow } from './learn.js';
 import { button, dateText, dayText, esc, plural } from './common.js';
 
 const PATTERN = { squat: 'leg', push: 'pushing', hinge: 'hip', pull: 'pulling', core: 'core', calf: 'calf', arms: 'arm' };
@@ -77,5 +78,5 @@ export function trainScreen({ state, today, now, trainAt }) {
       <div class="row wrap start">${week.length < 7 ? button('Add a day', 'planDay', { data: { index: week.length }, key: 'dayNew' }) : ''}${state.routine ? button('Use a new suggestion', 'planReset') : ''}</div>
       <details id="why-plan"><summary>Why this plan</summary>${state.routine ? '<p>You edited this week, so it stays as you made it. Painful areas are still checked before every workout.</p>' : `<ul>${whyPlan(profile, finished).map((x) => `<li>${esc(x)}</li>`).join('')}</ul>`}</details></section>
     <section class="card full row wrap" id="other-moves"><div class="grow"><h2>Running, walking, cycling, yoga</h2><p class="muted small">Time them and add the distance yourself.</p></div><a class="btn" href="#timer">Open the timer</a></section>
-    ${history(state, today)}${DISCLAIMER}`;
+    ${history(state, today)}${goodToKnow('train')}${DISCLAIMER}`;
 }

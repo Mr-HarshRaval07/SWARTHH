@@ -6,7 +6,7 @@ SWARTHH has no server, no account, no analytics and no adverts. Your entries nev
 
 | What | Where |
 |---|---|
-| Quests, money, plans, goals, notes, My Life, settings | `localStorage`, key `kept`, as one versioned record (format 5) |
+| Quests, to-dos, money, plans, goals, notes, My Life, settings | `localStorage`, key `kept`, as one versioned record (format 6) |
 | Safety copies | `localStorage`, beside the data. Kept until you delete them in Profile |
 | Learned model numbers | `localStorage`, key `kept-models` |
 | Receipt pictures | IndexedDB, `swarthh-receipts` |
@@ -21,8 +21,8 @@ SWARTHH has no server, no account, no analytics and no adverts. Your entries nev
 - Every upgrade, restore and fresh start makes a safety copy first.
 - The learning models see only habit days, quest schedules, workout days, and expense amounts, dates and bill marks. They never see weight, BMI, injuries, moods, My Life or notes. Tests check this.
 - One small helper, the category guess, learns from expense notes. It also runs on the device.
-- Notifications say only that a timer reached its next step.
-- Moods and RESET writing are not stored unless you tap Keep.
+- Notifications say only that a timer reached its next step, or that something you planned is due. They never name it.
+- Moods and RESET writing are not stored unless you tap Keep. Words in Let It Go and the feeling in "Make my day better" are never stored.
 - MIND may say that My Life holds a plan. It never shows the text.
 - "Delete my health details" removes age, height, weight and painful areas, also from an open workout. Older backups and safety copies still hold them.
 

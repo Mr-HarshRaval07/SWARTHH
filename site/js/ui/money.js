@@ -1,6 +1,7 @@
 import { monthOf } from '../domain/dates.js';
 import { budgetToday, burnRate, byCategory, inMonth, monthPlan, total } from '../domain/budgetEngine.js';
 import { billsIn, lastPaid } from '../domain/bills.js';
+import { goodToKnow } from './learn.js';
 import { ICON, badge, button, dateText, dayText, esc, plural } from './common.js';
 import { burnText } from './today.js';
 
@@ -35,5 +36,6 @@ export function moneyScreen(ctx) {
     ${items.length ? `<section class="card stack"><h2>Where it went</h2>${byCategory(items).map(([c, n]) => `<div style="--c:var(--${c.toLowerCase()})"><div class="row"><span class="dot">${c}</span><span class="num">${cash(n)}</span></div><div class="meter tint"><i style="width:${n / spent * 100}%"></i></div></div>`).join('')}</section>` : ''}</div>
   <div class="stack column">${days.length ? `${days.slice(0, NEWEST).map(dayBlock).join('')}${days.length > NEWEST ? `<details id="older-days"><summary>Show ${plural(days.length - NEWEST, 'earlier day')}</summary><div class="stack">${days.slice(NEWEST).map(dayBlock).join('')}</div></details>` : ''}` : '<p class="muted">No expenses this month.</p>'}
     <section class="card stack"><h2>Checks and exports</h2><p class="small">Unusual expenses: ${badge(unusual.status)}<br><span class="muted">${{ model: "Compared with each category's typical amount.", average: 'Flags anything over 3 times the category average.', insufficient: `Needs ${unusual.need} everyday expenses. You have ${unusual.have}.` }[unusual.status]}</span></p>
-      <div class="row wrap start">${button('Export CSV', 'csv')}${state.demo ? '' : button('Export JSON', 'backup')}</div></section></div>`;
+      <div class="row wrap start">${button('Export CSV', 'csv')}${state.demo ? '' : button('Export JSON', 'backup')}</div></section></div>
+  ${goodToKnow('money')}`;
 }

@@ -14,14 +14,15 @@ import { waiting } from './domain/reminders.js';
 import { backupStatus } from './domain/backup.js';
 import { streaks } from './domain/streakEngine.js';
 import { dropTimer, pauseTimer, startTimer, stopTimer, timeLeft } from './domain/timer.js';
-import { milestones } from './domain/encourage.js';
+import { goodMemory, milestones } from './domain/encourage.js';
+import { lifeOf } from './domain/life.js';
 import { addPlay, playLeft } from './reset/limit.js';
 import { introSheet } from './ui/intro.js';
 import { daySheet } from './ui/planSheet.js';
 import { bossView } from './domain/bossEngine.js';
 import { XP, progress } from './domain/xpEngine.js';
 import { LocalStorageAdapter } from './storage/adapters.js';
-import { emptyState, hasData, newId } from './storage/schema.js';
+import { emptyState, hasData, isTime, newId } from './storage/schema.js';
 import { createReceipts } from './storage/receipts.js';
 import { createStore } from './storage/store.js';
 import { createApp } from './pwa.js';
@@ -41,14 +42,18 @@ import { healthScreen } from './ui/health.js';
 import { mindScreen } from './ui/mind.js';
 import { modelsScreen } from './ui/models.js';
 import { welcomeScreen } from './ui/welcome.js';
+import { better } from './ui/better.js';
 import { choose, gentleReturn, guide, play, resetScreen, useSound, write } from './ui/reset.js';
-import { $, setDateOrder, ICON, button, countdown, esc, freeToast, keyOf, memo, refocus } from './ui/common.js';
+import { beatClock, closeClock, openClock, paintClock, runningBar } from './ui/clock.js';
+import { $, setDateOrder, ICON, button, countdown, esc, dayText, freeToast, keyOf, memo, refocus } from './ui/common.js';
 import { celebrate, enter, floatXp, hitBoss, pop, settle, snapshot } from './ui/effects.js';
 import { moneyScreen } from './ui/money.js';
 import { profileScreen } from './ui/profile.js';
 import { questsScreen } from './ui/quests.js';
-import { NUTRITION, billSheet, budgetSheet, confirmSheet, expenseSheet, goalSheet, messageSheet, nutritionSheet, personSheet, profileSheet, questSheet, reflectSheet, timeSheet } from './ui/sheets.js';
+import { NUTRITION, billSheet, budgetSheet, confirmSheet, openSheet, expenseSheet, goalSheet, messageSheet, nutritionSheet, personSheet, profileSheet, questSheet, reflectSheet, timeSheet } from './ui/sheets.js';
 import { todayScreen } from './ui/today.js';
+import { todoActions } from './ui/todo.js';
+import { learnScreen } from './ui/learn.js';
 import { trainScreen } from './ui/train.js';
 
 const today = () => dayKey(new Date());
@@ -68,7 +73,7 @@ const store = createStore({ adapter: new LocalStorageAdapter(storage, KEY), toda
 const receipts = createReceipts({ demo: DEMO, onChange: () => { if (started && !store.locked && tab() === 'profile') render(); } });
 const pictureIds = (state) => new Set(state.expenses.map((e) => e.receipt).filter(Boolean));
 /** `side` screens are in the sidebar on wide screens only. Phones reach them from Today and the header. `null` has no tab. */
-const SCREENS = { today: ['Today', todayScreen], quests: ['Quests', questsScreen], train: ['Train', trainScreen], money: ['Money', moneyScreen], goals: ['Goals', goalsScreen, 'side'], reset: ['RESET', resetScreen], code: ['Daily Code', codeScreen, 'side'], life: ['My Life', lifeScreen, 'side'], profile: ['Profile', profileScreen, 'side'], mind: ['MIND', mindScreen, null], health: ['Health', healthScreen, null], models: ['Models', modelsScreen, null], timer: ['Timer', timerScreen, null], meditate: ['Meditate', meditateScreen, null] };
+const SCREENS = { today: ['Today', todayScreen], quests: ['Quests', questsScreen], train: ['Train', trainScreen], money: ['Money', moneyScreen], goals: ['Goals', goalsScreen, 'side'], reset: ['RESET', resetScreen], code: ['Daily Code', codeScreen, 'side'], life: ['My Life', lifeScreen, 'side'], profile: ['Profile', profileScreen, 'side'], mind: ['MIND', mindScreen, null], health: ['Health', healthScreen, null], models: ['Models', modelsScreen, null], timer: ['Timer', timerScreen, null], meditate: ['Meditate', meditateScreen, null], learn: ['Good to know', learnScreen, null] };
 const main = $('#main'), toast = $('#toast');
 let month = monthOf(today());
 /** Where a hybrid user trains today, chosen on the Train screen. Forgotten after the workout. */
@@ -136,7 +141,7 @@ function render() {
   if (store.locked) { main.innerHTML = recoveryScreen(store.locked); main.dataset.tab = 'locked'; $('#tabs').innerHTML = ''; document.title = 'SWARTHH'; return; }
   const first = current === 'today' && isNew();
   main.classList.toggle('first', first);
-  main.innerHTML = notices() + topbar() + (first ? welcomeScreen() : SCREENS[current][1](context()));
+  main.innerHTML = notices() + topbar() + runningBar(state, current) + (first ? welcomeScreen() : SCREENS[current][1](context()));
   if (same) {
     main.querySelectorAll('details').forEach((d) => { d.open = open.has(d.id); });
     main.querySelectorAll('[data-keep]').forEach((i) => { if (typed.has(i.id)) i.value = typed.get(i.id); });
@@ -148,13 +153,13 @@ function render() {
   $('#tabs').innerHTML = `<p class="brand">${emblem}${wordmark}</p>` + Object.entries(SCREENS).filter(([, x]) => x[2] !== null).map(([id, [name, , side]]) => `<a href="#${id}" class="${side ?? ''}" ${id === current ? 'aria-current="page"' : ''}>${ICON[id]}<span>${name}</span></a>`).join('')
     + `<p class="net"><span class="${app.online ? 'on' : 'off'}">${app.online ? 'Online' : 'Offline'}</span>${app.online ? 'Saved on this device' : 'Changes saved on this device'}</p>`;
   if (inTabs) refocus(focused, $('#tabs'));
-  showTitle();
+  showTitle(); paintClock(state);
 }
 /** Puts the reading and keyboard position on the title of the screen, so a new screen is announced. */
 function focusTitle() { const h1 = $('h1', main); if (h1) { h1.tabIndex = -1; h1.focus({ preventScroll: true }); } }
 /** What opened a dialog may have been redrawn meanwhile, so the browser can't return the focus by itself. */
 let opener = null;
-for (const dialog of [$('#sheet'), $('#stage')]) dialog.addEventListener('close', () => { freeToast(dialog); if (!$('dialog[open]') && (document.activeElement ?? document.body) === document.body && !refocus(opener, main)) focusTitle(); });
+for (const dialog of [$('#sheet'), $('#stage'), $('#clock')]) dialog.addEventListener('close', () => { freeToast(dialog); if (!$('dialog[open]') && (document.activeElement ?? document.body) === document.body && !refocus(opener, main)) focusTitle(); });
 function showTitle() {
   const n = waiting(store.state, today(), minutesNow()).length;
   document.title = `${n ? `(${n}) ` : ''}${SCREENS[tab()][0]} · SWARTHH`;
@@ -176,6 +181,13 @@ let quiet = false;
 function quietly(run) { quiet = true; try { run(); } finally { quiet = false; } }
 /** Runs one action and offers to reverse just that action. Anything done in the meantime stays. */
 function undoable(change, label, extra = '') { milestone = ''; const entry = store.act(change, label), more = [extra, milestone].filter(Boolean).join('. '); if (entry) say(more ? `${label}. ${more}` : label, () => undo(entry)); }
+/** A tick says what happened and what it earned, and can be taken back for a few seconds. */
+function ticked(change, label) {
+  milestone = ''; const before = progress(store.state).xp, entry = store.act(change, label), xp = progress(store.state).xp - before;
+  if (entry) say([label, xp && `${xp > 0 ? '+' : '−'}${Math.abs(xp)} XP`, milestone].filter(Boolean).join('. '), () => undo(entry));
+}
+/** Some people like to be asked before a tick counts. It is off unless they switch it on. */
+function sure(asking, name, run) { if (asking && store.state.settings.askTick) confirmSheet('Is it done?', esc(name[0].toUpperCase() + name.slice(1)), 'Yes, done', run, { danger: false }); else run(); }
 function undo(entry) { say(store.undo(entry) ?? `Undone: ${entry.label}`); }
 /** Big swaps can't be undone piece by piece, so they keep a safety copy instead. */
 function swap(next, reason, message) {
@@ -232,11 +244,12 @@ const quest = (id) => store.state.quests.find((q) => q.id === id);
 const ALL = [1, 2, 3, 4, 5, 6, 7];
 const actions = {
   tick({ id, day }) {
-    const q = quest(id), done = isDone(store.state, id, day);
-    store.update((s) => setCompletion(s, id, day, done ? null : { done: true, ...(q.type === 'reading' || q.type === 'meditation' ? { minutes: q.target } : q.type === 'count' ? { count: q.target } : {}) }));
+    const q = quest(id), done = isDone(store.state, id, day), on = day === today() ? '' : `, ${dayText(day, today()).toLowerCase() === 'yesterday' ? 'yesterday' : dayText(day, today())}`;
+    sure(!done, q.name, () => ticked((s) => setCompletion(s, id, day, done ? null : { done: true, ...(q.type === 'reading' || q.type === 'meditation' ? { minutes: q.target } : q.type === 'count' ? { count: q.target } : {}) }), `${done ? 'Not done' : 'Done'}: ${q.name}${on}`));
   },
-  count({ id, by }) { store.update((s) => addCount(s, quest(id), today(), Number(by))); },
-  surprise() { const day = today(); store.update((s) => { const { [day]: done, ...others } = s.surprises; return { ...s, surprises: done ? others : { ...others, [day]: true } }; }); },
+  /** Counting up needs no message each time, because "−" is right next to it. Reaching the goal does. */
+  count({ id, by }) { const q = quest(id), day = today(), change = (s) => addCount(s, q, day, Number(by)), was = isDone(store.state, id, day); if (!was && isDone(change(store.state), id, day)) ticked(change, `Done: ${q.name}`); else store.update(change); },
+  surprise() { const day = today(), was = store.state.surprises[day] === true; sure(!was, 'the surprise quest', () => ticked((s) => { const { [day]: done, ...others } = s.surprises; return { ...s, surprises: done ? others : { ...others, [day]: true } }; }, `${was ? 'Not done' : 'Done'}: surprise quest`)); },
   noSpend() { const day = today(); store.update((s) => { const { [day]: on, ...others } = s.noSpend; return { ...s, noSpend: on ? others : { ...others, [day]: true } }; }); },
   theme() { const next = dark() ? 'light' : 'dark'; store.update((s) => ({ ...s, settings: { ...s.settings, theme: next } })); },
   go({ to }) { location.hash = to; },
@@ -247,12 +260,13 @@ const actions = {
   reflect: () => reflectSheet(sheetContext()),
   dropReflection({ day }) { undoMind((s) => { const { [day]: _, ...notes } = s.mind.notes; return { ...s, mind: { ...s.mind, notes } }; }, 'Note deleted.'); },
   goal: (data) => goalSheet(sheetContext(), data),
-  stage({ id, stage }) { const day = today(); store.update((s) => ({ ...s, goals: s.goals.map((g) => (g.id === id ? { ...g, stages: g.stages.map((x) => (x.id === stage ? { ...x, done: x.done ? null : day } : x)) } : g)) })); },
+  stage({ id, stage }) { const day = today(), part = store.state.goals.find((g) => g.id === id).stages.find((x) => x.id === stage); ticked((s) => ({ ...s, goals: s.goals.map((g) => (g.id === id ? { ...g, stages: g.stages.map((x) => (x.id === stage ? { ...x, done: x.done ? null : day } : x)) } : g)) }), `${part.done ? 'Not done' : 'Done'}: ${part.name}`); },
   closeGoal({ id }) { const day = today(); undoable((s) => ({ ...s, goals: s.goals.map((g) => (g.id === id ? { ...g, closed: day } : g)) }), 'Goal finished. Well done'); },
   dropHealth() { confirmSheet('Delete your health details?', 'Age, height, weight and painful areas are removed from this device. Exercises will no longer be left out for injuries. Older safety copies and backup files still contain them.', 'Delete details', () => undoable((s) => ({ ...s, profile: s.profile && { ...s.profile, caution: false, age: null, height: null, weight: null, injuries: [] }, workout: s.workout && { ...s.workout, swaps: [] } }), 'Health details deleted')); },
   retrain() { models.refresh(store.state, today(), true); render(); },
   resetMood({ id }) { choose({ mood: id }); render(); }, resetSupport({ id }) { if (id === 'out' || id === 'figure') { choose({ support: id }); actions.resetWrite({ id }); } else choose({ support: id }); render(); },
-  resetOpen({ id }) { if (resetItem(id).kind === 'game') play(id, comeBack, { left: () => playLeft(store.state, today()), add: (ms) => { const day = today(); store.update((s) => addPlay(s, day, ms)); } }); else guide(id, comeBack); }, resetAway({ id }) { say(`${resetItem(id).name}. SWARTHH will be here when you return.`); },
+  resetOpen({ id }, then = comeBack) { if (resetItem(id).kind === 'game') play(id, then, { left: () => playLeft(store.state, today()), add: (ms) => { const day = today(); store.update((s) => addPlay(s, day, ms)); } }); else guide(id, then); },
+  better() { better({ memory: goodMemory(store.state, today()) ?? lifeOf(store.state, 'memory').at(-1), playing: () => playLeft(store.state, today()) > 0, open: (id, then) => actions.resetOpen({ id }, then), rain: (on) => { if (on) restRain(); else ambient.stop(); }, leave: say }); }, resetAway({ id }) { say(`${resetItem(id).name}. SWARTHH will be here when you return.`); },
   resetWrite({ id }) { write(id, { then: comeBack, save: (n) => { const day = today(); store.update((s) => ({ ...s, reset: { ...s.reset, notes: [...s.reset.notes, { ...n, day }] } })); say('Kept on this device.'); } }); },
   resetMessage: () => messageSheet(sheetContext()),
   keep({ id }) { store.update((s) => ({ ...s, reset: { ...s.reset, kit: s.reset.kit.includes(id) ? s.reset.kit.filter((x) => x !== id) : [...s.reset.kit, id] } })); },
@@ -260,11 +274,12 @@ const actions = {
   resetDropNote({ id }) { confirmSheet('Delete this writing?', "It can't be brought back from here.", 'Delete', () => { store.update((s) => ({ ...s, reset: { ...s.reset, notes: s.reset.notes.filter((n) => n.id !== id) } })); say('Deleted.'); }); },
   timerStart({ id }) {
     const { timer } = store.state, now = Date.now();
-    if (timer && timer.questId !== id && timeLeft(store.state, now) <= 0) return confirmSheet('One moment', `The timer of “${esc(quest(timer.questId).name)}” ran out. Did you do it?`, 'Yes, count it', () => store.update((s) => startTimer(s, id, now)), { danger: false });
-    store.update((s) => startTimer(s, id, now));
+    if (timer && timer.questId !== id && timeLeft(store.state, now) <= 0) return confirmSheet('One moment', `The timer of “${esc(quest(timer.questId).name)}” ran out. Did you do it?`, 'Yes, count it', () => { store.update((s) => startTimer(s, id, Date.now())); openClock(store.state); }, { danger: false });
+    const fresh = timer?.questId !== id; store.update((s) => startTimer(s, id, now)); if (fresh) openClock(store.state);
   },
+  timerShow() { openClock(store.state); }, timerHide() { closeClock(); },
   timerPause() { store.update((s) => pauseTimer(s, Date.now())); },
-  timerStop() { undoable((s) => stopTimer(s, Date.now()), 'Whole minutes saved'); }, timerDrop() { undoable(dropTimer, 'Timer cancelled. Nothing was counted'); },
+  timerStop() { closeClock(); undoable((s) => stopTimer(s, Date.now()), 'Whole minutes saved'); }, timerDrop() { closeClock(); undoable(dropTimer, 'Timer cancelled. Nothing was counted'); },
   starter() {
     const from = today(), q = (name, type, target, days = ALL) => ({ id: newId(), name, type, target, unit: '', reminder: null, archived: false, resumeDays: null, schedule: [{ from, days }] });
     store.update((s) => ({ ...s, quests: [...s.quests, q('Read a book', 'reading', 10), q('Meditate', 'meditation', 5), q('Workout', 'workout', 10, [1, 3, 5]), ...(s.quests.some((x) => x.id === 'water') ? [] : [{ id: 'water', ...NUTRITION.water, archived: false, resumeDays: null, reminder: null, schedule: [{ from, days: ALL }] }])] }));
@@ -296,6 +311,8 @@ const actions = {
     const chosen = id ? [quest(id)] : store.state.quests.filter((q) => !q.archived && q.reminder);
     saveFile('swarthh-quests.ics', toIcs(chosen, today()), 'text/calendar'); say('Open the calendar file to add the alarms.');
   },
+  /** One gentle event a day in the user's own calendar, at a time they choose. SWARTHH doesn't need to keep it. */
+  dailyReminder() { openSheet('One reminder a day', '<label class="field"><span>Time</span><input type="time" name="time" value="19:00"></label><p>Your calendar app will remind you every day, even when SWARTHH is closed. To stop it, delete the event in your calendar.</p>', (data) => { const time = data.get('time'); if (!isTime(time)) return 'Choose a time.'; saveFile('swarthh-daily-reminder.ics', toIcs([{ id: 'swarthh-daily', name: 'A few minutes for yourself (SWARTHH)', type: 'habit', target: 10, reminder: time, schedule: [{ from: today(), days: ALL }] }], today()), 'text/calendar'); say('Open the calendar file to add the reminder.'); }, { save: 'Get the calendar file' }); },
   trainAt({ place }) { trainAt = place; render(); },
   intro: () => introSheet(sheetContext()), planDay: ({ index }) => daySheet(sheetContext(), { index: Number(index) }),
   planReset() { undoable((s) => ({ ...s, routine: null }), 'SWARTHH suggests your week again'); },
@@ -320,20 +337,23 @@ const actions = {
 };
 /** What the feature files need from here. Each of them adds its own actions. */
 /** Only says that a timer ended, never what it was for. Works while SWARTHH is open in the background. */
-async function notify() {
+async function notify(words = 'Your timer has reached its next step.', tag = 'timer') {
   if (!store.state.settings.notify || !document.hidden || globalThis.Notification?.permission !== 'granted') return;
-  try { const worker = await navigator.serviceWorker?.getRegistration(); if (worker) await worker.showNotification('SWARTHH', { body: 'Your timer has reached its next step.', tag: 'timer', icon: 'icons/icon-192.png' }); else new Notification('SWARTHH', { body: 'Your timer has reached its next step.', tag: 'timer' }); } catch (error) { console.warn('No notification was shown.', error.name); }
+  try { const worker = await navigator.serviceWorker?.getRegistration(); if (worker) await worker.showNotification('SWARTHH', { body: words, tag, icon: 'icons/icon-192.png' }); else new Notification('SWARTHH', { body: words, tag }); } catch (error) { console.warn('No notification was shown.', error.name); }
 }
 const kit = { store, say, undoable, render, sheetContext, chime, notify, today, trainAt: { take() { const place = trainAt; trainAt = null; return place; } } };
 const life = lifeActions(kit);
 /** One sound player for the whole site. A redraw keeps its buttons right. */
 const ambient = createAmbient({ volume: 50, onChange: () => { if (started && !typing()) render(); } });
-const timer = timerActions(kit), workout = workoutActions(kit), calm = meditateActions({ ...kit, timer, ambient }), code = codeActions(kit);
-useSound(ambient, () => store.state.settings.sound);
-Object.assign(actions, life.actions, timer.actions, workout.actions, calm.actions, code.actions);
+const timer = timerActions(kit), workout = workoutActions(kit), calm = meditateActions({ ...kit, timer, ambient }), code = codeActions(kit), todo = todoActions(kit);
+/** Rain for "Make my day better". It ends with the page it belongs to, unless another sound was already playing. */
+function restRain() { if (ambient.playing) return; ambient.play('rain'); $('#stage').addEventListener('close', () => { if (!$('#stage').open) ambient.stop(); }, { once: true }); }
+useSound(ambient, () => store.state.settings.sound, { get: () => store.state.settings.gameSound, set: (on) => { store.update((s) => ({ ...s, settings: { ...s.settings, gameSound: on } })); }, volume: () => store.state.settings.volume });
+Object.assign(actions, life.actions, timer.actions, workout.actions, calm.actions, code.actions, todo.actions);
 let touched = null;
 main.addEventListener('click', (e) => { const target = e.target.closest('[data-do]'); if (!target) return; const box = target.getBoundingClientRect(); opener = keyOf(target); touched = { x: box.left + Math.min(box.width / 2, 120), y: box.top, key: target.dataset.k, at: Date.now() }; actions[target.dataset.do]({ ...target.dataset }); });
-main.addEventListener('submit', (e) => { e.preventDefault(); if (e.target.dataset.log) workout.log(e.target); });
+$('#clock').addEventListener('click', (e) => { const target = e.target.closest('[data-do]'); if (target) actions[target.dataset.do]({ ...target.dataset }); });
+main.addEventListener('submit', (e) => { e.preventDefault(); if (e.target.dataset.log) workout.log(e.target); else if ('todo' in e.target.dataset) todo.add(); });
 main.addEventListener('change', async (e) => {
   if (calm.change(e.target) || code.change(e.target)) return;
   const setting = e.target.closest('[data-setting]')?.dataset.setting;
@@ -362,18 +382,19 @@ function beat() {
   if (timer.beat() && !typing()) render();
   // Time that ran out by itself proves nothing, so the user says whether it counts.
   const over = state.timer?.startedAt && timeLeft(state, now) <= 0 ? `${state.timer.questId}${state.timer.startedAt}` : null;
-  if (over && over !== rang) { rang = over; if (timeLeft(state, now) > -60_000) { say(`${quest(state.timer.questId).name}: time's up.`); chime(); notify(); } if (!typing()) render(); }
+  if (over && over !== rang) { rang = over; if (timeLeft(state, now) > -60_000) { say(`${quest(state.timer.questId).name}: time's up.`); chime(); notify(); } if (!typing()) render(); else paintClock(state); }
   if (day !== shownDay) { if (month === monthOf(shownDay)) month = monthOf(day); shownDay = day; store.update((s) => s); markSeen(); models.refresh(store.state, day); }
   if (minute !== shownMinute) {
     shownMinute = minute;
     const late = waiting(state, day, minute), fresh = late.filter((w) => !known.has(`${day}${w.quest.id}`));
     known = new Set(late.map((w) => `${day}${w.quest.id}`));
-    if (fresh.some((w) => w.status === 'due')) chime();
     // Leave the page alone while someone is typing in it.
-    if (tab() === 'today') render(); else showTitle();
+    if (tab() === 'today' && !typing()) render(); else showTitle();
+    const due = fresh.filter((w) => w.status === 'due');
+    if (due.length) { say(due.length > 1 ? `It's time for ${due[0].quest.name}, and ${due.length - 1} more.` : `It's time for ${due[0].quest.name}.`); chime(); notify('Something you planned is due.', 'due'); }
   }
   const { timer: quests, session, workout: w } = store.state;
-  if (quests) put('#left', countdown(timeLeft(store.state, now)));
+  if (quests) beatClock(store.state);
   if (session) { put('[data-session-clock]', bigClock(session, now)); put('[data-session-total]', clockText(view(session, now).ms)); }
   if (w?.clock) put('[data-work-clock]', clockText(elapsed(w.clock, now)));
   if (w?.rest) put('[data-rest]', countdown(restLeft(w, now)));

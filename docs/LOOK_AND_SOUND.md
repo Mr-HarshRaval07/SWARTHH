@@ -17,4 +17,5 @@ Six themes (Basic, Honey & Cream, Ocean Blue, Rose & Terracotta, Sage Garden, La
 - There are no recordings, so there are no downloads, no licences and nothing to credit.
 - Sound is always off until you tap Play, and never starts after a reload.
 - A test renders all nine and checks that they are audible, never distort, and repeat without a click.
+- Game sound effects (pops, sand, chimes, water and others) are calculated in `site/js/audio/effects.js`. They are off until you answer yes once, and can be changed in the game or in Profile.
 - The pictures in `site/art/` are drawn by `tools/art.mjs` and are also our own.

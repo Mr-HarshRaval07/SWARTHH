@@ -9,14 +9,21 @@ import { rain } from '../reset/games/rain.js';
 import { sorting } from '../reset/games/sorting.js';
 import { waves } from '../reset/games/waves.js';
 import { tree } from '../reset/games/tree.js';
+import { wrap } from '../reset/games/wrap.js';
+import { letgo } from '../reset/games/letgo.js';
+import { chimes } from '../reset/games/chimes.js';
+import { createFx } from '../audio/effects.js';
 import { zen } from '../reset/games/zen.js';
+import { goodToKnow } from './learn.js';
 import { $, ICON, button, countdown, dayText, esc, freeToast } from './common.js';
 
-const PLAY = { bubbles, firefly, zen, rain, waves, sorting, tree };
+const PLAY = { wrap, letgo, chimes, bubbles, firefly, zen, rain, waves, sorting, tree };
 /** The sound that suits each game. It plays only when asked for, and stops with the game. */
-const FITS = { rain: 'rain', waves: 'ocean', tree: 'forest', zen: 'stream', firefly: 'night', bubbles: 'drift', sorting: 'drift', breathing: 'breath' };
+const FITS = { rain: 'rain', waves: 'ocean', tree: 'forest', zen: 'stream', firefly: 'night', bubbles: 'drift', sorting: 'drift', letgo: 'stream', wrap: null, chimes: null, breathing: 'breath' };
 let sound = null;
-export function useSound(player, favourite) { sound = { player, favourite, mine: false }; }
+/** `wish` reads and keeps whether games may make sound: true, false, or null before the first answer. */
+export function useSound(player, favourite, wish) { sound = { player, favourite, wish, mine: false }; }
+const fx = createFx({ volume: () => sound?.wish.volume() ?? 50, onPlay: (name) => { const at = $('.play-space', stage); if (at) at.dataset.heard = name; } });
 /** Choices live only here, in memory. A mood is never written to storage. */
 const now = { mood: null, support: null, open: false };
 export function choose(values) { Object.assign(now, values); }
@@ -39,11 +46,12 @@ export function resetScreen({ state, today, reason }) {
       <h2>What would help?</h2><div class="chips" role="group" aria-label="Support">${Object.entries(SUPPORT).map(([id, name]) => `<button type="button" class="btn" data-do="resetSupport" data-id="${id}" data-k="sup${id}" aria-pressed="${now.support === id}">${name}</button>`).join('')}</div>
       ${reason ? `<p class="quote" role="status">${esc(reason.text)}</p>` : ''}${lifeOf(state, 'reason').length && now.support ? `<div>${button(reason ? 'Another of my reasons' : 'Show me one of my reasons', 'lifeReason')}</div>` : ''}${hobbies.length && ['distract', 'move', 'space'].includes(now.support) ? `<p>You like ${new Intl.ListFormat('en-GB').format(hobbies.slice(0, 3).map((x) => esc(x.text)))}. Ten minutes of that counts as a break too.</p>` : ''}${offered.length ? `<ul class="plain" id="offered">${offered.filter((x) => left || x.kind !== 'game').slice(0, 4).map((x) => row(x, kit)).join('')}</ul>` : ''}</section>
   <section class="stack full"><div class="row wrap"><h2>Play</h2><span class="muted small num" id="play-left">${left ? `${Math.ceil(left / 60_000)} of 30 minutes left today, for all games together` : 'Done for today'}</span></div>${left ? '' : '<p class="card alert">You have played for 30 minutes today. The games open again tomorrow. The exercises, writing and help below are always here.</p>'}<ul class="tiles">${GAMES.map((g) => tile(g, !left)).join('')}</ul></section>
-  <div class="stack column"><section class="card stack"><h2>Relax</h2><p><a class="link" href="#meditate">Meditate, 1 to 30 minutes</a></p><ul class="plain">${withKind(EXERCISES).map((x) => row(x, kit)).join('')}</ul><p class="muted small">Simple exercises for a calm minute. They aren't medical treatment.</p></section>
+  <div class="stack column"><section class="card stack"><h2>Relax</h2><p><a class="link" href="#meditate">Meditate, 1 to 180 minutes</a></p><ul class="plain">${withKind(EXERCISES).map((x) => row(x, kit)).join('')}</ul><p class="muted small">Simple exercises for a calm minute. They aren't medical treatment.</p></section>
     <section class="card stack"><h2>Let it out</h2><p>${PROMPTS.out.line} Closing the page erases it, unless you choose to keep it.</p><div class="row wrap start">${button('Write', 'resetWrite', { data: { id: 'out' } })}${button('Help me figure it out', 'resetWrite', { data: { id: 'figure' } })}</div></section></div>
   <div class="stack column"><section class="card stack"><h2>Step away</h2><ul class="plain">${withKind(AWAY).map((x) => row(x, kit)).join('')}</ul></section>
     <section class="card stack" id="kit"><h2>My Reset Kit</h2>${kit.length || messages.length ? `<ul class="plain">${kit.map(find).filter(Boolean).map((x) => row(x, kit)).join('')}${messages.map((m) => `<li class="row"><p class="grow">“${esc(m.text)}”</p><button class="link" data-do="resetDropMessage" data-id="${esc(m.id)}" aria-label="Remove message">Remove</button></li>`).join('')}</ul>` : '<p class="muted">Tap a heart to keep what helps you here.</p>'}<div>${button('Add a comforting message', 'resetMessage')}</div>
       ${notes.length ? `<details id="kept-notes"><summary>Writing you kept (${notes.length})</summary><ul class="plain">${notes.toReversed().map((x) => `<li class="stack tight"><p class="muted small">${dayText(x.day, today)}</p><p class="prose">${esc(x.text)}</p><div>${button('Delete', 'resetDropNote', { data: { id: x.id }, cls: 'danger' })}</div></li>`).join('')}</ul></details>` : ''}</section></div>
+  ${goodToKnow('reset')}
   <details class="card full" id="help"><summary>Need help from a person now?</summary>${HELP}</details>
   <p class="muted small full">RESET can't diagnose or treat anything. If this has lasted a while, a doctor, a counsellor or someone you trust can help.</p>`;
 }
@@ -55,20 +63,33 @@ let stop = null, after = null;
 /** Sound that was started here ends here. Sound that was already playing goes on. */
 function quiet() { if (sound?.mine) { sound.mine = false; sound.player.stop(); } }
 stage.addEventListener('close', () => { if (stage.open) return; quiet(); stop?.(); stop = null; stage.innerHTML = ''; const f = after; after = null; f?.(); });
-function openStage(name, body, cls, then, fits = null) {
+export function openStage(name, body, cls, then, fits = null) {
   freeToast(stage); stop?.(); stop = null; stage.className = cls; stage.setAttribute('aria-label', name); after = then;
   stage.innerHTML = `<header class="row"><h2>${name}</h2>${fits && sound ? '<button type="button" class="btn" data-stage-sound aria-pressed="false">Sound</button>' : ''}<button type="button" class="btn" data-close>Stop</button></header>${body}`;
   const noise = $('[data-stage-sound]', stage);
-  if (noise) { const paint = () => noise.setAttribute('aria-pressed', String(sound.player.playing !== null || sound.player.loading)); paint(); noise.onclick = async () => { if (sound.player.playing || sound.player.loading) { sound.player.stop(); sound.mine = false; } else { sound.mine = true; const started = sound.player.play(FITS[fits] ?? sound.favourite() ?? 'rain'); paint(); if (!await started) noise.disabled = true; else if (sound.mine && !stage.open) quiet(); } paint(); }; }
-  $('[data-close]', stage).onclick = () => stage.close(); stage.showModal();
+  if (noise && cls !== 'game') { const paint = () => noise.setAttribute('aria-pressed', String(sound.player.playing !== null || sound.player.loading)); paint(); noise.onclick = async () => { if (sound.player.playing || sound.player.loading) { sound.player.stop(); sound.mine = false; } else { sound.mine = true; const started = sound.player.play(FITS[fits] ?? sound.favourite() ?? 'rain'); paint(); if (!await started) noise.disabled = true; else if (sound.mine && !stage.open) quiet(); } paint(); }; }
+  $('[data-close]', stage).onclick = () => stage.close(); if (!stage.open) stage.showModal();
+}
+/** One button for everything a game can play: its own small sounds, and a quiet background where one fits. */
+function gameSound(id) {
+  const noise = $('[data-stage-sound]', stage), { player, wish } = sound, ask = document.createElement('div');
+  const paint = () => noise.setAttribute('aria-pressed', String(fx.on));
+  function set(on, save = true) {
+    fx.set(on); if (save) wish.set(on); ask.remove(); paint();
+    if (!on) { if (player.playing || player.loading) player.stop(); sound.mine = false; } else if (FITS[id] && !player.playing && !player.loading) { sound.mine = true; player.play(FITS[id]).then(() => { if (sound.mine && !stage.open) quiet(); }); }
+  }
+  noise.onclick = () => set(!fx.on); paint();
+  if (wish.get()) set(true, false);
+  else if (wish.get() === null) { ask.className = 'sound-ask row'; ask.innerHTML = '<span class="grow">Turn on sound?</span><button type="button" class="btn accent" data-yes>Yes</button><button type="button" class="btn" data-no>No</button>'; $('header', stage).after(ask); $('[data-yes]', ask).onclick = () => set(true); $('[data-no]', ask).onclick = () => set(false); }
 }
 /** `clock` counts playing time: left() in milliseconds, add(ms). Time counts only while the game is on screen. */
 export function play(id, then, clock) {
   if (clock.left() <= 0) return;
   const g = GAMES.find((x) => x.id === id);
   openStage(g.name, `<div class="play-space"></div><p class="small hint-line">${g.help}</p>`, 'game', then, id);
-  const end = PLAY[id]($('.play-space', stage)), hint = $('.hint-line', stage), about = document.createElement('p');
+  const end = PLAY[id]($('.play-space', stage), { fx, help: HELP }), hint = $('.hint-line', stage), about = document.createElement('p');
   about.className = 'small hint-line num'; about.setAttribute('role', 'status'); hint.after(about);
+  if (sound) gameSound(id);
   let last = Date.now(), unsaved = 0, told = '';
   const save = () => { if (unsaved > 0) { clock.add(unsaved); unsaved = 0; } };
   const count = () => { const t = Date.now(); if (!document.hidden) unsaved += Math.min(2000, Math.max(0, t - last)); last = t; };
@@ -79,7 +100,7 @@ export function play(id, then, clock) {
     if (left <= 0) { stop?.(); stop = null; finished(); }
   }, 500);
   addEventListener('pagehide', save);
-  stop = () => { clearInterval(timer); removeEventListener('pagehide', save); count(); save(); end(); };
+  stop = () => { clearInterval(timer); removeEventListener('pagehide', save); count(); save(); end(); fx.stop(); };
 }
 /** The day's playing time is used up. It ends kindly, and what helps stays open. */
 function finished() {

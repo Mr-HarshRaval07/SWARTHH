@@ -2,6 +2,7 @@ import { lifeOf } from '../domain/life.js';
 import { stepsFor, view } from '../domain/session.js';
 import { elapsed, isRunning } from '../domain/clock.js';
 import { SOUNDS } from '../storage/schema.js';
+import { goodToKnow } from './learn.js';
 import { $, ICON, button, chips, esc } from './common.js';
 import { bigClock, clockText, minutesText } from './timer.js';
 
@@ -41,6 +42,7 @@ export function meditateScreen({ state, now, ambient, meditation }) {
       ${places.length ? `<label class="field"><span>Picture a place that calms me</span><select data-calm="place"><option value="">No, thanks</option>${places.map((x) => `<option value="${esc(x.id)}" ${meditation.place === x.id ? 'selected' : ''}>${esc(x.text)}</option>`).join('')}</select></label>` : ''}
       <label class="check"><input type="checkbox" data-setting="chime" ${settings.chime ? 'checked' : ''}><span>Soft chime at the end</span></label>${button('Begin', 'meditateStart', { cls: 'accent wide' })}</section>
     <section class="card stack full"><h2>Sound</h2>${soundBox(settings, ambient)}<p class="muted small">Optional, and off until you tap Play. Every sound is made on this device and works offline.</p></section>
+    ${goodToKnow('meditate')}
     <p class="muted small full">Meditation helps many people feel calmer. It isn't medical treatment. If sitting still makes you feel worse, stop, and try <a href="#reset">something else</a> or talk to someone you trust.</p>`;
 }
 export function meditateActions({ store, say, render, timer, ambient }) {

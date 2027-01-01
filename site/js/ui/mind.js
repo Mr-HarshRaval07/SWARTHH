@@ -13,13 +13,19 @@ function controls(r) {
 const meta = (r) => `<span class="num meta">${ICON.clock}${r.minutes ? `${r.minutes} min${r.short ? ` of ${r.short}` : ''}` : 'No time needed'}${r.time ? ` · ${r.time} <span class="muted small">(${FROM[r.timeFrom]})</span>` : ''}</span>`;
 const go = (r) => button(`${r.action.label} ${ICON.arrow}`, r.action.do, { data: { ...r.action.data, rec: r.id }, cls: 'accent', key: `go-${r.id}`, attrs: `aria-label="${r.action.label}: ${esc(r.title)}"` });
 
-export function mindCard({ state, mind, nowMinutes, today }) {
-  const [first, ...rest] = mind.items, asked = state.person.asked;
-  const note = state.mind.notes[Object.keys(state.mind.notes).filter((d) => d < today).sort().at(-1)];
-  const setup = asked ? '' : `<p class="small">MIND works better when it knows your focus and your time. ${button('Tell it', 'person', { cls: 'small' })}</p>`;
+const setupLine = (state) => (state.person.asked ? '' : `<p class="small">MIND works better when it knows your focus and your time. ${button('Tell it', 'person', { cls: 'small' })}</p>`);
+/** The one next step, at the top of Today. */
+export function mindCard({ state, mind }) {
+  const [first] = mind.items, setup = setupLine(state);
   if (!first) return `<section class="card stack full" id="mind"><div class="row"><h2>${ICON.mind} SWARTHH MIND</h2><a href="#mind" class="link">Weekly review</a></div><p>${mind.left === 0 && mind.waiting ? "You've used the time you set aside for today. Resting is a good plan." : state.quests.length ? 'Nothing needs you right now. Enjoy it.' : 'Add a quest or a goal, and MIND will suggest what to do first.'}</p>${setup}</section>`;
-  return `<section class="next full" id="mind" style="--art:url(art/books.svg)"><div class="stack tight"><p class="eyebrow">${ICON.star} Your next best step</p><h2 class="big-title">${esc(first.title)}</h2><p class="lead">${esc(first.why)}</p>${meta(first)}${controls(first)}</div><div class="cta">${go(first)}</div></section>
-  <section class="card stack full" id="mind-more"><div class="row wrap"><h2>${ICON.mind} SWARTHH MIND</h2><a href="#mind" class="link">Weekly review</a></div>
+  return `<section class="next full" id="mind" style="--art:url(art/books.svg)"><div class="stack tight"><p class="eyebrow">${ICON.star} Your next best step</p><h2 class="big-title">${esc(first.title)}</h2><p class="lead">${esc(first.why)}</p>${meta(first)}${controls(first)}</div><div class="cta">${go(first)}</div></section>`;
+}
+/** The other suggestions, further down, so the quests come first. */
+export function mindMore({ state, mind, nowMinutes, today }) {
+  const [first, ...rest] = mind.items;
+  if (!first) return '';
+  const note = state.mind.notes[Object.keys(state.mind.notes).filter((d) => d < today).sort().at(-1)], setup = setupLine(state);
+  return `<section class="card stack full" id="mind-more"><div class="row wrap"><h2>${ICON.mind} SWARTHH MIND</h2><a href="#mind" class="link">Weekly review</a></div>
     ${note?.next ? `<p class="small">You wrote for today: <strong>${esc(note.next)}</strong></p>` : ''}
     ${rest.length ? `<ul class="plain recs">${rest.map((r) => `<li class="rec"><div class="row"><div class="grow"><strong>${esc(r.title)}</strong><br><span class="muted small">${esc(r.why)}</span><br>${meta(r)}</div>${go(r)}</div>${controls(r)}</li>`).join('')}</ul>` : '<p class="muted">One thing is enough for now.</p>'}
     <p class="muted small">At most three suggestions, fitted into your ${PERSON.minutes[state.person.minutes]} a day${mind.left ? '' : ', which is now full'}. ${button('Change', 'person', { cls: 'link small' })}</p>${setup}${nowMinutes >= 1080 && !state.mind.notes[today] ? `<div class="row wrap start">${button('Look back on today', 'reflect')}<span class="muted small">Optional, about a minute.</span></div>` : ''}</section>`;

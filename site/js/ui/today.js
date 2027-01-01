@@ -4,11 +4,10 @@ import { bossView, damageLog } from '../domain/bossEngine.js';
 import { budgetToday, burnRate, daysToCheck } from '../domain/budgetEngine.js';
 import { reminderStatus, waiting } from '../domain/reminders.js';
 import { timeLeft } from '../domain/timer.js';
-import { view } from '../domain/session.js';
-import { bigClock } from './timer.js';
 import { WEEKDAYS, weekday } from '../domain/dates.js';
 import { ICON, TINT, badge, button, countdown, dateText, esc } from './common.js';
-import { insightCards, mindCard } from './mind.js';
+import { insightCards, mindCard, mindMore } from './mind.js';
+import { todoCard } from './todo.js';
 import { cheer, goodMemory, winsToday } from '../domain/encourage.js';
 
 const SOURCE = { workout: 'Workout', reading: 'Reading', meditation: 'Meditation', habit: 'Habits', surprise: 'Surprise quest', budget: 'Budget kept' };
@@ -38,7 +37,7 @@ export function questControl(state, q, today, now) {
   if (q.type === 'workout') return done ? '' : `<a class="btn" href="#train">${state.workout ? 'Continue' : 'Open'}</a>`;
   if (q.type === 'count') return `<span class="counter">${button('−', 'count', { data: { ...data, by: -1 }, key: `c-${q.id}`, attrs: `aria-label="One less, ${esc(q.name)}" ${c?.count ? '' : 'disabled'}` })}<span class="num">${c?.count ?? 0}/${q.target}</span>${button('+', 'count', { data: { ...data, by: 1 }, key: `c+${q.id}`, attrs: `aria-label="One more, ${esc(q.name)}"` })}</span>`;
   if (state.timer?.questId === q.id && timeLeft(state, now) <= 0) return `<span class="counter"><span class="small">Time's up</span>${button('Count it', 'timerStop', { cls: 'accent', key: `s${q.id}`, attrs: `aria-label="Count it, ${esc(q.name)}"` })}${button("Don't count", 'timerDrop', { key: `d${q.id}` })}</span>`;
-  if (state.timer?.questId === q.id) { const paused = state.timer.startedAt === null; return `<span class="counter"><b class="num" id="left">${countdown(timeLeft(state, now))}</b>${button(paused ? 'Resume' : 'Pause', paused ? 'timerStart' : 'timerPause', { data, key: `p${q.id}` })}${button('Finish', 'timerStop', { key: `s${q.id}`, attrs: `aria-label="Finish and save whole minutes, ${esc(q.name)}"` })}${button('Cancel', 'timerDrop', { key: `d${q.id}`, cls: 'link small' })}</span>`; }
+  if (state.timer?.questId === q.id) { const paused = state.timer.startedAt === null; return `<span class="counter"><b class="num" data-quest-clock>${countdown(timeLeft(state, now))}</b>${button(paused ? 'Resume' : 'Pause', paused ? 'timerStart' : 'timerPause', { data, key: `p${q.id}` })}${button('Finish', 'timerStop', { key: `s${q.id}`, attrs: `aria-label="Finish and save whole minutes, ${esc(q.name)}"` })}${button('Cancel', 'timerDrop', { key: `d${q.id}`, cls: 'link small' })}</span>`; }
   return isTimed(q) ? button(done ? 'More' : c?.minutes ? 'Continue' : 'Start', 'timerStart', { data, key: `p${q.id}`, attrs: `aria-label="Start timer, ${esc(q.name)}"` }) : '';
 }
 function questRow(state, q, today, now, nowMinutes, risky) {
@@ -87,19 +86,20 @@ export function todayScreen(ctx) {
   ${late && !repeated ? `<section class="card alert full row wrap"><p class="grow"><strong>${esc(late.quest.name)}</strong> ${late.status === 'due' ? 'is due' : 'is overdue'}. It was set for ${late.quest.reminder}.</p>
     <span class="counter">${late.quest.type === 'habit' ? button('Done', 'tick', { data: { id: late.quest.id, day: today }, cls: 'accent' }) : late.quest.type === 'count' ? '' : late.quest.type === 'workout' ? '<a class="btn accent" href="#train">Open</a>' : state.timer?.questId === late.quest.id ? '' : button('Start', 'timerStart', { data: { id: late.quest.id }, cls: 'accent' })}${button('Add to calendar', 'ics', { data: { id: late.quest.id } })}</span></section>` : ''}
   ${checkCard(state, today, cash) || (state.demo ? '' : backupCard(backup))}
-  ${state.session ? `<a class="card alert full row" id="running" href="#${state.session.kind === 'meditation' ? 'meditate' : 'timer'}"><span class="grow"><strong>${esc(state.session.title)}</strong> ${view(state.session, now).done ? 'has ended' : state.session.startedAt === null ? 'is paused' : 'is running'}</span><span class="num" data-session-clock>${bigClock(state.session, now)}</span></a>` : ''}
   ${mindCard(ctx)}
-  ${winsCard(state, today)}
-  <nav class="quick full" aria-label="Quick access"><a href="#reset">${ICON.reset}<span><strong>RESET</strong>Take a break</span></a><a href="#health">${ICON.heart}<span><strong>Health</strong>BMI and recovery</span></a><a href="#goals">${ICON.goals}<span><strong>Goals</strong>Keep going</span></a><a href="#meditate">${ICON.sit}<span><strong>Meditate</strong>1 to 30 minutes</span></a><a href="#timer">${ICON.run}<span><strong>Timer</strong>Run, study, read</span></a><a href="#life">${ICON.life}<span><strong>My Life</strong>What matters to me</span></a><a href="#code">${ICON.code}<span><strong>Daily Code</strong>Small lessons</span></a><a href="#mind">${ICON.mind}<span><strong>My week</strong>Looking back</span></a></nav>
-  <section class="hero full"><div class="row"><div><p class="muted">Level</p><p class="big num" data-n="${p.level}">${p.level}</p></div><div class="rank r-${p.rank}" aria-label="Rank ${p.rank}">${p.rank}</div></div>
-    <div><div class="meter gold"><i style="width:${p.into / p.needed * 100}%"></i></div><p class="row small num under"><span>${p.needed - p.into} XP to level ${p.level + 1}</span><span class="muted">${Math.max(0, xpOn(state, today) - xpOn(state, today, 'boss'))} of ${DAILY_MAX} XP today</span></p></div></section>
   <div class="stack column"><section class="stack"><div class="row"><h2>Today's quests</h2><span class="muted num">${due.length ? `${due.filter((q) => isDone(state, q.id, today)).length} of ${due.length}` : ''}</span></div>
     ${due.length ? `<ul class="list">${due.map((q) => questRow(state, q, today, now, nowMinutes, risky.has(q.id))).join('')}</ul>${due.some((q) => q.type === 'habit' || q.type === 'count') ? rewardNote(state, today) : ''}
       <p class="muted small">Easy-to-miss warnings: ${badge(looks.some((o) => o.status === 'model') ? 'model' : looks.length ? 'average' : 'insufficient')}</p>`
     : state.quests.some((q) => !q.archived) ? '<p class="card muted">A rest day. Nothing is scheduled, and your streaks are safe.</p>'
     : `<div class="card stack"><p>Start with a few quests, then change them to suit you.</p><div class="row wrap start">${button('Add starter quests', 'starter', { cls: 'accent' })}${button('Create my own', 'quest')}${state.demo ? '' : button('See a demo', 'seeDemo')}</div></div>`}</section>
     <section class="stack"><h2>Surprise quest</h2><ul class="list"><li style="--c:var(--surprise)"><button class="item" data-do="surprise" data-k="surprise" aria-pressed="${surprise}"><span class="tick">${ICON.tick}</span><span class="grow name">${esc(surpriseFor(today))}</span><span class="num muted">+${XP.surprise}</span></button></li></ul></section></div>
-  <div class="stack column">${bossCard(state, today)}
+  <div class="stack column">${todoCard(ctx)}<section class="card stack" id="better"><h2>${ICON.heart} Having a hard day?</h2><p>Tell SWARTHH how you feel, and it offers one small thing that may help.</p><div>${button('Make my day better', 'better', { cls: 'accent' })}</div></section></div>
+  ${winsCard(state, today)}
+  ${mindMore(ctx)}
+  <nav class="quick full" aria-label="Quick access"><a href="#reset">${ICON.reset}<span><strong>RESET</strong>Take a break</span></a><a href="#health">${ICON.heart}<span><strong>Health</strong>BMI and recovery</span></a><a href="#goals">${ICON.goals}<span><strong>Goals</strong>Keep going</span></a><a href="#meditate">${ICON.sit}<span><strong>Meditate</strong>1 to 180 minutes</span></a><a href="#timer">${ICON.run}<span><strong>Timer</strong>Run, study, read</span></a><a href="#life">${ICON.life}<span><strong>My Life</strong>What matters to me</span></a><a href="#code">${ICON.code}<span><strong>Daily Code</strong>Small lessons</span></a><a href="#learn">${ICON.bulb}<span><strong>Good to know</strong>Short answers</span></a></nav>
+  <section class="hero full"><div class="row"><div><p class="muted">Level</p><p class="big num" data-n="${p.level}">${p.level}</p></div><div class="rank r-${p.rank}" aria-label="Rank ${p.rank}">${p.rank}</div></div>
+    <div><div class="meter gold"><i style="width:${p.into / p.needed * 100}%"></i></div><p class="row small num under"><span>${p.needed - p.into} XP to level ${p.level + 1}</span><span class="muted">${Math.max(0, xpOn(state, today) - xpOn(state, today, 'boss'))} of ${DAILY_MAX} XP today</span></p></div></section>
+  <div class="stack column">${bossCard(state, today)}</div><div class="stack column">
     <section class="card stack"><div class="row"><h2>Money today</h2>${button('Add expense', 'expense', { cls: 'accent' })}</div>
     ${money.set ? `<div class="pair"><div><p class="muted small">Safe to spend</p><p class="total num ${money.left < 0 ? 'over' : ''}">${cash(Math.max(0, money.left))}</p></div><div><p class="muted small">Spent of ${cash(money.allowance)}</p><p class="total num">${cash(money.spent)}</p></div></div>
       ${money.left < 0 ? `<p class="over">${cash(-money.left)} over today's allowance.</p>` : ''}${burnText(burnRate(state, today), cash, today)}
