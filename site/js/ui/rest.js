@@ -1,6 +1,6 @@
 import { addDays, isDay } from '../domain/dates.js';
 import { setCompletion } from '../domain/quests.js';
-import { BACK, breakOn, dropBreak, endBreak, isEasy, nextBreak, putBreak, setEasy } from '../domain/rest.js';
+import { BACK, breakOn, dropBreak, endBreak, isEasy, nextBreak, pastBreaks, putBreak, setEasy } from '../domain/rest.js';
 import { newId } from '../storage/schema.js';
 import { $, ICON, button, dateText } from './common.js';
 import { openSheet } from './sheets.js';
@@ -16,14 +16,16 @@ export function breakCard(state, today, anyway = '') {
 }
 /** On Quests: take a break, or see the one that is planned. */
 export function breakPlan(state, today) {
-  if (breakOn(state, today)) return breakCard(state, today);
+  const old = pastBreaks(state, today).slice(0, 10), short = (day) => dateText(day, { day: 'numeric', month: 'short' });
+  const before = old.length ? `<details id="old-breaks"><summary>Earlier breaks</summary><ul class="plain">${old.map((p) => `<li class="row"><span>${short(p.from)}${p.to === p.from ? '' : ` to ${short(p.to)}`}</span>${button('Change', 'breakEdit', { data: { id: p.id }, cls: 'link small', attrs: `aria-label="Change the break from ${short(p.from)}"` })}</li>`).join('')}</ul></details>` : '';
+  if (breakOn(state, today)) return breakCard(state, today, before);
   const next = nextBreak(state, today);
-  return `<section class="card stack full" id="break"><h2>${ICON.reset} Days off</h2>${next ? `<p>A break is planned from ${long(next.from)}${next.to ? ` to ${long(next.to)}` : ''}.</p><div>${button('Change the dates', 'breakEdit', { data: { id: next.id } })}</div>`
-    : `<p>Ill, travelling or in exams? During a break your quests rest and ${safe(state, 'stay')}.</p><div>${button('Take a break', 'breakEdit')}</div>`}</section>`;
+  return `<section class="card stack full" id="break"><h2>${ICON.reset} Days off</h2>${next ? `<p>A break is planned from ${long(next.from)}${next.to ? ` to ${long(next.to)}` : ''}.</p><div>${button('Change the dates', 'breakEdit', { data: { id: next.id } })}</div>${before}`
+    : `<p>Ill, travelling or in exams? During a break your quests rest and ${safe(state, 'stay')}.</p><div>${button('Take a break', 'breakEdit')}</div>${before}`}</section>`;
 }
 /** Under today's quests: a smaller day, or days off. */
 export function gentleRow(state, today, open) {
-  if (isEasy(state, today)) return `<div class="tip row wrap" id="easy-day"><p class="grow"><strong>Easy day.</strong> Your goals are smaller today, and they still count.</p>${button('Back to normal', 'easyDay')}</div>`;
+  if (isEasy(state, today)) return `<div class="tip row wrap" id="easy-day"><p class="grow"><strong>Easy day.</strong> Your goals are smaller today, and they still count.</p>${button('Back to normal', 'easyDay')}${button('Take a break', 'breakEdit')}</div>`;
   return `<div class="row wrap start" id="gentle">${open ? button("I'm low today", 'easyDay') : ''}${button('Take a break', 'breakEdit')}</div>`;
 }
 export function restActions({ store, say, undoable, today }) {

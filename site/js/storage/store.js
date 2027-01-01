@@ -11,7 +11,7 @@ const HISTORY = 10;
  * A locked store refuses every change. Only recover(), which the user has to choose, unlocks it.
  */
 export function createStore({ adapter, today, firstState = emptyState, finish = (before, after) => after }) {
-  let state = null, locked = null, history = [];
+  let state = null, locked = null, history = [], writing = Promise.resolve();
   const listeners = new Set();
   const tell = (event) => { for (const f of listeners) f(event); };
   const read = (raw) => advance(sanitize(migrate(raw, today()), today()), today());
@@ -40,6 +40,8 @@ export function createStore({ adapter, today, firstState = emptyState, finish = 
     get state() { return state; },
     get locked() { return locked; },
     get history() { return history; },
+    /** Settles when the last act() has been written, or has failed and said so. */
+    saved: () => writing,
     subscribe(f) { listeners.add(f); return () => listeners.delete(f); },
     async open() {
       try {
@@ -62,7 +64,7 @@ export function createStore({ adapter, today, firstState = emptyState, finish = 
       if (locked) { refuse(); return null; }
       const before = state, facts = finish(state, change(state)), entry = { label, changes: changesBetween(before, facts) };
       if (entry.changes.length) history = [entry, ...history].slice(0, HISTORY);
-      state = advance(facts, today()); tell({}); save();
+      state = advance(facts, today()); tell({}); writing = save();
       return entry;
     },
     /** Reverses one action. Returns a sentence explaining why when it can't, and then changes nothing. */

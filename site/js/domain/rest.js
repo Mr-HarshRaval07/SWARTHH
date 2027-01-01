@@ -9,7 +9,18 @@ import { completion, setCompletion, targetOn, tracksAmount } from './quests.js';
 export const BACK = 14;
 export const breakOn = (state, day) => state.pauses.find((p) => p.from <= day && (p.to === null || p.to >= day)) ?? null;
 export const nextBreak = (state, today) => state.pauses.filter((p) => p.from > today).sort((a, b) => (a.from < b.from ? -1 : 1))[0] ?? null;
-export const putBreak = (state, item) => ({ ...state, pauses: [...state.pauses.filter((p) => p.id !== item.id), item] });
+const LAST = '9999-12-31', endOf = (p) => p.to ?? LAST;
+/** Breaks that overlap become one, so ending or deleting it always does what it says. */
+export function putBreak(state, item) {
+  let one = item, rest = state.pauses.filter((p) => p.id !== item.id), hit;
+  while ((hit = rest.find((p) => p.from <= endOf(one) && one.from <= endOf(p)))) {
+    const to = endOf(hit) > endOf(one) ? hit.to : one.to;
+    one = { ...one, from: hit.from < one.from ? hit.from : one.from, to }; rest = rest.filter((p) => p !== hit);
+  }
+  return { ...state, pauses: [...rest, one] };
+}
+/** Breaks that are over, newest first. */
+export const pastBreaks = (state, today) => state.pauses.filter((p) => p.to !== null && p.to < today).sort((a, b) => (a.from < b.from ? 1 : -1));
 export const dropBreak = (state, id) => ({ ...state, pauses: state.pauses.filter((p) => p.id !== id) });
 /** Ends every break that covers today. The days already rested stay rested, and today counts again. */
 export function endBreak(state, today) {

@@ -163,7 +163,12 @@ function render() {
 function focusTitle() { const h1 = $('h1', main); if (h1) { h1.tabIndex = -1; h1.focus({ preventScroll: true }); } }
 /** What opened a dialog may have been redrawn meanwhile, so the browser can't return the focus by itself. */
 let opener = null;
-for (const dialog of [$('#sheet'), $('#stage'), $('#clock')]) dialog.addEventListener('close', () => { freeToast(dialog); if (!$('dialog[open]') && (document.activeElement ?? document.body) === document.body && !refocus(opener, main)) focusTitle(); });
+for (const dialog of [$('#sheet'), $('#stage'), $('#clock')]) dialog.addEventListener('close', () => {
+  freeToast(dialog);
+  // For a moment the browser can still name a button of the closed dialog, which is just as lost.
+  const active = document.activeElement ?? document.body, lost = active === document.body || dialog.contains(active);
+  if (!$('dialog[open]') && lost && !refocus(opener, main)) focusTitle();
+});
 function showTitle() {
   const n = waiting(store.state, today(), minutesNow()).length;
   document.title = `${n ? `(${n}) ` : ''}${SCREENS[tab()][0]} · SWARTHH`;
@@ -184,6 +189,13 @@ let milestone = '';
 let quiet = false;
 function quietly(run) { quiet = true; try { run(); } finally { quiet = false; } }
 /** Runs one action and offers to reverse just that action. Anything done in the meantime stays. */
+/** Changes something only if it also reaches the disk. Gives back a function that says so, or null when nothing was kept. */
+async function keptFor(change, label) {
+  let failed = false; const stop = store.subscribe((e) => { failed ||= !!e.error; }), entry = store.act(change, label);
+  await store.saved(); stop();
+  if (entry && failed) { store.undo(entry); return null; }
+  return entry && (() => say(label, () => undo(entry)));
+}
 function undoable(change, label, extra = '') { milestone = ''; const entry = store.act(change, label), more = [extra, milestone].filter(Boolean).join('. '); if (entry) say(more ? `${label}. ${more}` : label, () => undo(entry)); }
 /** A tick says what happened and what it earned, and can be taken back for a few seconds. */
 function ticked(change, label) {
@@ -274,7 +286,7 @@ const actions = {
   clearMind() {
     const minutes = minutesNow(), day = afterSleep(today(), minutes);
     clearMind({ when: day === today() ? 'after you sleep' : 'tomorrow', room: () => MOST_TODOS - store.state.todos.length, open: (id, then) => actions.resetOpen({ id }, then), rain: restRain, leave: say,
-      save: (lines) => undoable((s) => lines.reduce((next, text) => addTodo(next, { id: newId(), text, day }), s), lines.length === 1 ? 'Written down' : `${lines.length} things written down`) });
+      save: (lines) => keptFor((s) => lines.reduce((next, text) => addTodo(next, { id: newId(), text, day }), s), lines.length === 1 ? 'Written down' : `${lines.length} things written down`) });
   },
   resetAway({ id }) { say(`${resetItem(id).name}. SWARTHH will be here when you return.`); },
   resetWrite({ id }) { write(id, { then: comeBack, save: (n) => { const day = today(); store.update((s) => ({ ...s, reset: { ...s.reset, notes: [...s.reset.notes, { ...n, day }] } })); say('Kept on this device.'); } }); },

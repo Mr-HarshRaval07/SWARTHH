@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.3.1, not released yet
+
+**Fixed**
+- Clear my mind: words about suicide or self-harm are never turned into a to-do, and the help numbers stay on every page that follows
+- Clear my mind says "written down" only when it was really saved. Otherwise the words stay in the box
+- The weekly boss gets weaker with every day of a break, so being ill can't make it impossible to beat
+- After a form closed, keyboard and screen-reader users could lose their place
+- "Take a break" is also offered on easy days and free days
+- Breaks that overlap become one, and earlier breaks can be changed or deleted on Quests
+
 ## 1.3.0, 1 January 2027
 
 **New**

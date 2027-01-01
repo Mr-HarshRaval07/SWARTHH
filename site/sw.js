@@ -4,7 +4,7 @@
  */
 // Written by tools/stamp.mjs. Don't edit between these lines.
 // <stamp>
-const VERSION = '13902bc5bb58';
+const VERSION = '61ce1fc91a6c';
 const FILES = {
  "art/books.svg": "b470eb1a0fba1de6b1faf042fa4519b5044a03641343c80a92b7612f9c677ffd",
  "art/branch.svg": "d9335196cf492d31b520828dc269bbc061f2fcb8051c986356d160e869bb61d4",
@@ -26,7 +26,7 @@ const FILES = {
  "icons/maskable-512.png": "9fa073fa9e4bc5f24d45885fb236c757db9616180be3b8491fd4035d217caaf4",
  "icons/wordmark.svg": "550a98a982823797a41b72ec1a6e170e17d3778d382d17c04d47cd0e39bdddfe",
  "index.html": "2126a7d51613232f585a900a611a94fd8db4b5d8e2c621df584c52decb63ed0f",
- "js/app.js": "a8912e3592eccfb790abe86c3031146074ebf2e8bff297b544e0dc011f8fabda",
+ "js/app.js": "c604c05c45da42bb98f1e42eb678b41924a30cc8538b3485e474b41a27ef2e2a",
  "js/audio/ambient.js": "74900762614eb8a9f6dd03f25e749163c652f84936b07c00ea743509e5dff3e9",
  "js/audio/effects.js": "67c544308f24fb2936b6d38130f530a9ac4b307c47ce8762c6f53f25baf13403",
  "js/auth/providers.js": "2e05a798e702a6d6c4a22cc312e169d4ed0d6995ed63f60a33ad846de6111029",
@@ -36,7 +36,7 @@ const FILES = {
  "js/data/lessons.js": "0faff2326eac6b64edda64603252cb855b7551b70e9408b01e8664e504db2d43",
  "js/domain/backup.js": "d4f6b8cbeb8d8c55f09349139cb3afef297efddc07af9691aac3b283f045dcda",
  "js/domain/bills.js": "dd9ecafe4f84970534bd00eabe2f1e25a707e71ce1cd2fb18df6d570ddab4600",
- "js/domain/bossEngine.js": "667d5ecef2f98af45fc38dc70c657e6df8820112fa1c796b70b9f6bcf6306604",
+ "js/domain/bossEngine.js": "b2bbacb2597390e36f3105ccb974877b3fd7655e5a50a35225c4bfbcad8e41a2",
  "js/domain/budgetEngine.js": "257db5acba8df3b28386ad2bd19eea76bf1d236c6c88f98bcd080aad4e1dacbf",
  "js/domain/clock.js": "fa0f981eb158b1ab3991b345fb7997596cf3e808d7e4d46dedebb1f76536cae6",
  "js/domain/dailyCode.js": "69dc2bd4f264d715697843eb6a2ae33e1fc38af7b3a3d0e4daccc4d988742b58",
@@ -53,7 +53,7 @@ const FILES = {
  "js/domain/quests.js": "abc6f3a6d044f44a6494526139e6b75156553a8b89d468c750f4125db05a11e6",
  "js/domain/receiptText.js": "bdff9a72978ed4f92aaae46542f12b7afddd84d6c1cfacf539e7f34afbba3e6c",
  "js/domain/reminders.js": "55979621c5a72903e87aed4d2e49ecbf894a8793b893db4dfd6b1d5330b3f3e5",
- "js/domain/rest.js": "131d0741d51a632172e2811b03d1eba691e23c823900efd3cfed61d8b7fc00b4",
+ "js/domain/rest.js": "408b3cbb3dd1bf65aa2e0b99740f83537d1996493347721019df3b2093e8fcc1",
  "js/domain/session.js": "024a3534e274cdd562fe1428f2d4288774ec481ea91bfb278866429cf8bb7754",
  "js/domain/streakEngine.js": "e57cb35ea5ca354db81eb2b04f56b152c539f1bb36880c6c1476f8cb7f07217d",
  "js/domain/timer.js": "bf2537db6462b98c9bb878e690414411edd07d0344bd18c21c80ab58500ead22",
@@ -96,13 +96,13 @@ const FILES = {
  "js/storage/migrations.js": "50efdb81d176a332bd1f3fa46b142f8df5725df4f13335a0b55ebeff60e2a314",
  "js/storage/receipts.js": "36b5a3a32168ad49d14c3f14bac7a328f99b3866f93fed105212b10ade6aaf3e",
  "js/storage/schema.js": "ad7c6c1221e0f77c689363b6845309370047e2e89a3024b51b54a58255e9b8ee",
- "js/storage/store.js": "46b51000844ca64bff53e5adec3af39a327a8fe9880f0daa0cb9b6e70329cefa",
+ "js/storage/store.js": "011125a104954c532bcd8c87e9dc933f34b9181f9462b65adb844bd30b5b7a60",
  "js/ui/better.js": "53815939b329ffb3b468063942acc2a7c11c4b29d2f9045116ad229623eca795",
  "js/ui/clock.js": "ad3a15f9224f8d41289330fda05ddc895feb4c6589ae5f000c630ee1029e9408",
  "js/ui/code.js": "faf0965aa495e761302cc34422a61d91b54299448a22e26e38330f1ce02b5da9",
  "js/ui/common.js": "cd1c91323e9e760451654daf76cf2e52914262469c71b984078355798131fc99",
  "js/ui/effects.js": "b06e94a71655512bdd2a16c935d69c96f2deb50a90860d82e25bc88550635bdd",
- "js/ui/evening.js": "c769e2a5af9b216d3fbc4938b0c4313e83f27fb115c1f7fced1d1b83bb03822b",
+ "js/ui/evening.js": "94124e6b48cf42cda3b2c004201ddcb6db66948acfda23e661caa198d39639ee",
  "js/ui/files.js": "e7d9e38f61f479a29b23919862667c3168bdc1357f836c6727d8147bb24e0e8f",
  "js/ui/goals.js": "a2c9a295de82a306c5c836ebb682ac3376edb4e9b5944383859c772f831c6c2f",
  "js/ui/health.js": "a8d0ce58ccf2d38782b03f92420fc80a3f613ed47eb7e3073cb1efaf70db7872",
@@ -120,10 +120,10 @@ const FILES = {
  "js/ui/receiptBox.js": "0c2b76b5c50f275abadb84c7af7fac52a8312ebadfdcf401e4350942485cab8a",
  "js/ui/recovery.js": "40fb94e03a33b51e07fd829114161a75569ebe639862a1fc26f79f4fecb8618a",
  "js/ui/reset.js": "3b2fd4c8e59bed8f9bb0a493209b84a630e19bb455e8334e8a230ac515910445",
- "js/ui/rest.js": "e45e3b222d01d4cbe5364d4a0822cf86d9b7d59332bb407f879c8aceea90cd3f",
+ "js/ui/rest.js": "ba273cbda7d0fffc52aad5c7a55ca6e896920d02f18004115af6541bcf8618ce",
  "js/ui/sheets.js": "adbf8c9922bf2f4a3e1155defaa8b5051bdaf9607451c995a9584037bdf4db57",
  "js/ui/timer.js": "fe5a2ec3422281fa1cf72ed1eff4ed41bcf845013347ee6637cffd3fb7c4c199",
- "js/ui/today.js": "07ed5273a0d1f093a213998df8efd5e042c9c107893f2a699a9897799e95b277",
+ "js/ui/today.js": "b184ec7e6d621a351c75569614b8ce92ab39a632bf8dc1358ae02be7f1452ca0",
  "js/ui/todo.js": "6243e0f8108328ad1a301d3dd76541685e11f073e385c782e54e4d25d7be4dd2",
  "js/ui/train.js": "4a5b1313f74e83aededbb56a21767ef00fb5152ac375e98b1c02a8dd3fb569b2",
  "js/ui/welcome.js": "873bcc3b707871aa75149555a36920027b977a1a10342f836d6fa657063752ea",
@@ -131,7 +131,7 @@ const FILES = {
  "logo.svg": "eb22d465778b2f39f4f8b48ba851641b03e2b548027a50ce27876d14b932e8f2",
  "manifest.webmanifest": "c235edc7e7df33e8c764cc6ae209f83c854b2a2fc41d84689c22f4d74724213a",
  "offline.html": "b94dffeaaee5e2a2d606886c4d5c126b22d0e640aea902a2c83db62025034238",
- "style.css": "317244a5aa39d334c1c48819f6c98f81dbd0dab924f61fee6aafcd6b9148b048"
+ "style.css": "1a7479aa30a47e580669babd8c8d6d53cf4a8b8bbc33088b8c8773dadb1e3424"
 };
 // </stamp>
 const scope = self.registration.scope, PATH = new URL(scope).pathname;

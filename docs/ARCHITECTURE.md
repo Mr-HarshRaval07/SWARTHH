@@ -51,7 +51,7 @@ state ─► ml/trainer.js (privacy filter) ─► Web Worker ─► saved param
 
 **Boss HP is 70% of capped planned XP**, with a minimum of 50. Uncapped XP could never be earned. HP follows quest changes until the end of the first day with a hit, then locks. Budget and surprise XP count as damage but not as planned XP. The 100 XP bonus deals no damage and is on top of the 150 daily maximum.
 
-**One shield a week, shared by all quests, used automatically.** It covers the first miss of the week. If several quests were missed that day, the longest streak is saved. Days on a break can't be missed, so they use no shield.
+**One shield a week, shared by all quests, used automatically.** It covers the first miss of the week. If several quests were missed that day, the longest streak is saved. Days on a break can't be missed, so they use no shield. Each finished day of a break also takes that day's share off the weekly boss.
 
 **Breaks and easy days are read, never written into quests.** `isOpen` and `targetOn` in `quests.js` answer whether a quest is waiting and how big its goal is on a day. Every other part asks them, so a quest keeps its own goal and schedule.
 

@@ -1,9 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { TODAY, bill, done, quest, state } from './helpers.mjs';
-import { breakOn, dropBreak, endBreak, isEasy, nextBreak, putBreak, setEasy } from '../site/js/domain/rest.js';
+import { breakOn, dropBreak, endBreak, isEasy, nextBreak, pastBreaks, putBreak, setEasy } from '../site/js/domain/rest.js';
 import { addCount, addMinutes, isDone, isOpen, setCompletion, targetOn } from '../site/js/domain/quests.js';
-import { plannedXp } from '../site/js/domain/bossEngine.js';
+import { bossView, plannedXp } from '../site/js/domain/bossEngine.js';
 import { advance } from '../site/js/domain/game.js';
 import { waiting } from '../site/js/domain/reminders.js';
 import { streaks } from '../site/js/domain/streakEngine.js';
@@ -36,7 +36,7 @@ test('a quest done during a break still adds to its streak and earns XP', () => 
 test('on a break nothing is waiting: no reminder, no boss points, and only money is suggested', () => {
   const late = quest('a', { reminder: '08:00' }), open = state({ quests: [late], bills: [bill('rent', 31, 5000)] }), resting = { ...open, pauses: [pause(TODAY, TODAY)] };
   assert.equal(waiting(open, TODAY, 600).length, 1); assert.equal(waiting(resting, TODAY, 600).length, 0);
-  assert.equal(isOpen(resting, late, TODAY), false); assert.equal(isOpen(resting, late, day(1)), true); assert.equal(plannedXp(open, TODAY), 10); assert.equal(plannedXp(resting, TODAY), 0);
+  assert.equal(isOpen(resting, late, TODAY), false); assert.equal(isOpen(resting, late, day(1)), true); assert.equal(plannedXp(open, TODAY), 10);
   const ask = (s) => recommend({ state: s, today: TODAY, nowMinutes: 600, streaks: run(s), outlooks: outlooksFor(s, null, TODAY, 600), forecast: forecastMonth(s, TODAY), cash: String }).items.map((r) => r.kind);
   assert.ok(ask(open).some((k) => k !== 'money')); assert.ok(ask(resting).every((k) => k === 'money')); assert.ok(ask(resting).length > 0);
 });
@@ -45,8 +45,8 @@ test('a break can be planned, ended early, deleted and undone', () => {
   const ended = endBreak(s, TODAY); assert.deepEqual(ended.pauses, [pause(day(-3), day(-1))]); assert.equal(breakOn(ended, TODAY), null);
   assert.deepEqual(reverse(ended, changesBetween(s, ended)).state.pauses, s.pauses);
   assert.deepEqual(endBreak(putBreak(state(), pause(TODAY, day(3))), TODAY).pauses, [], 'ended on its first day, nothing is left');
-  const both = putBreak(putBreak(state(), pause(day(9), day(12), 'x')), pause(day(4), null, 'y')); assert.equal(nextBreak(both, TODAY).id, 'y'); assert.equal(endBreak(both, TODAY).pauses.length, 2, 'planned breaks stay');
-  assert.equal(putBreak(both, pause(day(5), day(6), 'y')).pauses.length, 2, 'changing it makes no second one'); assert.equal(dropBreak(both, 'x').pauses.length, 1);
+  const both = putBreak(putBreak(state(), pause(day(9), day(12), 'x')), pause(day(4), day(6), 'y')); assert.equal(nextBreak(both, TODAY).id, 'y'); assert.equal(endBreak(both, TODAY).pauses.length, 2, 'planned breaks stay');
+  assert.equal(putBreak(both, pause(day(5), day(7), 'y')).pauses.length, 2, 'changing it makes no second one'); assert.equal(dropBreak(both, 'x').pauses.length, 1);
 });
 test('an easy day asks for less, but never for less water or protein', () => {
   const q = { r: quest('r', { type: 'reading', target: 20 }), one: quest('one', { type: 'meditation', target: 1 }), c: quest('c', { type: 'count', target: 7 }), water: quest('water', { type: 'count', target: 8 }), protein: quest('protein', { type: 'count', target: 3 }), h: quest('h') };
@@ -80,4 +80,17 @@ test('data from version 6 gets no breaks and loses nothing, and broken breaks ar
 test('clear my mind: one line is one thing, marks in front go, and numbers that belong stay', () => {
   assert.deepEqual(linesOf('- Email sir\n\n 2. Pack bag \n* Call home\n10 pages of unit 3\n3.5 km walk\r\n'), ['Email sir', 'Pack bag', 'Call home', '10 pages of unit 3', '3.5 km walk']);
   assert.deepEqual([0, 239, 240, 1199, 1200, 1439].map(isLate), [true, true, false, false, true, true]); assert.deepEqual([afterSleep(TODAY, 60), afterSleep(TODAY, 1300)], [TODAY, day(1)]);
+});
+test('the boss gets weaker with every rested day, and neither starting nor ending a break changes the fight at once', () => {
+  const mon = '2026-12-07', on = (n) => addDays(mon, n), all = (s, d) => advance(['a', 'b', 'c'].reduce((x, id) => setCompletion(x, id, d, { done: true }), s), d);
+  const fought = advance(all(all(state({ quests: ['a', 'b', 'c'].map((id) => quest(id)) }), mon), on(1)), on(2)), full = bossView(fought, on(2)).hp; assert.equal(full, 147);
+  const ill = advance({ ...fought, pauses: [pause(on(2), null)] }, on(2)), hp = (n) => bossView(ill, on(n)).hp; assert.equal(hp(2), full, 'nothing changes on the first day'); assert.deepEqual([3, 4, 5, 6].map(hp), [126, 105, 84, 42]);
+  assert.equal(advance(ill, on(6)).ledger.filter((e) => e.source === 'boss').length, 1, 'two good days are enough when the rest was a break');
+  assert.equal(bossView(endBreak(ill, on(4)), on(4)).hp, 105, 'ending it keeps what was rested'); assert.equal(bossView({ ...state({ quests: [quest('a')] }), pauses: [pause(on(0), on(6))] }, on(6)).defeated, false, 'a week of rest alone beats nobody');
+});
+test('breaks that overlap become one, and finished ones can be found again', () => {
+  const of = (...list) => list.reduce(putBreak, state()).pauses.map((p) => [p.from, p.to]);
+  assert.deepEqual(of(pause(day(2), day(4), 'x'), pause(day(0), day(3), 'y')), [[day(0), day(4)]]); assert.deepEqual(of(pause(day(5), day(6), 'x'), pause(day(1), day(2), 'z'), pause(day(0), null, 'y')), [[day(0), null]]);
+  assert.deepEqual(of(pause(day(0), day(1), 'x'), pause(day(3), day(4), 'z'), pause(day(1), day(3), 'y')), [[day(0), day(4)]]); assert.equal(of(pause(day(0), day(1), 'x'), pause(day(3), day(4), 'y')).length, 2);
+  const s = [pause(day(-9), day(-8), 'x'), pause(day(-5), day(-4), 'z'), pause(day(0), null, 'y')].reduce(putBreak, state()); assert.deepEqual(pastBreaks(s, TODAY).map((p) => p.id), ['z', 'x']);
 });
