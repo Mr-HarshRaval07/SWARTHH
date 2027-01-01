@@ -1,5 +1,5 @@
 import { addDays, weekday } from '../domain/dates.js';
-import { completion, createdDay, isDone, isDue } from '../domain/quests.js';
+import { completion, createdDay, isDone, isOpen } from '../domain/quests.js';
 import { chanceOf, trainLogistic } from './logistic.js';
 import { classification } from './metrics.js';
 import { fitScaler, scale, splitByTime, usable } from './preprocess.js';
@@ -40,7 +40,8 @@ function walk(quest, data, observed, start, end, visit) {
   let run = 0, all = 0, good = 0, timed = 0;
   const first = createdDay(quest);
   for (let day = first > start ? first : start; day <= end; day = addDays(day, 1)) {
-    if (!isDue(quest, day)) continue;
+    // A break says nothing about a habit, so its days are left out completely.
+    if (!isOpen(data, quest, day)) continue;
     const w = weekday(day), before = { all, timed, dayRate: rate(good, all), partCounts: byPart.map(([g]) => g),
       features: PARTS.map((_, p) => [p === 1 ? 1 : 0, p === 2 ? 1 : 0, w >= 6 ? 1 : 0, rate(recent.filter(Boolean).length, recent.length), rate(...byPart[p]), rate(...byDay[w]), Math.min(run, 14) / 14]) };
     visit(day, before);

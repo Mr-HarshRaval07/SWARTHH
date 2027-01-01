@@ -6,10 +6,11 @@ SWARTHH has no server, no account, no analytics and no adverts. Your entries nev
 
 | What | Where |
 |---|---|
-| Quests, to-dos, money, plans, goals, notes, My Life, settings | `localStorage`, key `kept`, as one versioned record (format 6) |
+| Quests, to-dos, money, plans, goals, notes, My Life, breaks, easy days, settings | `localStorage`, key `kept`, as one versioned record (format 7) |
 | Safety copies | `localStorage`, beside the data. Kept until you delete them in Profile |
 | Learned model numbers | `localStorage`, key `kept-models` |
 | Receipt pictures | IndexedDB, `swarthh-receipts` |
+| Breaks and easy days | Only the dates, in the same record. SWARTHH doesn't ask for or store a reason |
 | The app's own files | The service worker cache. It holds only files of the site, never your entries |
 
 **None of this is encrypted or locked with a password.** Anyone who can open this browser, or a backup file, can read it. Browsers may also clear site data, so save backups.

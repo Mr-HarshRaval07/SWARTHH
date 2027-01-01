@@ -101,9 +101,9 @@ check('a half-uploaded version is refused and the working one stays', async ({ s
 check('a locked older version can fetch the update that understands the data', async ({ start }) => {
   const site = await copySite();
   try {
-    const page = await start(JSON.stringify({ version: 7, expenses: [] }), '', { base: site.base }); await installed(page);
+    const page = await start(JSON.stringify({ version: 8, expenses: [] }), '', { base: site.base }); await installed(page);
     await page.press('Check for an update'); await page.wait(() => /newest version available/.test(document.body.innerText));
-    await site.change('js/storage/schema.js', 'VERSION = 6', 'VERSION = 7'); await site.release();
+    await site.change('js/storage/schema.js', 'VERSION = 7', 'VERSION = 8'); await site.release();
     await page.press('Check for an update'); await page.wait(() => document.querySelector('#main').dataset.tab === 'today');
   } finally { await site.end(); }
 });

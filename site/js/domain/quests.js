@@ -15,6 +15,18 @@ export function daysOn(quest, day) {
   return days;
 }
 export const isDue = (quest, day) => daysOn(quest, day).includes(weekday(day));
+/** Breaks and easy days live in the state, so these three need it. See rest.js. */
+export const isPaused = (state, day) => (state.pauses ?? []).some((p) => p.from <= day && (p.to === null || p.to >= day));
+/** Whether a quest is waiting to be done that day. On a break nothing is, but whatever gets done anyway still counts. */
+export const isOpen = (state, quest, day) => isDue(quest, day) && !isPaused(state, day);
+export const tracksAmount = (quest) => isTimed(quest) || quest.type === 'count';
+/** Food and water goals stay whole on a low day, because that is when they matter most. */
+const WHOLE = ['water', 'protein'];
+/** The goal for one day. An easy day asks for about a quarter of the minutes, or half of a count. */
+export function targetOn(state, quest, day) {
+  if (state.easy?.[day] !== true || WHOLE.includes(quest.id)) return quest.target;
+  return isTimed(quest) ? Math.min(quest.target, Math.max(2, Math.ceil(quest.target / 4))) : quest.type === 'count' ? Math.ceil(quest.target / 2) : quest.target;
+}
 export const createdDay = (quest) => quest.schedule[0].from;
 export const reschedule = (quest, days, today) => ({
   ...quest, schedule: [...quest.schedule.filter((e) => e.from < today), { from: today, days }],
@@ -46,12 +58,12 @@ export function stampTimes(before, after, today, minutes) {
 /** Adds timed minutes. The quest counts as done once its own target is reached. */
 export function addMinutes(state, quest, day, minutes) {
   const total = (completion(state, quest.id, day)?.minutes ?? 0) + minutes;
-  return total > 0 ? setCompletion(state, quest.id, day, { minutes: total, done: total >= quest.target }) : state;
+  return total > 0 ? setCompletion(state, quest.id, day, { minutes: total, done: total >= targetOn(state, quest, day) }) : state;
 }
 
 export function addCount(state, quest, day, by) {
   const count = Math.max(0, (completion(state, quest.id, day)?.count ?? 0) + by);
-  return setCompletion(state, quest.id, day, count ? { count, done: count >= quest.target } : null);
+  return setCompletion(state, quest.id, day, count ? { count, done: count >= targetOn(state, quest, day) } : null);
 }
 
 const SURPRISES = [

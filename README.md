@@ -25,7 +25,7 @@ The interesting parts of the code:
 
 ## What it does
 
-- **Quests:** habits, timers, counters, XP, levels, streaks and a weekly boss
+- **Quests:** habits, timers, counters, XP, levels, streaks and a weekly boss. Breaks and easy days for when life gets in the way
 - **Timers:** running, study, reading and more, workouts with rest timers, and meditation. They survive reloads
 - **Training:** a few questions lead to a plan for the gym, home or both. Every day can be edited, and exercises that load a painful area are left out
 - **Money:** expenses, monthly bills, budget, receipt pictures, a month forecast and unusual-spending alerts

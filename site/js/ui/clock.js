@@ -1,4 +1,4 @@
-import { completion } from '../domain/quests.js';
+import { completion, targetOn } from '../domain/quests.js';
 import { dayKey } from '../domain/dates.js';
 import { timeLeft } from '../domain/timer.js';
 import { view } from '../domain/session.js';
@@ -17,7 +17,7 @@ function body(state) {
   const { quest: q, left, over, paused, share } = now(state), had = completion(state, q.id, dayKey(new Date()))?.minutes ?? 0;
   return `<header class="row"><h2 id="clock-title" tabindex="-1">${esc(q.name)}</h2>${over ? '' : button('Hide', 'timerHide', { key: 'clock-hide' })}</header><div class="guide">
     <div class="ring"><svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="${R}"/><circle class="done" cx="60" cy="60" r="${R}" stroke-dasharray="${ROUND}" stroke-dashoffset="${ROUND * (1 - share)}" data-ring/></svg><p class="clock num" role="timer" aria-label="Time left" data-quest-clock>${countdown(left)}</p></div>
-    <p class="step">${over ? "Time's up. Did you do it?" : paused ? 'Paused' : LINE[q.type] ?? ''}</p>${had && !over ? `<p class="small muted">${had} of ${q.target} minutes already counted today.</p>` : ''}</div>
+    <p class="step">${over ? "Time's up. Did you do it?" : paused ? 'Paused' : LINE[q.type] ?? ''}</p>${had && !over ? `<p class="small muted">${had} of ${targetOn(state, q, dayKey(new Date()))} minutes already counted today.</p>` : ''}</div>
     <div class="tools">${over ? button('Count it', 'timerStop', { cls: 'accent', key: 'clock-go' }) + button("Don't count", 'timerDrop', { key: 'clock-drop' })
     : button(paused ? 'Resume' : 'Pause', paused ? 'timerStart' : 'timerPause', { data: { id: q.id }, cls: 'accent', key: 'clock-go' }) + button('Finish', 'timerStop', { key: 'clock-stop' }) + button('Cancel', 'timerDrop', { key: 'clock-drop' })}</div>
     <p class="small hint-line">${over ? 'Only your answer counts it.' : 'Finish counts whole minutes. Cancel counts nothing. Hide keeps it running.'}</p>`;

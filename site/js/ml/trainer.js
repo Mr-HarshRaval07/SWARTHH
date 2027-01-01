@@ -7,8 +7,8 @@ export const MODEL_VERSION = 1;
 const NEW_RECORDS = 15, OLDEST = 7;
 
 /** Only what training needs. Weight, height, age, injuries, moods and notes never reach a model. */
-export const trainingData = ({ quests, completions, seen, expenses, workoutLogs }) => ({
-  quests: quests.map(({ id, archived, schedule }) => ({ id, archived, schedule })), completions, seen,
+export const trainingData = ({ quests, completions, pauses = [], seen, expenses, workoutLogs }) => ({
+  quests: quests.map(({ id, archived, schedule }) => ({ id, archived, schedule })), completions, pauses: pauses.map(({ from, to }) => ({ from, to })), seen,
   expenses: expenses.map(({ amount, day, createdDay, billId }) => ({ amount, day, createdDay, billId })), workoutLogs: workoutLogs.map(({ day }) => ({ day })),
 });
 export const recordCount = (state) => state.expenses.length + Object.values(state.completions).reduce((t, days) => t + Object.keys(days).length, 0);

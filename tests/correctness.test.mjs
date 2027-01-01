@@ -81,7 +81,7 @@ test('a version 2 store upgrades, keeps a copy of the original and keeps its tot
   delete old.bills;
   const raw = JSON.stringify(old), disk = memory(raw), store = createStore({ adapter: new LocalStorageAdapter(disk), today: () => TODAY });
   assert.equal(await store.open(), null);
-  assert.equal(store.state.version, 6); assert.equal(store.state.bills[0].name, 'Rent'); assert.equal(store.state.expenses[0].billId, store.state.bills[0].id); assert.deepEqual(store.state.ledger, old.ledger);
+  assert.equal(store.state.version, 7); assert.equal(store.state.bills[0].name, 'Rent'); assert.equal(store.state.expenses[0].billId, store.state.bills[0].id); assert.deepEqual(store.state.ledger, old.ledger);
   assert.equal(store.copyText(store.copies()[0].id), raw);
   const full = Object.assign(memory(raw), { room: 5 }), blocked = createStore({ adapter: new LocalStorageAdapter(full), today: () => TODAY });
   assert.equal((await blocked.open()).reason, 'space'); assert.equal(full.m.get('kept'), raw);

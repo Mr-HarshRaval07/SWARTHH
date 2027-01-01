@@ -4,8 +4,8 @@ Everything here is in the app now. Limits are listed where they matter.
 
 | Part | What it does |
 |---|---|
-| **Today** | The next best step, open quests, to-dos, "Make my day better", wins, boss, money for today and shortcuts |
-| **Quests** | Habits, timed reading and meditation, counters, workouts. XP, levels, ranks, streaks with one shield a week, a weekly boss |
+| **Today** | The next best step, open quests, easy days, to-dos, "Clear my mind" in the evening, "Make my day better", wins, boss, money for today and shortcuts |
+| **Quests** | Habits, timed reading and meditation, counters, workouts. XP, levels, ranks, streaks with one shield a week (they can be hidden), breaks for illness, exams or travel, a weekly boss |
 | **To do today** | One-off tasks. No XP, no streak, no penalty. Unfinished ones can be moved to today or removed |
 | **Reminders** | A message while the app is open, an optional notification, or a calendar file for when it is closed |
 | **Train** | A plan from goal, experience, time, place, equipment and painful areas. Gym, home or both. Every day can be edited. Workout clock, rest timer that can be skipped or extended, timed holds |

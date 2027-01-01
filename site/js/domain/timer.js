@@ -1,14 +1,14 @@
 import { dayKey, weekStart } from './dates.js';
 import { elapsed, pause, resume } from './clock.js';
-import { addMinutes, completion } from './quests.js';
+import { addMinutes, completion, targetOn } from './quests.js';
 import { earnedOn, payTo } from './xpEngine.js';
 import { updateBoss } from './bossEngine.js';
 
 const MINUTE = 60_000;
 /** Length of this session: what is left of today's target, or a full extra round once it is met. */
 export function sessionMs(state, quest, day) {
-  const done = completion(state, quest.id, day)?.minutes ?? 0;
-  return (done < quest.target ? quest.target - done : quest.target) * MINUTE;
+  const done = completion(state, quest.id, day)?.minutes ?? 0, target = targetOn(state, quest, day);
+  return (done < target ? target - done : target) * MINUTE;
 }
 export function startTimer(state, questId, now) {
   if (state.timer?.questId === questId) return { ...state, timer: resume(state.timer, now) };

@@ -1,4 +1,5 @@
 import { RECOVERY_TEXT, recovery } from '../domain/healthEngine.js';
+import { isPaused } from '../domain/quests.js';
 import { PERSON } from '../storage/schema.js';
 import { ICON, badge, button, dateText, esc, longDay, plural } from './common.js';
 
@@ -36,7 +37,7 @@ export function insightCards({ state, forecast: f, outlooks, cash, today }) {
   const week = Array.from({ length: 7 }, (_, i) => i).map((i) => { const d = new Date(`${today}T12:00`); d.setDate(d.getDate() - 6 + i); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; });
   const done = week.map((d) => state.quests.filter((q) => state.completions[q.id]?.[d]?.done).length), most = Math.max(1, ...done);
   return `<section class="card stack half"><div class="row"><h2>${ICON.chart} Budget forecast</h2><a class="link" href="#money">Details</a></div>${f.status === 'insufficient' ? `<p class="muted">Starts after ${plural(f.need, 'day')} of expenses. You have ${f.have}.</p>` : `<p class="total num">${cash(f.value)}</p>${f.over === null ? '<p class="muted small">Set a budget to compare it.</p>' : `<p class="${f.over > 0 ? 'over' : 'good'}">${f.over > 0 ? `≈ ${cash(f.over)} over budget` : `≈ ${cash(-f.over)} under budget`}</p>`}<p>${badge(f.status)}</p>`}</section>
-  <section class="card stack half"><h2>${ICON.tick} Habit insight</h2>${chance === null ? '<p class="muted">Shows your chances for open habits after three recorded days.</p>' : `<div class="row"><div><p class="total num">${Math.round(chance * 100)}%</p><p class="muted small">Average chance for the ${plural(due.length, 'habit')} still open today</p></div></div>`}
+  <section class="card stack half"><h2>${ICON.tick} Habit insight</h2>${chance === null ? `<p class="muted">${isPaused(state, today) ? 'Your quests are resting, so there is nothing to estimate.' : 'Shows your chances for open habits after three recorded days.'}</p>` : `<div class="row"><div><p class="total num">${Math.round(chance * 100)}%</p><p class="muted small">Average chance for the ${plural(due.length, 'habit')} still open today</p></div></div>`}
     <div class="bars" role="img" aria-label="Quests done in the last 7 days: ${done.join(', ')}">${done.map((n) => `<i style="height:${Math.max(6, (n / most) * 100)}%"></i>`).join('')}</div>${chance === null ? '' : `<p>${badge(model ? 'model' : 'average')}</p>`}</section>`;
 }
 

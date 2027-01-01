@@ -42,6 +42,8 @@ const STEPS = {
   4(old) { return { ...old, version: 5 }; },
   // Adds the to-do list. Nothing old changes.
   5(old) { return { ...old, version: 6 }; },
+  // Adds breaks, easy days and the choice to hide streaks. Nothing old changes.
+  6(old) { return { ...old, version: 7 }; },
 };
 
 /** reason: 'newer' for data from a later version, 'space' when a safety copy doesn't fit, otherwise 'unreadable'. */

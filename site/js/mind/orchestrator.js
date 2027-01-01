@@ -1,6 +1,6 @@
 import { addDays } from '../domain/dates.js';
 import { sessionMinutes } from '../domain/session.js';
-import { completion, isTimed } from '../domain/quests.js';
+import { completion, isPaused, isTimed } from '../domain/quests.js';
 import { habitOutlook, observedDays } from '../ml/habitModel.js';
 import { bodyAdvice } from './body.js';
 import { goalAdvice } from './goalAdvice.js';
@@ -25,11 +25,12 @@ export function minutesUsed(state, today) {
 /**
  * Asks each engine for suggestions, then decides. It only reads: nothing here changes a record.
  * Order of authority: health rules (inside the body engine), what the user said, then scores.
+ * During a break only money is mentioned, because bills don't wait.
  * Returns at most three, and fits them into the time the user said they have.
  */
 export function recommend(ctx) {
   const { state, today, nowMinutes } = ctx, { answers, times } = state.mind;
-  const all = [habitAdvice, bodyAdvice, moneyAdvice, goalAdvice, lifeAdvice].flatMap((engine) => engine({ ...ctx, times }));
+  const all = [habitAdvice, bodyAdvice, moneyAdvice, goalAdvice, lifeAdvice].flatMap((engine) => engine({ ...ctx, times })).filter((r) => r.kind === 'money' || !isPaused(state, today));
   const hidden = (id) => answers.some((a) => a.id === id && (a.answer === 'later' ? a.day === today : a.day > addDays(today, -WRONG_FOR)));
   const putOff = (id) => answers.filter((a) => a.id === id && a.answer === 'later' && a.day > addDays(today, -7)).length;
   const ranked = all.filter((r) => !hidden(r.id)).map((r) => {

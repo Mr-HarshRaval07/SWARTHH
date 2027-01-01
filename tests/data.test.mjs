@@ -71,7 +71,7 @@ test('demo data passes validation unchanged and repeats exactly', () => {
 });
 test('the first draft\'s data is upgraded without free XP', async () => {
   const { store } = await open(JSON.stringify({ habits: [{ id: 'h', name: 'Read', days: ALL, done: ['2026-12-29'] }], expenses: [{ id: 'e', amount: 500, category: 'Food', note: '', day: '2026-12-29' }], budget: 9000, currency: '$' }));
-  assert.equal(store.state.version, 6); assert.equal(store.state.settings.currency, 'USD'); assert.equal(store.state.quests[0].schedule[0].from, '2026-12-29'); assert.equal(store.state.expenses.length, 1);
+  assert.equal(store.state.version, 7); assert.equal(store.state.settings.currency, 'USD'); assert.equal(store.state.quests[0].schedule[0].from, '2026-12-29'); assert.equal(store.state.expenses.length, 1);
 });
 test('unreadable data stays where it is until the user chooses, and newer data is never overwritten', async () => {
   const broken = await open('{oops');

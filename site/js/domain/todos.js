@@ -1,3 +1,5 @@
+import { addDays } from './dates.js';
+
 /**
  * One-time tasks for a day, kept apart from quests on purpose: no streaks, no XP, no boss damage and no penalties.
  * A to-do is { id, text, day, done }, where `done` is the day it was ticked, or null.
@@ -15,3 +17,10 @@ export function todosFor(state, today) {
   return { now: open.filter((t) => t.day === today), left: open.filter((t) => t.day < today).sort(by), later: open.filter((t) => t.day > today).sort(by),
     done: state.todos.filter((t) => t.done === today), before: state.todos.filter((t) => t.done && t.done !== today).sort((a, b) => by(b, a)) };
 }
+/** From eight in the evening until four at night, "tomorrow" is what comes after sleep. */
+const LATE = { from: 1200, until: 240 };
+export const isLate = (minutes) => minutes >= LATE.from || minutes < LATE.until;
+/** The day after the next sleep. Past midnight that is still the same date. */
+export const afterSleep = (today, minutes) => (minutes < LATE.until ? today : addDays(today, 1));
+/** One line is one thing. Marks such as "-" or "1." in front are left out. */
+export const linesOf = (text) => text.split('\n').map((x) => x.replace(/^\s*(?:[-*•]|\d{1,2}[.)])\s+/, '').trim()).filter(Boolean);

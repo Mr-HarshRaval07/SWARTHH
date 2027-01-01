@@ -1,5 +1,5 @@
 import { addDays, weekDays, weekStart } from './dates.js';
-import { isDue } from './quests.js';
+import { isOpen, targetOn } from './quests.js';
 import { XP, payTo } from './xpEngine.js';
 
 export const BOSS_SHARE = 0.7;
@@ -8,8 +8,8 @@ const NAMES = ['The Snooze King', 'Doomscroll', 'Captain Tomorrow', 'The Impulse
 
 /** XP the scheduled quests are worth on a day, after daily caps. Budget and surprise XP are extra, so they are left out. */
 export function plannedXp(state, day) {
-  const due = state.quests.filter((q) => isDue(q, day));
-  const minutes = (type) => due.filter((q) => q.type === type).reduce((t, q) => t + q.target, 0);
+  const due = state.quests.filter((q) => isOpen(state, q, day));
+  const minutes = (type) => due.filter((q) => q.type === type).reduce((t, q) => t + targetOn(state, q, day), 0);
   return (due.some((q) => q.type === 'workout') ? XP.workout : 0)
     + Math.min(XP.readingCap, minutes('reading') * XP.readingPerMinute)
     + Math.min(XP.meditationCap, minutes('meditation') * XP.meditationPerMinute)

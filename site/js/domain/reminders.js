@@ -1,4 +1,4 @@
-import { isDone, isDue } from './quests.js';
+import { isDone, isOpen } from './quests.js';
 
 export const OVERDUE_AFTER = 60;
 const minutes = (time) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3));
@@ -11,6 +11,6 @@ export function reminderStatus(state, quest, day, nowMinutes) {
 }
 /** Quests needing attention now, longest waiting first. */
 export function waiting(state, day, nowMinutes) {
-  return state.quests.filter((q) => isDue(q, day)).map((quest) => ({ quest, status: reminderStatus(state, quest, day, nowMinutes) }))
+  return state.quests.filter((q) => isOpen(state, q, day)).map((quest) => ({ quest, status: reminderStatus(state, quest, day, nowMinutes) }))
     .filter((r) => r.status === 'due' || r.status === 'overdue').sort((a, b) => (a.quest.reminder < b.quest.reminder ? -1 : 1));
 }

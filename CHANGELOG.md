@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.3.0, not released yet
+
+**New**
+- Breaks for illness, exams or travel: quests rest and streaks stay safe. A break can be planned, left open, or started up to 14 days ago. No reason is asked
+- Easy day: "I'm low today" makes the day's goals smaller, and they still count. Water and protein goals stay whole
+- "Clear my mind" in the evening and on RESET: each line becomes a to-do for after you sleep, followed by slow breathing or rain
+- Streaks can be hidden in Profile
+
+**Better**
+- Kinder words: "Still open" instead of "Overdue", and "Ready to start again. Your best is 17." instead of "0 in a row"
+- "Make my day better" can offer a smaller day when you are tired
+- Three more answers in Good to know
+
+**Data**
+- Format 7 adds breaks, easy days and one setting. Older data is upgraded on opening, with a safety copy first
+
 ## 1.2.0, 1 January 2027
 
 **New**

@@ -9,7 +9,7 @@ import { createModels } from './ml/service.js';
 import { answer, outlooksFor, recommend } from './mind/orchestrator.js';
 import { weeklyReview } from './mind/review.js';
 import { find as resetItem } from './reset/content.js';
-import { addCount, isDone, knowsDays, restore, setCompletion, stampTimes } from './domain/quests.js';
+import { addCount, isDone, isOpen, knowsDays, restore, setCompletion, stampTimes, targetOn } from './domain/quests.js';
 import { waiting } from './domain/reminders.js';
 import { backupStatus } from './domain/backup.js';
 import { streaks } from './domain/streakEngine.js';
@@ -53,6 +53,10 @@ import { questsScreen } from './ui/quests.js';
 import { NUTRITION, billSheet, budgetSheet, confirmSheet, openSheet, expenseSheet, goalSheet, messageSheet, nutritionSheet, personSheet, profileSheet, questSheet, reflectSheet, timeSheet } from './ui/sheets.js';
 import { todayScreen } from './ui/today.js';
 import { todoActions } from './ui/todo.js';
+import { restActions } from './ui/rest.js';
+import { clearMind } from './ui/evening.js';
+import { isEasy } from './domain/rest.js';
+import { MOST_TODOS, addTodo, afterSleep } from './domain/todos.js';
 import { learnScreen } from './ui/learn.js';
 import { trainScreen } from './ui/train.js';
 
@@ -83,12 +87,12 @@ function minutesNow() { return new Date().getHours() * 60 + new Date().getMinute
 const tab = () => { const id = location.hash.slice(1).split('/')[0]; return Object.hasOwn(SCREENS, id) ? id : 'today'; };
 
 // Streaks and models depend on few fields, so ticking a habit doesn't retrain the expense models.
-const getStreaks = memo((quests, completions, day) => streaks({ quests, completions }, day));
+const getStreaks = memo((quests, completions, pauses, day) => streaks({ quests, completions, pauses }, day));
 /** Trained parameters live beside the data under their own key, and training happens in the background. */
 const models = createModels({ storage, key: `${KEY}-models`, onChange: () => { if (started && !store.locked && ['today', 'money', 'models'].includes(tab())) render(); } });
-const getOutlooks = memo((quests, completions, seen, model, day, part) => outlooksFor(store.state, model, day, part));
-const getReview = memo((quests, completions, expenses, workoutLogs, mind, day) => weeklyReview(store.state, day));
-const getMilestones = memo((quests, completions, logs, goals, seen, budgetDays, day) => milestones(store.state, getStreaks(quests, completions, day)));
+const getOutlooks = memo((quests, completions, pauses, seen, model, day, part) => outlooksFor(store.state, model, day, part));
+const getReview = memo((quests, completions, pauses, expenses, workoutLogs, mind, day) => weeklyReview(store.state, day));
+const getMilestones = memo((quests, completions, pauses, logs, goals, seen, budgetDays, day) => milestones(store.state, getStreaks(quests, completions, pauses, day)));
 const getModel = memo(categoryModel), getUnusual = memo(unusualExpenses);
 const getForecast = memo((expenses, bills, budget, model, day) => forecastMonth({ expenses, bills, settings: { budget } }, day, model));
 
@@ -97,13 +101,13 @@ function context() {
   return {
     state, today: day, now: Date.now(), nowMinutes: minutesNow(), month,
     cash: (n) => esc(money(n, state.settings.currency, navigator.language)),
-    get streaks() { return getStreaks(state.quests, state.completions, day); },
+    get streaks() { return getStreaks(state.quests, state.completions, state.pauses, day); },
     models, trainAt, reason: life.reason,
-    get milestones() { return getMilestones(state.quests, state.completions, state.workoutLogs, state.goals, state.seen, state.budgetDays, day); },
+    get milestones() { return getMilestones(state.quests, state.completions, state.pauses, state.workoutLogs, state.goals, state.seen, state.budgetDays, day); },
     // The outlook only changes with the part of the day, not with every minute.
-    get outlooks() { const now = minutesNow(); return getOutlooks(state.quests, state.completions, state.seen, models.current?.habit, day, now < 720 ? 0 : now < 1020 ? 720 : 1020); },
+    get outlooks() { const now = minutesNow(); return getOutlooks(state.quests, state.completions, state.pauses, state.seen, models.current?.habit, day, now < 720 ? 0 : now < 1020 ? 720 : 1020); },
     get forecast() { return getForecast(state.expenses, state.bills, state.settings.budget, models.current?.budget, day); },
-    get review() { return getReview(state.quests, state.completions, state.expenses, state.workoutLogs, state.mind, day); },
+    get review() { return getReview(state.quests, state.completions, state.pauses, state.expenses, state.workoutLogs, state.mind, day); },
     get mind() { return recommend({ state, today: day, nowMinutes: minutesNow(), streaks: this.streaks, outlooks: this.outlooks, forecast: this.forecast, lesson: lessonToday(state, day), cash: (n) => money(n, state.settings.currency, navigator.language) }); },
     get unusual() { return getUnusual(state.expenses); },
     get storageSize() { return `${Math.ceil((store.original()?.length ?? 0) / 1024)} KB`; },
@@ -245,7 +249,7 @@ const ALL = [1, 2, 3, 4, 5, 6, 7];
 const actions = {
   tick({ id, day }) {
     const q = quest(id), done = isDone(store.state, id, day), on = day === today() ? '' : `, ${dayText(day, today()).toLowerCase() === 'yesterday' ? 'yesterday' : dayText(day, today())}`;
-    sure(!done, q.name, () => ticked((s) => setCompletion(s, id, day, done ? null : { done: true, ...(q.type === 'reading' || q.type === 'meditation' ? { minutes: q.target } : q.type === 'count' ? { count: q.target } : {}) }), `${done ? 'Not done' : 'Done'}: ${q.name}${on}`));
+    sure(!done, q.name, () => ticked((s) => setCompletion(s, id, day, done ? null : { done: true, ...(q.type === 'reading' || q.type === 'meditation' ? { minutes: targetOn(s, q, day) } : q.type === 'count' ? { count: targetOn(s, q, day) } : {}) }), `${done ? 'Not done' : 'Done'}: ${q.name}${on}`));
   },
   /** Counting up needs no message each time, because "−" is right next to it. Reaching the goal does. */
   count({ id, by }) { const q = quest(id), day = today(), change = (s) => addCount(s, q, day, Number(by)), was = isDone(store.state, id, day); if (!was && isDone(change(store.state), id, day)) ticked(change, `Done: ${q.name}`); else store.update(change); },
@@ -266,7 +270,13 @@ const actions = {
   retrain() { models.refresh(store.state, today(), true); render(); },
   resetMood({ id }) { choose({ mood: id }); render(); }, resetSupport({ id }) { if (id === 'out' || id === 'figure') { choose({ support: id }); actions.resetWrite({ id }); } else choose({ support: id }); render(); },
   resetOpen({ id }, then = comeBack) { if (resetItem(id).kind === 'game') play(id, then, { left: () => playLeft(store.state, today()), add: (ms) => { const day = today(); store.update((s) => addPlay(s, day, ms)); } }); else guide(id, then); },
-  better() { better({ memory: goodMemory(store.state, today()) ?? lifeOf(store.state, 'memory').at(-1), playing: () => playLeft(store.state, today()) > 0, open: (id, then) => actions.resetOpen({ id }, then), rain: (on) => { if (on) restRain(); else ambient.stop(); }, leave: say }); }, resetAway({ id }) { say(`${resetItem(id).name}. SWARTHH will be here when you return.`); },
+  better() { better({ memory: goodMemory(store.state, today()) ?? lifeOf(store.state, 'memory').at(-1), playing: () => playLeft(store.state, today()) > 0, open: (id, then) => actions.resetOpen({ id }, then), rain: (on) => { if (on) restRain(); else ambient.stop(); }, leave: say, canEase: !isEasy(store.state, today()) && !store.state.timer && store.state.quests.some((q) => isOpen(store.state, q, today()) && !isDone(store.state, q.id, today())), ease: () => actions.easyDay() }); },
+  clearMind() {
+    const minutes = minutesNow(), day = afterSleep(today(), minutes);
+    clearMind({ when: day === today() ? 'after you sleep' : 'tomorrow', room: () => MOST_TODOS - store.state.todos.length, open: (id, then) => actions.resetOpen({ id }, then), rain: restRain, leave: say,
+      save: (lines) => undoable((s) => lines.reduce((next, text) => addTodo(next, { id: newId(), text, day }), s), lines.length === 1 ? 'Written down' : `${lines.length} things written down`) });
+  },
+  resetAway({ id }) { say(`${resetItem(id).name}. SWARTHH will be here when you return.`); },
   resetWrite({ id }) { write(id, { then: comeBack, save: (n) => { const day = today(); store.update((s) => ({ ...s, reset: { ...s.reset, notes: [...s.reset.notes, { ...n, day }] } })); say('Kept on this device.'); } }); },
   resetMessage: () => messageSheet(sheetContext()),
   keep({ id }) { store.update((s) => ({ ...s, reset: { ...s.reset, kit: s.reset.kit.includes(id) ? s.reset.kit.filter((x) => x !== id) : [...s.reset.kit, id] } })); },
@@ -345,11 +355,11 @@ const kit = { store, say, undoable, render, sheetContext, chime, notify, today, 
 const life = lifeActions(kit);
 /** One sound player for the whole site. A redraw keeps its buttons right. */
 const ambient = createAmbient({ volume: 50, onChange: () => { if (started && !typing()) render(); } });
-const timer = timerActions(kit), workout = workoutActions(kit), calm = meditateActions({ ...kit, timer, ambient }), code = codeActions(kit), todo = todoActions(kit);
+const timer = timerActions(kit), workout = workoutActions(kit), calm = meditateActions({ ...kit, timer, ambient }), code = codeActions(kit), todo = todoActions(kit), gentle = restActions(kit);
 /** Rain for "Make my day better". It ends with the page it belongs to, unless another sound was already playing. */
 function restRain() { if (ambient.playing) return; ambient.play('rain'); $('#stage').addEventListener('close', () => { if (!$('#stage').open) ambient.stop(); }, { once: true }); }
 useSound(ambient, () => store.state.settings.sound, { get: () => store.state.settings.gameSound, set: (on) => { store.update((s) => ({ ...s, settings: { ...s.settings, gameSound: on } })); }, volume: () => store.state.settings.volume });
-Object.assign(actions, life.actions, timer.actions, workout.actions, calm.actions, code.actions, todo.actions);
+Object.assign(actions, life.actions, timer.actions, workout.actions, calm.actions, code.actions, todo.actions, gentle);
 let touched = null;
 main.addEventListener('click', (e) => { const target = e.target.closest('[data-do]'); if (!target) return; const box = target.getBoundingClientRect(); opener = keyOf(target); touched = { x: box.left + Math.min(box.width / 2, 120), y: box.top, key: target.dataset.k, at: Date.now() }; actions[target.dataset.do]({ ...target.dataset }); });
 $('#clock').addEventListener('click', (e) => { const target = e.target.closest('[data-do]'); if (target) actions[target.dataset.do]({ ...target.dataset }); });
@@ -402,12 +412,12 @@ function beat() {
 }
 
 /** What progress looked like at the last redraw, to spot what was just earned. */
-const standing = () => { const { state } = store; return { ...progress(state), boss: bossView(state, today()), earned: getMilestones(state.quests, state.completions, state.workoutLogs, state.goals, state.seen, state.budgetDays, today()).filter((m) => m.earned) }; };
+const standing = () => { const { state } = store; return { ...progress(state), boss: bossView(state, today()), earned: getMilestones(state.quests, state.completions, state.pauses, state.workoutLogs, state.goals, state.seen, state.budgetDays, today()).filter((m) => m.earned) }; };
 let last = null;
 function react(now) {
   const recent = touched && Date.now() - touched.at < 600 ? touched : null;
   if (recent?.key) { const el = [...main.querySelectorAll('[data-k]')].find((x) => x.dataset.k === recent.key); if (el?.getAttribute('aria-pressed') === 'true') pop($('.tick', el)); }
-  const fresh = now.earned.filter((m) => !last.earned.some((x) => x.id === m.id))[0];
+  const fresh = now.earned.filter((m) => !last.earned.some((x) => x.id === m.id) && !(store.state.settings.hideStreaks && m.id.startsWith('run-')))[0];
   if (fresh) { milestone = `Milestone reached: ${fresh.name}`; say(milestone); }
   if (now.xp <= last.xp) return;
   floatXp(now.xp - last.xp, recent ?? { x: innerWidth / 2, y: innerHeight / 2 });

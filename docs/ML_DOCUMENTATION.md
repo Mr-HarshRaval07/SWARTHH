@@ -2,7 +2,7 @@
 
 Both are written from scratch in `site/js/ml/` and train in a background worker on the device. Nothing is sent anywhere.
 
-**Never used for learning:** weight, height, BMI, age, injuries, moods, names, and anything the user wrote. `trainingData()` removes them, and a test checks it.
+**Never used for learning:** weight, height, BMI, age, injuries, moods, names, and anything the user wrote. `trainingData()` removes them, and a test checks it. Days on a break are left out of learning unless the quest was done anyway. The worker gets only the dates of a break, because SWARTHH never asks for a reason.
 
 ## Model 1: will this habit get done? (logistic regression)
 

@@ -1,4 +1,4 @@
-import { completion, isDone, isDue, isTimed, surpriseFor } from '../domain/quests.js';
+import { completion, isDone, isDue, isOpen, isPaused, isTimed, surpriseFor, targetOn } from '../domain/quests.js';
 import { DAILY_MAX, XP, habitRewards, progress, xpOn } from '../domain/xpEngine.js';
 import { bossView, damageLog } from '../domain/bossEngine.js';
 import { budgetToday, burnRate, daysToCheck } from '../domain/budgetEngine.js';
@@ -8,6 +8,10 @@ import { WEEKDAYS, weekday } from '../domain/dates.js';
 import { ICON, TINT, badge, button, countdown, dateText, esc } from './common.js';
 import { insightCards, mindCard, mindMore } from './mind.js';
 import { todoCard } from './todo.js';
+import { breakCard, gentleRow } from './rest.js';
+import { eveningCard } from './evening.js';
+import { afterSleep, isLate } from '../domain/todos.js';
+import { isEasy } from '../domain/rest.js';
 import { cheer, goodMemory, winsToday } from '../domain/encourage.js';
 
 const SOURCE = { workout: 'Workout', reading: 'Reading', meditation: 'Meditation', habit: 'Habits', surprise: 'Surprise quest', budget: 'Budget kept' };
@@ -34,16 +38,16 @@ function bossCard(state, today) {
 }
 export function questControl(state, q, today, now) {
   const done = isDone(state, q.id, today), c = completion(state, q.id, today), data = { id: q.id };
-  if (q.type === 'workout') return done ? '' : `<a class="btn" href="#train">${state.workout ? 'Continue' : 'Open'}</a>`;
-  if (q.type === 'count') return `<span class="counter">${button('−', 'count', { data: { ...data, by: -1 }, key: `c-${q.id}`, attrs: `aria-label="One less, ${esc(q.name)}" ${c?.count ? '' : 'disabled'}` })}<span class="num">${c?.count ?? 0}/${q.target}</span>${button('+', 'count', { data: { ...data, by: 1 }, key: `c+${q.id}`, attrs: `aria-label="One more, ${esc(q.name)}"` })}</span>`;
+  if (q.type === 'workout') return done ? '' : `<span class="counter"><a class="btn" href="#train">${state.workout ? 'Continue' : 'Open'}</a>${isEasy(state, today) ? button('I moved a little', 'easyMove', { data, key: `m${q.id}` }) : ''}</span>`;
+  if (q.type === 'count') return `<span class="counter">${button('−', 'count', { data: { ...data, by: -1 }, key: `c-${q.id}`, attrs: `aria-label="One less, ${esc(q.name)}" ${c?.count ? '' : 'disabled'}` })}<span class="num">${c?.count ?? 0}/${targetOn(state, q, today)}</span>${button('+', 'count', { data: { ...data, by: 1 }, key: `c+${q.id}`, attrs: `aria-label="One more, ${esc(q.name)}"` })}</span>`;
   if (state.timer?.questId === q.id && timeLeft(state, now) <= 0) return `<span class="counter"><span class="small">Time's up</span>${button('Count it', 'timerStop', { cls: 'accent', key: `s${q.id}`, attrs: `aria-label="Count it, ${esc(q.name)}"` })}${button("Don't count", 'timerDrop', { key: `d${q.id}` })}</span>`;
   if (state.timer?.questId === q.id) { const paused = state.timer.startedAt === null; return `<span class="counter"><b class="num" data-quest-clock>${countdown(timeLeft(state, now))}</b>${button(paused ? 'Resume' : 'Pause', paused ? 'timerStart' : 'timerPause', { data, key: `p${q.id}` })}${button('Finish', 'timerStop', { key: `s${q.id}`, attrs: `aria-label="Finish and save whole minutes, ${esc(q.name)}"` })}${button('Cancel', 'timerDrop', { key: `d${q.id}`, cls: 'link small' })}</span>`; }
   return isTimed(q) ? button(done ? 'More' : c?.minutes ? 'Continue' : 'Start', 'timerStart', { data, key: `p${q.id}`, attrs: `aria-label="Start timer, ${esc(q.name)}"` }) : '';
 }
 function questRow(state, q, today, now, nowMinutes, risky) {
   const done = isDone(state, q.id, today), status = reminderStatus(state, q, today, nowMinutes), c = completion(state, q.id, today);
-  const notes = [q.type === 'count' && esc(q.unit), isTimed(q) && `${c?.minutes ?? 0} of ${q.target} min`,
-    { due: `<span class="due">Due since ${q.reminder}</span>`, overdue: `<span class="over">Overdue since ${q.reminder}</span>`, later: `At ${q.reminder}` }[status], risky && '<span class="due">Easy to miss today</span>'].filter(Boolean).join(' · ');
+  const notes = [q.type === 'count' && esc(q.unit), isTimed(q) && `${c?.minutes ?? 0} of ${targetOn(state, q, today)} min`, isEasy(state, today) && !done && (q.type === 'habit' ? 'A small version counts' : q.type === 'workout' && 'A short walk or stretch counts'),
+    { due: `<span class="due">It's time, planned for ${q.reminder}</span>`, overdue: `Still open, planned for ${q.reminder}`, later: `At ${q.reminder}` }[status], risky && '<span class="due">Tricky on days like this</span>'].filter(Boolean).join(' · ');
   const label = `<span class="grow"><span class="name">${esc(q.name)}</span>${notes ? `<br><span class="muted small num">${notes}</span>` : ''}</span>`, tick = `<span class="tick">${ICON.tick}</span>`;
   return q.type === 'habit' ? `<li style="--c:var(--${TINT[q.type]})"><button class="item" data-do="tick" data-id="${esc(q.id)}" data-day="${today}" data-k="t${esc(q.id)}" aria-pressed="${done}">${tick}${label}</button></li>`
     : `<li style="--c:var(--${TINT[q.type]})" data-q="${esc(q.id)}" class="item ${done ? 'done' : ''}">${tick}${label}${questControl(state, q, today, now)}</li>`;
@@ -52,7 +56,7 @@ function questRow(state, q, today, now, nowMinutes, risky) {
 /** Says out loud that only the first few habits a day earn XP. */
 function rewardNote(state, today) {
   const { earned, left, done } = habitRewards(state, today);
-  return `<p class="muted small" id="rewards">Habit rewards today: <strong class="num">${earned} of ${XP.habitsPerDay}</strong> earned, ${left ? `${left} left` : 'none left'}, ${XP.habit} XP each. ${done > XP.habitsPerDay ? 'Your extra habits still count for streaks.' : 'More habits than that still count for streaks.'}</p>`;
+  return `<p class="muted small" id="rewards">Habit rewards today: <strong class="num">${earned} of ${XP.habitsPerDay}</strong> earned, ${left ? `${left} left` : 'none left'}, ${XP.habit} XP each. ${done > XP.habitsPerDay ? 'Your extra habits still count' : 'More habits than that still count'}${state.settings.hideStreaks ? '' : ' for streaks'}.</p>`;
 }
 /** Asks about forgotten spending before a day's budget result becomes final. */
 function checkCard(state, today, cash) {
@@ -73,29 +77,35 @@ function winsCard(state, today) {
   const wins = winsToday(state, today), memory = goodMemory(state, today);
   return `<section class="card full stack tight" id="wins"><h2>${ICON.star} ${wins.length ? "Today's wins" : 'A good place to start'}</h2>${wins.length ? `<ul class="wins">${wins.map((x) => `<li>${ICON.tick}${esc(x)}</li>`).join('')}</ul>` : ''}<p>${esc(cheer(state, today))}</p>${memory ? `<details id="good-moment"><summary>Show a good moment I wrote down</summary><p>“${esc(memory.text)}”<br><span class="muted small">${dateText(memory.day, { day: 'numeric', month: 'long' })}</span></p></details>` : ''}</section>`;
 }
+const waitingAfterSleep = (state, today, nowMinutes) => state.todos.filter((t) => !t.done && t.day === afterSleep(today, nowMinutes)).length;
+/** During a break the day's quests are one tap away, and never in the way. */
+function resting({ state, today, now, nowMinutes }) {
+  const quests = state.quests.filter((q) => isDue(q, today));
+  return quests.length ? `<details id="anyway"><summary>I'd like to do one anyway</summary><p class="muted small">It still counts. Leaving it is fine too.</p><ul class="list">${quests.map((q) => questRow(state, { ...q, reminder: null }, today, now, nowMinutes, false)).join('')}</ul></details>` : '';
+}
 const hello = (m) => (m < 300 ? 'Hello' : m < 720 ? 'Good morning' : m < 1020 ? 'Good afternoon' : 'Good evening');
 const LINES = { gentle: 'One small step is enough today.', direct: "Let's make today count." };
 export function todayScreen(ctx) {
   const { state, today, now, nowMinutes, cash, outlooks, backup } = ctx;
-  const p = progress(state), due = state.quests.filter((q) => isDue(q, today)), late = waiting(state, today, nowMinutes)[0];
+  const p = progress(state), paused = isPaused(state, today), due = state.quests.filter((q) => isOpen(state, q, today)), late = waiting(state, today, nowMinutes)[0];
   const money = budgetToday(state, today), verdict = Object.keys(state.budgetDays).filter((d) => !state.budgetDays[d].noBudget).sort().at(-1);
   const looks = due.map((q) => outlooks.get(q.id)).filter((o) => o && o.chance !== null), risky = new Set(due.filter((q) => (outlooks.get(q.id)?.chance ?? 1) < 0.5).map((q) => q.id)), surprise = state.surprises[today] === true;
   // MIND's first card already says it, so the reminder isn't shown twice.
   const repeated = late && ctx.mind.items[0]?.action.data?.id === late.quest.id;
   return `<header class="full hello"><span class="sunny">${nowMinutes >= 300 && nowMinutes < 1080 ? ICON.sun : ICON.moon}</span><div><h1>${hello(nowMinutes)}${state.person.name ? `, ${esc(state.person.name)}` : ''}</h1><p class="muted">${dateText(today, { weekday: 'long', day: 'numeric', month: 'long' })}. ${LINES[state.person.style]}</p></div></header>
-  ${late && !repeated ? `<section class="card alert full row wrap"><p class="grow"><strong>${esc(late.quest.name)}</strong> ${late.status === 'due' ? 'is due' : 'is overdue'}. It was set for ${late.quest.reminder}.</p>
+  ${late && !repeated ? `<section class="card alert full row wrap"><p class="grow"><strong>${esc(late.quest.name)}</strong> ${late.status === 'due' ? 'is waiting for you' : 'is still open'}. You planned it for ${late.quest.reminder}.</p>
     <span class="counter">${late.quest.type === 'habit' ? button('Done', 'tick', { data: { id: late.quest.id, day: today }, cls: 'accent' }) : late.quest.type === 'count' ? '' : late.quest.type === 'workout' ? '<a class="btn accent" href="#train">Open</a>' : state.timer?.questId === late.quest.id ? '' : button('Start', 'timerStart', { data: { id: late.quest.id }, cls: 'accent' })}${button('Add to calendar', 'ics', { data: { id: late.quest.id } })}</span></section>` : ''}
   ${checkCard(state, today, cash) || (state.demo ? '' : backupCard(backup))}
-  ${mindCard(ctx)}
+  ${paused ? breakCard(state, today, resting(ctx)) : ''}${paused && !ctx.mind.items.length ? '' : mindCard(ctx)}
   <div class="stack column"><section class="stack"><div class="row"><h2>Today's quests</h2><span class="muted num">${due.length ? `${due.filter((q) => isDone(state, q.id, today)).length} of ${due.length}` : ''}</span></div>
     ${due.length ? `<ul class="list">${due.map((q) => questRow(state, q, today, now, nowMinutes, risky.has(q.id))).join('')}</ul>${due.some((q) => q.type === 'habit' || q.type === 'count') ? rewardNote(state, today) : ''}
-      <p class="muted small">Easy-to-miss warnings: ${badge(looks.some((o) => o.status === 'model') ? 'model' : looks.length ? 'average' : 'insufficient')}</p>`
-    : state.quests.some((q) => !q.archived) ? '<p class="card muted">A rest day. Nothing is scheduled, and your streaks are safe.</p>'
+      <p class="muted small">Hints about tricky days: ${badge(looks.some((o) => o.status === 'model') ? 'model' : looks.length ? 'average' : 'insufficient')}</p>${gentleRow(state, today, due.some((q) => !isDone(state, q.id, today)))}`
+    : paused ? '<p class="card muted">Resting. Nothing is waiting for you here.</p>' : state.quests.some((q) => !q.archived) ? '<p class="card muted">A rest day. Nothing is scheduled, and nothing is lost.</p>'
     : `<div class="card stack"><p>Start with a few quests, then change them to suit you.</p><div class="row wrap start">${button('Add starter quests', 'starter', { cls: 'accent' })}${button('Create my own', 'quest')}${state.demo ? '' : button('See a demo', 'seeDemo')}</div></div>`}</section>
-    <section class="stack"><h2>Surprise quest</h2><ul class="list"><li style="--c:var(--surprise)"><button class="item" data-do="surprise" data-k="surprise" aria-pressed="${surprise}"><span class="tick">${ICON.tick}</span><span class="grow name">${esc(surpriseFor(today))}</span><span class="num muted">+${XP.surprise}</span></button></li></ul></section></div>
-  <div class="stack column">${todoCard(ctx)}<section class="card stack" id="better"><h2>${ICON.heart} Having a hard day?</h2><p>Tell SWARTHH how you feel, and it offers one small thing that may help.</p><div>${button('Make my day better', 'better', { cls: 'accent' })}</div></section></div>
+    ${paused && !surprise ? '' : `<section class="stack"><h2>Surprise quest</h2><ul class="list"><li style="--c:var(--surprise)"><button class="item" data-do="surprise" data-k="surprise" aria-pressed="${surprise}"><span class="tick">${ICON.tick}</span><span class="grow name">${esc(surpriseFor(today))}</span><span class="num muted">+${XP.surprise}</span></button></li></ul></section>`}</div>
+  <div class="stack column">${isLate(nowMinutes) ? eveningCard(waitingAfterSleep(state, today, nowMinutes)) : ''}${todoCard(ctx)}<section class="card stack" id="better"><h2>${ICON.heart} Having a hard day?</h2><p>Tell SWARTHH how you feel, and it offers one small thing that may help.</p><div>${button('Make my day better', 'better', { cls: 'accent' })}</div></section></div>
   ${winsCard(state, today)}
-  ${mindMore(ctx)}
+  ${paused ? '' : mindMore(ctx)}
   <nav class="quick full" aria-label="Quick access"><a href="#reset">${ICON.reset}<span><strong>RESET</strong>Take a break</span></a><a href="#health">${ICON.heart}<span><strong>Health</strong>BMI and recovery</span></a><a href="#goals">${ICON.goals}<span><strong>Goals</strong>Keep going</span></a><a href="#meditate">${ICON.sit}<span><strong>Meditate</strong>1 to 180 minutes</span></a><a href="#timer">${ICON.run}<span><strong>Timer</strong>Run, study, read</span></a><a href="#life">${ICON.life}<span><strong>My Life</strong>What matters to me</span></a><a href="#code">${ICON.code}<span><strong>Daily Code</strong>Small lessons</span></a><a href="#learn">${ICON.bulb}<span><strong>Good to know</strong>Short answers</span></a></nav>
   <section class="hero full"><div class="row"><div><p class="muted">Level</p><p class="big num" data-n="${p.level}">${p.level}</p></div><div class="rank r-${p.rank}" aria-label="Rank ${p.rank}">${p.rank}</div></div>
     <div><div class="meter gold"><i style="width:${p.into / p.needed * 100}%"></i></div><p class="row small num under"><span>${p.needed - p.into} XP to level ${p.level + 1}</span><span class="muted">${Math.max(0, xpOn(state, today) - xpOn(state, today, 'boss'))} of ${DAILY_MAX} XP today</span></p></div></section>

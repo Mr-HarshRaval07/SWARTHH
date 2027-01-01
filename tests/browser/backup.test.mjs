@@ -43,7 +43,7 @@ check('backup: files from every older version restore, with a safety copy first'
   for (const [file, id] of [[v1, 'one'], [v2, 'two'], [v3, 'three']]) {
     await restore(page, JSON.stringify(file)); await page.click('dialog[open] .btn.wide');
     await page.wait((x) => JSON.parse(localStorage.getItem('kept')).expenses.some((e) => e.id === x), id);
-    const s = await page.saved(); assert.equal(s.version, 6); if (id === 'two') { assert.equal(s.bills.length, 1); assert.equal(s.bills[0].name, 'Rent'); assert.equal(s.quests[0].name, 'Walk'); }
+    const s = await page.saved(); assert.equal(s.version, 7); if (id === 'two') { assert.equal(s.bills.length, 1); assert.equal(s.bills[0].name, 'Rent'); assert.equal(s.quests[0].name, 'Walk'); }
   }
   assert.equal(await page.run(() => Object.keys(localStorage).filter((k) => k.startsWith('kept-copy:')).length), 3);
   await restore(page, '{"version":99}'); await page.wait(() => /newer version/.test(document.querySelector('#toast').innerText)); assert.equal((await page.saved()).expenses[0].id, 'three');

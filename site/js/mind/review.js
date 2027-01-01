@@ -1,10 +1,11 @@
 import { byCategory, total } from '../domain/budgetEngine.js';
 import { WEEKDAYS, addDays, weekday } from '../domain/dates.js';
-import { completion, isDone, isDue, isTimed } from '../domain/quests.js';
+import { completion, isDone, isDue, isPaused, isTimed } from '../domain/quests.js';
 
 const span = (from, n) => Array.from({ length: n }, (_, i) => addDays(from, i));
+/** Days of a break count only when the quest was done anyway. */
 function keptIn(state, days) {
-  return state.quests.map((quest) => { const due = days.filter((d) => isDue(quest, d)); return { quest, due: due.length, kept: due.filter((d) => isDone(state, quest.id, d)).length }; }).filter((r) => r.due);
+  return state.quests.map((quest) => { const due = days.filter((d) => isDue(quest, d) && (!isPaused(state, d) || isDone(state, quest.id, d))); return { quest, due: due.length, kept: due.filter((d) => isDone(state, quest.id, d)).length }; }).filter((r) => r.due);
 }
 const sum = (rows, key) => rows.reduce((t, r) => t + r[key], 0);
 /** The last seven finished days against the seven before. Plain counting, with no model involved. */

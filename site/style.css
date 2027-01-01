@@ -107,7 +107,7 @@ li.item { flex-wrap: wrap; } li.item > .grow { flex-basis: 8rem; } li.item > .co
 .tick { width: 1.75rem; height: 1.75rem; border-radius: 50%; border: 2px solid var(--c, var(--muted)); flex: none; display: grid; place-items: center; color: transparent; }
 .tick svg { width: 1.1rem; height: 1.1rem; stroke-width: 3; }
 [aria-pressed="true"] .tick, .item.done .tick { background: var(--c, var(--kept)); border-color: var(--c, var(--kept)); color: var(--surface); }
-.tick.shield { border-color: var(--due); color: var(--due); font-weight: 800; font-size: .875rem; }
+.tick.off { border-style: dashed; color: var(--muted); font-weight: 800; } .tick.shield { border-color: var(--due); color: var(--due); font-weight: 800; font-size: .875rem; }
 .item[aria-pressed="true"] .name, .item[aria-pressed="true"] > .name, .item.done .name { color: var(--muted); text-decoration: line-through; }
 .total { font-size: 1.6rem; font-weight: 700; letter-spacing: -.02em; line-height: 1.15; overflow-wrap: anywhere; }
 
@@ -151,7 +151,7 @@ fieldset { border: 0; padding: 0; min-width: 0; }
 dialog { width: 100%; max-width: 34rem; margin: auto auto 0; border: 0; border-radius: 1.25rem 1.25rem 0 0; color: inherit; background: var(--bg); padding: 1.25rem 1.25rem calc(env(safe-area-inset-bottom) + 1.25rem); max-height: 92dvh; overflow-y: auto; }
 dialog::backdrop { background: #0b0d24a6; }
 #toast { position: fixed; z-index: 3; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 4.6rem); translate: -50% 0; width: max-content; max-width: calc(100% - 2rem); background: var(--ink); color: var(--bg); border-radius: .75rem; padding: .3rem 1rem; min-height: 2.75rem; display: flex; align-items: center; gap: .75rem; }
-#toast:empty { display: none; } #toast button { font-weight: 700; min-height: 2.5rem; text-decoration: underline; }
+#toast:empty { display: none; } /* The buttons of a calm page are at the bottom, so its messages are at the top. */ .guide-stage #toast { top: calc(env(safe-area-inset-top) + 5rem); bottom: auto; } #toast button { font-weight: 700; min-height: 2.5rem; text-decoration: underline; }
 
 .r-E { --r: #cbd5e1; } .r-D { --r: #34d399; } .r-C { --r: #38bdf8; } .r-B { --r: #a78bfa; } .r-A { --r: #f7b32b; } .r-S { --r: #fb7185; }
 .dot::before { content: ""; display: inline-block; width: .65rem; height: .65rem; border-radius: 50%; background: var(--c); margin-right: .45rem; }

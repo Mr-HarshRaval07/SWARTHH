@@ -3,6 +3,7 @@
  * General information only. Nothing here is medical or financial advice.
  */
 const SOURCES = {
+  slack: ['UCLA Anderson Review: Emergency reserves', 'https://anderson-review.ucla.edu/emergency-reserves/'], list: ['Scullin and others, 2018: Bedtime writing', 'https://pmc.ncbi.nlm.nih.gov/articles/PMC5758411'],
   move: ['World Health Organization: Physical activity', 'https://www.who.int/news-room/fact-sheets/detail/physical-activity'], food: ['World Health Organization: Healthy diet', 'https://www.who.int/news-room/fact-sheets/detail/healthy-diet'],
   sleep: ['CDC: About sleep', 'https://www.cdc.gov/sleep/about/'], calm: ['NCCIH: Meditation and mindfulness', 'https://www.nccih.nih.gov/health/meditation-and-mindfulness-effectiveness-and-safety'],
   habit: ['British Psychological Society: How to form a habit', 'https://bps.org.uk/research-digest/how-form-habit'], progress: ['American Psychological Association: Monitoring progress', 'https://www.apa.org/news/press/releases/2015/10/progress-goals'],
@@ -13,6 +14,8 @@ export const KNOWLEDGE = {
   quests: ['Habits and quests', [
     T('How long does a habit take?', 'Longer than the famous 21 days. In one study people needed about 66 days on average, and it ranged from 18 to an estimated 254. Simple habits came faster than hard ones.', 'habit'),
     T('Does one missed day ruin it?', 'No. In the same study a single missed day made no real difference. What counts is starting again soon, and the streak shield here covers one missed quest a week.', 'habit'),
+    T('What if I am ill, travelling or in exams?', 'Take a break on this page. Your quests rest and no streak ends. In studies, people whose goals had a few planned days of slack were more likely to keep going after a miss.', 'slack'),
+    T('What is an easy day?', 'On a low day, tap “I\'m low today” on Today. Reading and meditation shrink to about a quarter and counts to half, and they still count. Water and protein goals stay the same, because your body needs them on hard days too.'),
     T('What makes a habit easier to start?', 'Decide when and where: “After I brush my teeth, I read two pages.” Across 94 tests, plans like this helped people reach their goals clearly more often than a good intention alone.', 'plan'),
     T('How many quests are enough?', 'Begin with one to three. A quest should be small enough to do on a bad day. Once it feels automatic, make it bigger or add another.'),
     T('Quest, goal or to-do?', 'A quest repeats, like reading every evening. A goal has an end and stages, like passing an exam. A to-do is for one day only, like cleaning your room. It is on Today and has no streaks or points.'),
@@ -41,6 +44,7 @@ export const KNOWLEDGE = {
   health: ['Health and sleep', [
     T('How much sleep do I need?', 'Most adults need at least 7 hours a night. Teenagers need more.', 'sleep'),
     T('What helps me sleep?', 'Go to bed and get up at the same time, weekends too. Keep the room dark, quiet and cool, and devices out of reach. Avoid large meals, caffeine and alcohol before bed.', 'sleep'),
+    T('Does writing things down before bed help?', 'It may. In a small sleep-lab study of 57 young adults, those who spent five minutes writing a to-do list fell asleep about nine minutes sooner than those who wrote about finished tasks. Being exact helped more. You can try it with “Clear my mind” on the Reset page.', 'list'),
     T('What is a healthy diet, in numbers?', 'For adults: at least 400 g of fruit and vegetables a day, less than 5 g of salt (about a teaspoon), and less than a tenth of your energy from added and other free sugars.', 'food'),
     T('I sit all day. What helps?', 'Stand up once in a while, take calls walking, and use the stairs. Short walks count towards the weekly minutes too.', 'move'),
     T('When should I see a doctor?', 'When something worries you, gets worse, or lasts longer than you expected. An app can\'t examine you.'),
