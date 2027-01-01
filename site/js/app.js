@@ -370,7 +370,7 @@ const kit = { store, say, undoable, ticked, sure, render, sheetContext, chime, n
 const life = lifeActions(kit);
 /** One sound player for the whole site. A redraw keeps its buttons right. */
 const ambient = createAmbient({ volume: 50, onChange: () => { if (started && !typing()) render(); } });
-const timer = timerActions(kit), workout = workoutActions(kit), calm = meditateActions({ ...kit, timer, ambient }), code = codeActions(kit), todo = todoActions(kit), gentle = restActions(kit), challenge = challengeActions(kit), contact = contactActions();
+const timer = timerActions(kit), workout = workoutActions(kit), calm = meditateActions({ ...kit, timer, ambient }), code = codeActions(kit), todo = todoActions(kit), gentle = restActions(kit), challenge = challengeActions(kit), contact = contactActions(kit);
 /** Rain for "Make my day better". It ends with the page it belongs to, unless another sound was already playing. */
 function restRain() { if (ambient.playing) return; ambient.play('rain'); $('#stage').addEventListener('close', () => { if (!$('#stage').open) ambient.stop(); }, { once: true }); }
 useSound(ambient, () => store.state.settings.sound, { get: () => store.state.settings.gameSound, set: (on) => { store.update((s) => ({ ...s, settings: { ...s.settings, gameSound: on } })); }, volume: () => store.state.settings.volume });

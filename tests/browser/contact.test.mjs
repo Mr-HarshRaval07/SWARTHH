@@ -2,20 +2,18 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { check, seed } from './setup.mjs';
 
-const says = (p, selector, pattern) => p.wait((s, w) => new RegExp(w).test(document.querySelector(s)?.innerText ?? ''), selector, pattern);
-/** Nothing is really copied or opened. */
-const fake = (works) => `Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async (t) => { ${works ? 'window.copied = t;' : "throw new Error('no');"} } } });`;
-const LINKEDIN = 'https://www.linkedin.com/in/harsh-raval07/';
+const fake = "Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async (t) => { window.copied = t; } } });";
+/** Puts an invented address in the page that is open, and draws Profile again. */
+const withAddress = async (p, email) => { await p.run(async (e) => { (await import('./js/ui/contact.js')).MAKER.email = e; }, email); await p.tab('today'); await p.tab('profile'); };
 
-check('Talk to Harsh: say hello, report a problem, suggest an idea, with help numbers next to it', async ({ start }) => {
-  const p = await start(seed(), '#profile', { before: fake(true) }), version = JSON.parse(await readFile(new URL('../../package.json', import.meta.url), 'utf8')).version;
-  assert.deepEqual(await p.run(() => { const a = document.querySelector('#contact a.btn.accent'); return [a.href, a.target, a.rel]; }), [LINKEDIN, '_blank', 'noopener noreferrer']);
-  await p.press('Report a problem'); assert.match(await p.run(() => document.querySelector('#sheet textarea').value), new RegExp(`What happened[\\s\\S]*Version ${version.replaceAll('.', '\\.')}, (Windows|Mac|Linux)[^,]*, browser$`));
-  await p.fill({ words: 'The timer <b>stopped</b>' }); await p.submit(); await says(p, '#sheet', 'Now open LinkedIn'); assert.deepEqual(await p.run(() => { const a = document.activeElement; return [window.copied, a.href, a.target, a.innerText]; }), ['The timer <b>stopped</b>', LINKEDIN, '_blank', 'Open LinkedIn']); await p.run(() => document.querySelector('#sheet').close());
-  await p.press('Suggest an idea'); assert.match(await p.run(() => document.querySelector('#sheet textarea').value), /I have an idea/); assert.doesNotMatch(await p.run(() => document.querySelector('#sheet textarea').value), /Version|Windows/); await p.run(() => document.querySelector('#sheet').close());
+check('Talk to Harsh: three messages in the user\'s own email app, with help numbers next to them', async ({ start }) => {
+  const p = await start(seed(), '#profile', { before: fake }), version = JSON.parse(await readFile(new URL('../../package.json', import.meta.url), 'utf8')).version; await withAddress(p, 'maker@example.org');
+  const mails = await p.run(() => [...document.querySelectorAll('#contact a[href^="mailto:"]')].map((a) => { const u = new URL(a.href); return [u.pathname, u.searchParams.get('subject'), u.searchParams.get('body')]; }));
+  assert.deepEqual(mails.map((m) => m.slice(0, 2)), [['maker@example.org', 'Hello from SWARTHH'], ['maker@example.org', 'A problem in SWARTHH'], ['maker@example.org', 'An idea for SWARTHH']]);
+  assert.match(mails[1][2], new RegExp(`What happened[\\s\\S]*Version ${version.replaceAll('.', '\\.')}, [^,]+, browser$`)); assert.doesNotMatch(mails[0][2] + mails[2][2], /Version/);
+  await p.press('Copy the address'); await p.wait(() => window.copied === 'maker@example.org'); await p.tab('learn'); assert.match(await p.text(), /Talk to Harsh/); await p.tab('profile');
   await p.run(() => { document.querySelector('#contact-help').open = true; }); assert.deepEqual(await p.run(() => [...document.querySelectorAll('#contact-help a')].map((a) => a.getAttribute('href'))), ['tel:112', 'tel:14416']);
 });
-check('Talk to Harsh: when copying is blocked, the message stays and LinkedIn is one tap away', async ({ start }) => {
-  const p = await start(seed(), '#profile', { before: fake(false) }); await p.press('Report a problem'); await p.submit(); await says(p, '#sheet .error', 'copy it yourself');
-  assert.deepEqual(await p.run(() => [document.querySelector('#sheet').open, document.querySelector('#sheet p a').href]), [true, LINKEDIN]);
+check('without an address nothing about contact is shown', async ({ start }) => {
+  const p = await start(seed(), '#profile'); await withAddress(p, ''); assert.equal(await p.run(() => !!document.querySelector('#contact')), false); await p.tab('learn'); assert.doesNotMatch(await p.text(), /Talk to Harsh/);
 });

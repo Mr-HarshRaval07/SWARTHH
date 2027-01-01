@@ -5,7 +5,7 @@
 **New**
 - Challenges: 3, 7, 14 or 30 days of moving, reading, talking to someone, tidying, looking after yourself, or your own idea. The ready-made ones bring a small idea for each day. Any days count, and a missed one costs nothing
 - Invite a friend to a challenge with a link, by sharing, copying or WhatsApp. The message can be changed, and the link never holds anyone's progress
-- "Talk to Harsh" in Profile: say hello, report a problem or suggest an idea on LinkedIn. SWARTHH sends nothing by itself
+- "Talk to Harsh" in Profile: say hello, report a problem or suggest an idea by email. It opens your own email app, and SWARTHH sends nothing by itself
 - Profile shows which version of SWARTHH this is
 
 **Data**

@@ -21,7 +21,7 @@ Everything here is in the app now. Limits are listed where they matter.
 | **My Life** | Your own words: ambitions, memories, places, hobbies and reasons. Ambitions can become goals or quests |
 | **Health** | BMI guide for adults, recovery advice, general food habits. Details can be deleted |
 | **MIND** | At most three suggestions, each with its reason, its source and four answers. Weekly review and optional evening notes |
-| **Talk to Harsh** | Three ways to write to the maker on LinkedIn, with a message to copy. You send it yourself |
+| **Talk to Harsh** | Three ways to write to the maker. They open your own email app with a message to finish, and you send it yourself |
 | **Look** | Six themes, each for day and night. Units and date order |
 | **Data** | Offline, installable, backups with receipt pictures, safety copies, Undo per action |
 
