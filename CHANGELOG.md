@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.3.1, not released yet
+## 1.3.1, 1 January 2027
 
 **Fixed**
 - Clear my mind: words about suicide or self-harm are never turned into a to-do, and the help numbers stay on every page that follows
