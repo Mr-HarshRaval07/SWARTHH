@@ -7,6 +7,7 @@ Everything here is in the app now. Limits are listed where they matter.
 | **Today** | The next best step, open quests, easy days, to-dos, "Clear my mind" in the evening, "Make my day better", wins, boss, money for today and shortcuts |
 | **Quests** | Habits, timed reading and meditation, counters, workouts. XP, levels, ranks, streaks with one shield a week (they can be hidden), breaks for illness, exams or travel, a weekly boss |
 | **To do today** | One-off tasks. No XP, no streak, no penalty. Unfinished ones can be moved to today or removed |
+| **Challenges** | 3, 7, 14 or 30 days of one small thing, at your own pace. Five ready-made ones with a daily idea, or your own. A tick earns what a habit earns, within the same daily limit. An invitation is a link, so friends can't see each other's progress |
 | **Reminders** | A message while the app is open, an optional notification, or a calendar file for when it is closed |
 | **Train** | A plan from goal, experience, time, place, equipment and painful areas. Gym, home or both. Every day can be edited. Workout clock, rest timer that can be skipped or extended, timed holds |
 | **Money** | Expenses, monthly bills, budget, month forecast, unusual-spending notes, CSV |
@@ -20,6 +21,7 @@ Everything here is in the app now. Limits are listed where they matter.
 | **My Life** | Your own words: ambitions, memories, places, hobbies and reasons. Ambitions can become goals or quests |
 | **Health** | BMI guide for adults, recovery advice, general food habits. Details can be deleted |
 | **MIND** | At most three suggestions, each with its reason, its source and four answers. Weekly review and optional evening notes |
+| **Talk to Harsh** | Three ways to write to the maker on LinkedIn, with a message to copy. You send it yourself |
 | **Look** | Six themes, each for day and night. Units and date order |
 | **Data** | Offline, installable, backups with receipt pictures, safety copies, Undo per action |
 
@@ -34,6 +36,7 @@ Everything here is in the app now. Limits are listed where they matter.
 ## Known limits
 
 - Websites can't alert you once they are closed. Notifications work only while SWARTHH is open. The calendar file is the reliable reminder.
+- A link opened on an iPhone may open in Safari, which can keep its data apart from the installed app.
 - There is no GPS. Distances are typed.
 - Pictures are not read automatically. See [DATA_AND_PRIVACY.md](DATA_AND_PRIVACY.md#receipts).
 - There is no sign-in and no sync between devices. A backup file moves the data.

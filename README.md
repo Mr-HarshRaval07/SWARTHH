@@ -32,6 +32,7 @@ The interesting parts of the code:
 - **MIND:** at most three suggestions a day, each with its reason
 - **The Daily Code:** 39 short lessons on everyday conduct, one small idea at a time. **My Life:** a private page for what matters to you
 - **To do today:** one-off tasks, without points or pressure
+- **Challenges:** a few days of one small thing, alone or with a friend invited by a link
 - **RESET:** ten calm games with soft sound effects and a shared 30-minute daily limit, guided exercises and private writing
 - **Look and sound:** six themes for day and night, and nine ambient sounds calculated on the device
 - **Private by design:** no account, no server, no tracking. Data stays in the browser

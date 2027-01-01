@@ -73,7 +73,7 @@ test('the habit model leaves break days out, and learns from what was done on th
 });
 test('data from version 6 gets no breaks and loses nothing, and broken breaks are dropped', () => {
   const { pauses, easy, ...old } = state({ quests: [quest('a')], completions: { a: done(TODAY) } }); old.version = 6; delete old.settings.hideStreaks;
-  const next = sanitize(migrate(old, TODAY), TODAY); assert.equal(next.version, 7); assert.deepEqual([next.pauses, next.easy, next.settings.hideStreaks], [[], {}, false]); assert.deepEqual(next.completions, old.completions); assert.equal(next.quests.length, 1);
+  const next = sanitize(migrate(old, TODAY), TODAY); assert.equal(next.version, 8); assert.deepEqual([next.pauses, next.easy, next.settings.hideStreaks], [[], {}, false]); assert.deepEqual(next.completions, old.completions); assert.equal(next.quests.length, 1);
   const mixed = sanitize({ ...state(), easy: { [TODAY]: true, soon: true, [day(1)]: 'yes' }, pauses: [pause(TODAY, null), pause(TODAY, day(-1), 'back'), pause('soon', null, 'bad'), { id: 'n', from: TODAY }, null, { ...pause(TODAY, TODAY, 'why'), reason: 'secret' }] }, TODAY);
   assert.deepEqual(mixed.pauses, [pause(TODAY, null), pause(TODAY, TODAY, 'why')]); assert.deepEqual(mixed.easy, { [TODAY]: true });
 });

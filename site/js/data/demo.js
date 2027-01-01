@@ -75,5 +75,6 @@ export function demoState(today, currency) {
     if (day === addDays(today, -4)) spend(day, 'Food', 'Birthday dinner', 1450);
     s = advance({ ...s, budgetChecked: addDays(day, -1) }, day);
   }
-  return s;
+  const done = Object.fromEntries([-5, -3, -1].map((n) => [addDays(today, n), true]));
+  return { ...s, challenges: [{ id: 'demo-challenge', kind: 'read', name: '', days: 7, from: addDays(today, -5), done, ended: null }] };
 }

@@ -44,6 +44,8 @@ const STEPS = {
   5(old) { return { ...old, version: 6 }; },
   // Adds breaks, easy days and the choice to hide streaks. Nothing old changes.
   6(old) { return { ...old, version: 7 }; },
+  // Adds challenges. Nothing old changes.
+  7(old) { return { ...old, version: 8 }; },
 };
 
 /** reason: 'newer' for data from a later version, 'space' when a safety copy doesn't fit, otherwise 'unreadable'. */

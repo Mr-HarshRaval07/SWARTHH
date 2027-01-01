@@ -62,7 +62,7 @@ export const KNOWLEDGE = {
     T('Can it feel bad?', 'For some people, yes. In a review of studies about 8 in 100 had an unpleasant effect. If that happens, open your eyes, move around and stop. Nobody has to meditate.', 'calm'),
   ]],
   app: ['How SWARTHH works', [
-    T('What earns XP?', 'Workouts earn 40, reading 1 a minute (up to 30), meditation 2 a minute (up to 20), and habits 10 each for the first three a day. The surprise quest earns 20 and a day within budget 10.'),
+    T('What earns XP?', 'Workouts earn 40, reading 1 a minute (up to 30), meditation 2 a minute (up to 20), and habits and challenges 10 each for the first three a day. The surprise quest earns 20 and a day within budget 10.'),
     T('What is the boss?', 'The week as a monster. Every XP you earn deals one damage. If its health reaches zero by Sunday you get 100 XP. If not, nothing bad happens.'),
     T('What does “Trained on your data” mean?', 'Two small models learn from your own habits and spending, on your device. They are shown only when they beat a simple average on your past data. Otherwise you see the average.'),
     T('Where is my data?', 'Only in this browser on this device. Nobody else can see it, and nobody can bring it back for you. Save a backup file from Profile now and then.'),

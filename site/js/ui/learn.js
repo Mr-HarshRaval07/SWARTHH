@@ -8,5 +8,6 @@ export const goodToKnow = (id) => `<section class="card stack tight full know" i
 export function learnScreen() {
   return `<header class="full"><h1>Good to know</h1><p class="muted">Short answers about habits, training, money, sleep and calm. Tap a question to open it.</p></header>
   ${Object.entries(KNOWLEDGE).map(([id, [name]]) => `<section class="card stack tight know" id="topic-${id}"><h2>${name}</h2><div>${facts(id)}</div></section>`).join('')}
+  <p class="full">Didn't find your answer? <a href="#profile">Talk to Harsh</a> in Profile.</p>
   <p class="muted small full">General information, not medical or financial advice. Links to sources need the internet. Everything else here works offline.</p>`;
 }

@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.4.0, 1 January 2027
+
+**New**
+- Challenges: 3, 7, 14 or 30 days of moving, reading, talking to someone, tidying, looking after yourself, or your own idea. The ready-made ones bring a small idea for each day. Any days count, and a missed one costs nothing
+- Invite a friend to a challenge with a link, by sharing, copying or WhatsApp. The message can be changed, and the link never holds anyone's progress
+- "Talk to Harsh" in Profile: say hello, report a problem or suggest an idea on LinkedIn. SWARTHH sends nothing by itself
+- Profile shows which version of SWARTHH this is
+
+**Data**
+- Format 8 adds challenges. Older data is upgraded on opening, with a safety copy first
+
 ## 1.3.1, 1 January 2027
 
 **Fixed**

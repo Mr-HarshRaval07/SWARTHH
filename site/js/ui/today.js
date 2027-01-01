@@ -9,6 +9,7 @@ import { ICON, TINT, badge, button, countdown, dateText, esc } from './common.js
 import { insightCards, mindCard, mindMore } from './mind.js';
 import { todoCard } from './todo.js';
 import { breakCard, gentleRow } from './rest.js';
+import { challengeCard } from './challenges.js';
 import { eveningCard } from './evening.js';
 import { afterSleep, isLate } from '../domain/todos.js';
 import { isEasy } from '../domain/rest.js';
@@ -56,7 +57,7 @@ function questRow(state, q, today, now, nowMinutes, risky) {
 /** Says out loud that only the first few habits a day earn XP. */
 function rewardNote(state, today) {
   const { earned, left, done } = habitRewards(state, today);
-  return `<p class="muted small" id="rewards">Habit rewards today: <strong class="num">${earned} of ${XP.habitsPerDay}</strong> earned, ${left ? `${left} left` : 'none left'}, ${XP.habit} XP each. ${done > XP.habitsPerDay ? 'Your extra habits still count' : 'More habits than that still count'}${state.settings.hideStreaks ? '' : ' for streaks'}.</p>`;
+  return `<p class="muted small" id="rewards">Habit rewards today: <strong class="num">${earned} of ${XP.habitsPerDay}</strong> earned, ${left ? `${left} left` : 'none left'}, ${XP.habit} XP each. Challenges share them. ${done > XP.habitsPerDay ? 'Anything extra' : 'More than that'} still counts, just without XP.</p>`;
 }
 /** Asks about forgotten spending before a day's budget result becomes final. */
 function checkCard(state, today, cash) {
@@ -103,10 +104,10 @@ export function todayScreen(ctx) {
     : paused ? '<p class="card muted">Resting. Nothing is waiting for you here.</p>' : state.quests.some((q) => !q.archived) ? '<p class="card muted">A rest day. Nothing is scheduled, and nothing is lost.</p>' + gentleRow(state, today, false)
     : `<div class="card stack"><p>Start with a few quests, then change them to suit you.</p><div class="row wrap start">${button('Add starter quests', 'starter', { cls: 'accent' })}${button('Create my own', 'quest')}${state.demo ? '' : button('See a demo', 'seeDemo')}</div></div>`}</section>
     ${paused && !surprise ? '' : `<section class="stack"><h2>Surprise quest</h2><ul class="list"><li style="--c:var(--surprise)"><button class="item" data-do="surprise" data-k="surprise" aria-pressed="${surprise}"><span class="tick">${ICON.tick}</span><span class="grow name">${esc(surpriseFor(today))}</span><span class="num muted">+${XP.surprise}</span></button></li></ul></section>`}</div>
-  <div class="stack column">${isLate(nowMinutes) ? eveningCard(waitingAfterSleep(state, today, nowMinutes)) : ''}${todoCard(ctx)}<section class="card stack" id="better"><h2>${ICON.heart} Having a hard day?</h2><p>Tell SWARTHH how you feel, and it offers one small thing that may help.</p><div>${button('Make my day better', 'better', { cls: 'accent' })}</div></section></div>
+  <div class="stack column">${isLate(nowMinutes) ? eveningCard(waitingAfterSleep(state, today, nowMinutes)) : ''}${todoCard(ctx)}${paused ? '' : challengeCard(ctx)}<section class="card stack" id="better"><h2>${ICON.heart} Having a hard day?</h2><p>Tell SWARTHH how you feel, and it offers one small thing that may help.</p><div>${button('Make my day better', 'better', { cls: 'accent' })}</div></section></div>
   ${winsCard(state, today)}
   ${paused ? '' : mindMore(ctx)}
-  <nav class="quick full" aria-label="Quick access"><a href="#reset">${ICON.reset}<span><strong>RESET</strong>Take a break</span></a><a href="#health">${ICON.heart}<span><strong>Health</strong>BMI and recovery</span></a><a href="#goals">${ICON.goals}<span><strong>Goals</strong>Keep going</span></a><a href="#meditate">${ICON.sit}<span><strong>Meditate</strong>1 to 180 minutes</span></a><a href="#timer">${ICON.run}<span><strong>Timer</strong>Run, study, read</span></a><a href="#life">${ICON.life}<span><strong>My Life</strong>What matters to me</span></a><a href="#code">${ICON.code}<span><strong>Daily Code</strong>Small lessons</span></a><a href="#learn">${ICON.bulb}<span><strong>Good to know</strong>Short answers</span></a></nav>
+  <nav class="quick full" aria-label="Quick access"><a href="#reset">${ICON.reset}<span><strong>RESET</strong>Take a break</span></a><a href="#health">${ICON.heart}<span><strong>Health</strong>BMI and recovery</span></a><a href="#goals">${ICON.goals}<span><strong>Goals</strong>Keep going</span></a><a href="#meditate">${ICON.sit}<span><strong>Meditate</strong>1 to 180 minutes</span></a><a href="#timer">${ICON.run}<span><strong>Timer</strong>Run, study, read</span></a><a href="#life">${ICON.life}<span><strong>My Life</strong>What matters to me</span></a><a href="#code">${ICON.code}<span><strong>Daily Code</strong>Small lessons</span></a><a href="#challenges">${ICON.people}<span><strong>Challenges</strong>Alone or with a friend</span></a><a href="#learn">${ICON.bulb}<span><strong>Good to know</strong>Short answers</span></a></nav>
   <section class="hero full"><div class="row"><div><p class="muted">Level</p><p class="big num" data-n="${p.level}">${p.level}</p></div><div class="rank r-${p.rank}" aria-label="Rank ${p.rank}">${p.rank}</div></div>
     <div><div class="meter gold"><i style="width:${p.into / p.needed * 100}%"></i></div><p class="row small num under"><span>${p.needed - p.into} XP to level ${p.level + 1}</span><span class="muted">${Math.max(0, xpOn(state, today) - xpOn(state, today, 'boss'))} of ${DAILY_MAX} XP today</span></p></div></section>
   <div class="stack column">${bossCard(state, today)}</div><div class="stack column">

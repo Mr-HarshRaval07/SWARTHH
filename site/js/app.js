@@ -54,6 +54,8 @@ import { NUTRITION, billSheet, budgetSheet, confirmSheet, openSheet, expenseShee
 import { todayScreen } from './ui/today.js';
 import { todoActions } from './ui/todo.js';
 import { restActions } from './ui/rest.js';
+import { contactActions } from './ui/contact.js';
+import { challengeActions, challengesScreen } from './ui/challenges.js';
 import { clearMind } from './ui/evening.js';
 import { isEasy } from './domain/rest.js';
 import { MOST_TODOS, addTodo, afterSleep } from './domain/todos.js';
@@ -77,7 +79,7 @@ const store = createStore({ adapter: new LocalStorageAdapter(storage, KEY), toda
 const receipts = createReceipts({ demo: DEMO, onChange: () => { if (started && !store.locked && tab() === 'profile') render(); } });
 const pictureIds = (state) => new Set(state.expenses.map((e) => e.receipt).filter(Boolean));
 /** `side` screens are in the sidebar on wide screens only. Phones reach them from Today and the header. `null` has no tab. */
-const SCREENS = { today: ['Today', todayScreen], quests: ['Quests', questsScreen], train: ['Train', trainScreen], money: ['Money', moneyScreen], goals: ['Goals', goalsScreen, 'side'], reset: ['RESET', resetScreen], code: ['Daily Code', codeScreen, 'side'], life: ['My Life', lifeScreen, 'side'], profile: ['Profile', profileScreen, 'side'], mind: ['MIND', mindScreen, null], health: ['Health', healthScreen, null], models: ['Models', modelsScreen, null], timer: ['Timer', timerScreen, null], meditate: ['Meditate', meditateScreen, null], learn: ['Good to know', learnScreen, null] };
+const SCREENS = { today: ['Today', todayScreen], quests: ['Quests', questsScreen], train: ['Train', trainScreen], money: ['Money', moneyScreen], goals: ['Goals', goalsScreen, 'side'], reset: ['RESET', resetScreen], code: ['Daily Code', codeScreen, 'side'], life: ['My Life', lifeScreen, 'side'], profile: ['Profile', profileScreen, 'side'], mind: ['MIND', mindScreen, null], health: ['Health', healthScreen, null], models: ['Models', modelsScreen, null], timer: ['Timer', timerScreen, null], meditate: ['Meditate', meditateScreen, null], learn: ['Good to know', learnScreen, null], challenges: ['Challenges', challengesScreen, null] };
 const main = $('#main'), toast = $('#toast');
 let month = monthOf(today());
 /** Where a hybrid user trains today, chosen on the Train screen. Forgotten after the workout. */
@@ -102,7 +104,7 @@ function context() {
     state, today: day, now: Date.now(), nowMinutes: minutesNow(), month,
     cash: (n) => esc(money(n, state.settings.currency, navigator.language)),
     get streaks() { return getStreaks(state.quests, state.completions, state.pauses, day); },
-    models, trainAt, reason: life.reason,
+    part: location.hash.split('/')[1] ?? '', models, trainAt, reason: life.reason,
     get milestones() { return getMilestones(state.quests, state.completions, state.pauses, state.workoutLogs, state.goals, state.seen, state.budgetDays, day); },
     // The outlook only changes with the part of the day, not with every minute.
     get outlooks() { const now = minutesNow(); return getOutlooks(state.quests, state.completions, state.pauses, state.seen, models.current?.habit, day, now < 720 ? 0 : now < 1020 ? 720 : 1020); },
@@ -149,7 +151,8 @@ function render() {
   if (same) {
     main.querySelectorAll('details').forEach((d) => { d.open = open.has(d.id); });
     main.querySelectorAll('[data-keep]').forEach((i) => { if (typed.has(i.id)) i.value = typed.get(i.id); });
-    if (!inTabs) refocus(focused, main);
+    // The pressed button may be gone now. The title is a better place than nowhere.
+    if (!inTabs && focused && !refocus(focused, main)) focusTitle();
   }
   main.dataset.tab = current;
   settle(main, before);
@@ -363,15 +366,15 @@ async function notify(words = 'Your timer has reached its next step.', tag = 'ti
   if (!store.state.settings.notify || !document.hidden || globalThis.Notification?.permission !== 'granted') return;
   try { const worker = await navigator.serviceWorker?.getRegistration(); if (worker) await worker.showNotification('SWARTHH', { body: words, tag, icon: 'icons/icon-192.png' }); else new Notification('SWARTHH', { body: words, tag }); } catch (error) { console.warn('No notification was shown.', error.name); }
 }
-const kit = { store, say, undoable, render, sheetContext, chime, notify, today, trainAt: { take() { const place = trainAt; trainAt = null; return place; } } };
+const kit = { store, say, undoable, ticked, sure, render, sheetContext, chime, notify, today, trainAt: { take() { const place = trainAt; trainAt = null; return place; } } };
 const life = lifeActions(kit);
 /** One sound player for the whole site. A redraw keeps its buttons right. */
 const ambient = createAmbient({ volume: 50, onChange: () => { if (started && !typing()) render(); } });
-const timer = timerActions(kit), workout = workoutActions(kit), calm = meditateActions({ ...kit, timer, ambient }), code = codeActions(kit), todo = todoActions(kit), gentle = restActions(kit);
+const timer = timerActions(kit), workout = workoutActions(kit), calm = meditateActions({ ...kit, timer, ambient }), code = codeActions(kit), todo = todoActions(kit), gentle = restActions(kit), challenge = challengeActions(kit), contact = contactActions();
 /** Rain for "Make my day better". It ends with the page it belongs to, unless another sound was already playing. */
 function restRain() { if (ambient.playing) return; ambient.play('rain'); $('#stage').addEventListener('close', () => { if (!$('#stage').open) ambient.stop(); }, { once: true }); }
 useSound(ambient, () => store.state.settings.sound, { get: () => store.state.settings.gameSound, set: (on) => { store.update((s) => ({ ...s, settings: { ...s.settings, gameSound: on } })); }, volume: () => store.state.settings.volume });
-Object.assign(actions, life.actions, timer.actions, workout.actions, calm.actions, code.actions, todo.actions, gentle);
+Object.assign(actions, life.actions, timer.actions, workout.actions, calm.actions, code.actions, todo.actions, gentle, challenge, contact);
 let touched = null;
 main.addEventListener('click', (e) => { const target = e.target.closest('[data-do]'); if (!target) return; const box = target.getBoundingClientRect(); opener = keyOf(target); touched = { x: box.left + Math.min(box.width / 2, 120), y: box.top, key: target.dataset.k, at: Date.now() }; actions[target.dataset.do]({ ...target.dataset }); });
 $('#clock').addEventListener('click', (e) => { const target = e.target.closest('[data-do]'); if (target) actions[target.dataset.do]({ ...target.dataset }); });

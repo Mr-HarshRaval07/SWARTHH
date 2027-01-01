@@ -6,7 +6,7 @@ SWARTHH has no server, no account, no analytics and no adverts. Your entries nev
 
 | What | Where |
 |---|---|
-| Quests, to-dos, money, plans, goals, notes, My Life, breaks, easy days, settings | `localStorage`, key `kept`, as one versioned record (format 7) |
+| Quests, to-dos, money, plans, goals, notes, My Life, breaks, easy days, challenges, settings | `localStorage`, key `kept`, as one versioned record (format 8) |
 | Safety copies | `localStorage`, beside the data. Kept until you delete them in Profile |
 | Learned model numbers | `localStorage`, key `kept-models` |
 | Receipt pictures | IndexedDB, `swarthh-receipts` |
@@ -26,6 +26,12 @@ SWARTHH has no server, no account, no analytics and no adverts. Your entries nev
 - Moods and RESET writing are not stored unless you tap Keep. Words in Let It Go and the feeling in "Make my day better" are never stored.
 - MIND may say that My Life holds a plan. It never shows the text.
 - "Delete my health details" removes age, height, weight and painful areas, also from an open workout. Older backups and safety copies still hold them.
+
+## Invitations and messages
+
+- SWARTHH never sends anything itself. You see the whole message first, can change it, and send it in an app you choose. That app and its rules then apply.
+- An invitation link holds only the kind of challenge, the number of days and, for your own challenge, its name. That part comes after "#", so browsers don't send it to the web server. Whoever gets the link can read it.
+- "Report a problem" adds the SWARTHH version and the kind of device, such as "Android, browser". You can delete that line.
 
 ## Receipts
 

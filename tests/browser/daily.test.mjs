@@ -42,7 +42,7 @@ check('the habit reward limit is explained and counts down; XP follows it', asyn
   const note = () => page.run(() => document.querySelector('#rewards').innerText);
   assert.match(await note(), /0 of 3 earned, 3 left/);
   for (const x of ['a', 'b', 'c', 'd']) await page.click(`[data-do=tick][data-id=${x}]`);
-  assert.match(await note(), /3 of 3 earned, none left/); assert.match(await note(), /extra habits still count/);
+  assert.match(await note(), /3 of 3 earned, none left/); assert.match(await note(), /Anything extra still counts/);
   assert.equal((await page.saved()).ledger.reduce((t, e) => t + e.xp, 0), 30);
 });
 check('yesterday can be completed before its budget result is final', async ({ start }) => {

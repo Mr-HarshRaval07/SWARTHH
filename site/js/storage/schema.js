@@ -2,10 +2,11 @@ import { CATEGORIES, CURRENCIES } from '../domain/budgetEngine.js';
 import { isDay, isMonth } from '../domain/dates.js';
 import { QUEST_TYPES } from '../domain/quests.js';
 import { MOST_TODOS, TODO_MAX } from '../domain/todos.js';
+import { LENGTHS, MOST_CHALLENGES, OWN, cleanName, isKind } from '../domain/challenges.js';
 import { LIFE, MOST_PER_KIND } from '../domain/life.js';
 import { ACTIVITIES, LONGEST } from '../domain/session.js';
 
-export const VERSION = 7;
+export const VERSION = 8;
 export const THEMES = ['system', 'light', 'dark'];
 /** The six looks. Everyone can use all of them, and Basic is the start for everyone. Day and night work with each. */
 export const PALETTES = { basic: 'Basic', honey: 'Honey & Cream', ocean: 'Ocean Blue', rose: 'Rose & Terracotta', sage: 'Sage Garden', lavender: 'Lavender' };
@@ -41,6 +42,8 @@ export const emptyState = (today, currency = 'INR') => ({
   todos: [],
   /** Days off and low days. Neither says why. */
   pauses: [], easy: {},
+  /** A few days of one small thing. See challenges.js. */
+  challenges: [],
   /** The Daily Code: when a lesson was finished, favourites, the last one opened, and whether MIND may suggest one a day. */
   code: { done: {}, faves: [], last: null, daily: false },
   /** The week the user edited, or null while SWARTHH suggests one. own: exercises they added by name. */
@@ -59,7 +62,7 @@ export const emptyState = (today, currency = 'INR') => ({
   reset: { kit: [], notes: [], messages: [], played: null },
 });
 /** Whether there is anything a person would mind losing. */
-export const hasData = (s) => [s.todos, s.bills, s.own, s.reset.messages, s.reset.kit, s.code.faves, Object.keys(s.code.done), Object.keys(s.mind.notes)].some((x) => x?.length) || !!(s.session || s.workout || s.routine) || s.quests.length + s.expenses.length + s.workoutLogs.length + s.ledger.length + s.goals.length + s.reset.notes.length + s.sessions.length + s.life.length > 0 || s.profile !== null || s.settings.budget > 0;
+export const hasData = (s) => [s.todos, s.challenges, s.bills, s.own, s.reset.messages, s.reset.kit, s.code.faves, Object.keys(s.code.done), Object.keys(s.mind.notes)].some((x) => x?.length) || !!(s.session || s.workout || s.routine) || s.quests.length + s.expenses.length + s.workoutLogs.length + s.ledger.length + s.goals.length + s.reset.notes.length + s.sessions.length + s.life.length > 0 || s.profile !== null || s.settings.budget > 0;
 export const newId = () => crypto.randomUUID().slice(0, 13);
 
 const obj = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
@@ -146,6 +149,7 @@ export function sanitize(raw, today) {
     todos: uniqueBy(list(raw.todos).filter((t) => idOk(t?.id) && text(t.text, TODO_MAX) && isDay(t.day)).slice(0, MOST_TODOS).map((t) => ({ id: t.id, text: text(t.text, TODO_MAX), day: t.day, done: isDay(t.done) ? t.done : null }))),
     pauses: uniqueBy(list(raw.pauses).filter((p) => idOk(p?.id) && isDay(p.from) && (p.to === null || (isDay(p.to) && p.to >= p.from))).slice(-500).map((p) => ({ id: p.id, from: p.from, to: p.to }))),
     easy: dayMap(raw.easy, (x) => x === true),
+    challenges: uniqueBy(list(raw.challenges).filter((c) => idOk(c?.id) && isKind(c.kind) && LENGTHS.includes(c.days) && isDay(c.from) && (c.kind !== OWN || cleanName(text(c.name, 200)))).slice(-MOST_CHALLENGES).map((c) => ({ id: c.id, kind: c.kind, name: c.kind === OWN ? cleanName(text(c.name, 200)) : '', days: c.days, from: c.from, done: Object.fromEntries(Object.entries(dayMap(c.done, (x) => x === true)).sort().slice(0, c.days)), ended: isDay(c.ended) ? c.ended : null }))),
     code: { done: Object.fromEntries(Object.entries(obj(raw.code?.done)).filter(([k, d]) => slug(k) && isDay(d))), faves: [...new Set(list(raw.code?.faves).filter(slug))].slice(0, 500), last: slug(raw.code?.last) ? raw.code.last : null, daily: raw.code?.daily === true },
     routine: cleanRoutine(raw.routine), own: uniqueBy(list(raw.own).filter((x) => idOk(x?.id) && x.id.startsWith('own-') && text(x.name, 60)).map((x) => ({ id: x.id, name: text(x.name, 60) }))),
     expenses: uniqueBy(list(raw.expenses).filter((e) => idOk(e?.id) && Number.isSafeInteger(e.amount) && e.amount > 0 && isDay(e.day)).map((e) => ({

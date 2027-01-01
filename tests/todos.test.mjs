@@ -20,7 +20,7 @@ test('to-dos earn no XP, hurt no boss, and each change can be undone alone', () 
 });
 test('data from version 5 gets an empty list and loses nothing, and broken to-dos are dropped', () => {
   const { todos, ...old } = emptyState(DAY); old.version = 5; old.life = [{ id: 'about', kind: 'about', text: 'me' }]; const next = sanitize(migrate(old, DAY), DAY);
-  assert.equal(next.version, 7); assert.deepEqual(next.todos, []); assert.deepEqual(next.life, old.life); assert.equal(next.settings.askTick, false); assert.equal(next.settings.gameSound, null);
+  assert.equal(next.version, 8); assert.deepEqual(next.todos, []); assert.deepEqual(next.life, old.life); assert.equal(next.settings.askTick, false); assert.equal(next.settings.gameSound, null);
   const mixed = sanitize({ ...make(['ok', DAY]), todos: [{ id: 'ok', text: 'ok', day: DAY, done: 'never' }, { id: 'x', text: '', day: DAY }, { id: 'y', text: 'y', day: 'soon' }, null] }, DAY); assert.deepEqual(mixed.todos, [{ id: 'ok', text: 'ok', day: DAY, done: null }]); assert.ok(hasData(mixed));
 });
 test('every answer in Good to know is short and its sources are secure links', () => {

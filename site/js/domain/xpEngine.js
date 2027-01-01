@@ -1,4 +1,5 @@
 import { completion } from './quests.js';
+import { ticksOn } from './challenges.js';
 
 export const XP = { workout: 40, readingPerMinute: 1, readingCap: 30, meditationPerMinute: 2, meditationCap: 20, habit: 10, habitsPerDay: 3, budget: 10, surprise: 20, boss: 100 };
 export const DAILY_MAX = XP.workout + XP.readingCap + XP.meditationCap + XP.habit * XP.habitsPerDay + XP.budget + XP.surprise;
@@ -27,12 +28,12 @@ export function stats(state) {
 
 /** How many of the day's habit rewards are used. */
 export function habitRewards(state, day) {
-  const done = state.quests.filter((q) => (q.type === 'habit' || q.type === 'count') && completion(state, q.id, day)?.done).length, earned = Math.min(XP.habitsPerDay, done);
+  const done = state.quests.filter((q) => (q.type === 'habit' || q.type === 'count') && completion(state, q.id, day)?.done).length + ticksOn(state, day), earned = Math.min(XP.habitsPerDay, done);
   return { done, earned, left: XP.habitsPerDay - earned };
 }
 /** What the facts recorded for a day are worth, after caps. Budget and boss XP have their own rules. */
 export function earnedOn(state, day) {
-  let reading = 0, meditation = 0, habits = 0;
+  let reading = 0, meditation = 0, habits = ticksOn(state, day);
   for (const quest of state.quests) {
     const c = completion(state, quest.id, day);
     if (!c) continue;

@@ -55,6 +55,8 @@ state ─► ml/trainer.js (privacy filter) ─► Web Worker ─► saved param
 
 **Breaks and easy days are read, never written into quests.** `isOpen` and `targetOn` in `quests.js` answer whether a quest is waiting and how big its goal is on a day. Every other part asks them, so a quest keeps its own goal and schedule.
 
+**Challenges are not quests.** They have no weekdays, streaks or boss plan, because their point is that a missed day changes nothing. A tick counts as one habit when XP is worked out, so the limit of three a day still holds. An invitation is a link that `readInvite` checks as strictly as stored data.
+
 **Predictions must win a check on later data.** Otherwise a simple average is shown and labelled. See [the models](ML_DOCUMENTATION.md).
 
 **Injury tags are our own judgement.** The linked sources teach technique; they don't say which joints an exercise loads. The tags in `exercises.js` are deliberately cautious, and no physiotherapist has reviewed them.

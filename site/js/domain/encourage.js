@@ -1,4 +1,5 @@
 import { addDays, daysBetween, monthOf } from './dates.js';
+import { ticksOn } from './challenges.js';
 import { isDone, isDue, isOpen } from './quests.js';
 
 /** Good news worked out from the user's own records. Nothing here is stored, nothing is compared with other people, and nothing scolds. */
@@ -13,7 +14,7 @@ export function winsToday(state, today) {
   const due = state.quests.filter((q) => isOpen(state, q, today)), done = state.quests.filter((q) => isDue(q, today) && isDone(state, q.id, today)), minutes = state.quests.reduce((t, q) => t + (state.completions[q.id]?.[today]?.minutes ?? 0), 0);
   const stages = state.goals.reduce((t, g) => t + g.stages.filter((s) => s.done === today).length, 0), count = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
   return [done.length && (done.length === due.length && due.length > 1 ? `All ${due.length} quests done` : count(done.length, 'quest') + ' done'), minutes && `${count(minutes, 'focused minute')}`, state.workoutLogs.some((l) => l.day === today) && 'Workout finished',
-    stages && `${count(stages, 'goal stage')} finished`, state.surprises[today] === true && 'Surprise quest done'].filter(Boolean);
+    stages && `${count(stages, 'goal stage')} finished`, state.surprises[today] === true && 'Surprise quest done', ticksOn(state, today) > 0 && `${count(ticksOn(state, today), 'challenge')} done for today`].filter(Boolean);
 }
 /** The same words all day, and different ones tomorrow. */
 export function cheer(state, today) {
