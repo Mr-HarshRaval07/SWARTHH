@@ -22,6 +22,10 @@ check('an invitation can be changed, copied, shared and sent with WhatsApp, and 
   const wa = await p.run(() => document.querySelector('[data-whatsapp]').href); assert.match(wa, /^https:\/\/wa\.me\/\?text=Join%20me%20%26%20read%3F%0Ahttp/); await p.submit(); await p.wait(() => window.copied); assert.match(await p.run(() => window.copied), /^Join me & read\?\nhttp:\/\/127\.0\.0\.1:\d+\/#challenges\/read-3$/);
   const q = await start(seed({ challenges: [going()] }), '#challenges', { before: fake(true) }); await q.press('Invite a friend'); await q.submit(); await q.wait(() => window.shared); assert.match(await q.run(() => window.shared), /3-day reading challenge[\s\S]*#challenges\/read-3$/);
 });
+check('on a computer Challenges is in the side menu, and on a phone the five tabs stay', async ({ start }) => {
+  const seen = (p) => p.run(() => [...document.querySelectorAll('#tabs a')].filter((a) => a.getClientRects().length).map((a) => a.innerText.trim())); const p = await start(seed(), '#challenges', { width: 1280, height: 800 });
+  assert.ok((await seen(p)).includes('Challenges')); assert.equal(await p.run(() => document.querySelector('#tabs [aria-current]').innerText.trim()), 'Challenges'); const q = await start(seed(), ''); assert.deepEqual(await seen(q), ['Today', 'Quests', 'Train', 'Money', 'RESET']);
+});
 check('a friend who is new opens the link, joins, and can go on from there', async ({ start }) => {
   const p = await start(null, '#challenges/move-7'); await says(p, '#invite', 'invited to a 7-day challenge[\\s\\S]*Move for 10 minutes[\\s\\S]*needs no account'); await p.press("I'm in"); await says(p, '#my-challenges', 'Move for 10 minutes'); assert.equal(await p.run(() => location.hash), '#challenges'); assert.equal(await p.run(() => !!document.querySelector('#invite')), false);
   await p.tab('today'); await says(p, '#challenge-today', 'Move for 10 minutes');

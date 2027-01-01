@@ -5,7 +5,7 @@ npm test                # rules, about a second
 npm run test:browser    # real Edge or Chrome, about 3 minutes
 ```
 
-145 rule tests and 115 browser tests, last run in full on 1 January 2027 on Windows 11 with Edge: all passed. No packages are needed. The browser is driven through its own debugging connection, in a temporary profile that is separate from yours.
+146 rule tests and 116 browser tests, last run in full on 1 January 2027 on Windows 11 with Edge: all passed. No packages are needed. The browser is driven through its own debugging connection, in a temporary profile that is separate from yours.
 
 | Area | Where |
 |---|---|
@@ -33,7 +33,7 @@ npm run test:browser    # real Edge or Chrome, about 3 minutes
 | 3 years (946 KB) | 44 ms | 42 ms |
 | 3 years, processor slowed 4 times | 330 ms | 315 ms |
 
-Ten habits and three expenses a day, measured on 30 December 2026. The slowed run is a rough stand-in for a weak phone, and there a tap is noticeable. Version 1.4.0 is 131 files, 751 KB, or about 288 KB when compressed. Version 1.3.1 was 710 KB. Version 1.2.0 was 686 KB. Version 1.1.0 was 616 KB.
+Ten habits and three expenses a day, measured on 30 December 2026. The slowed run is a rough stand-in for a weak phone, and there a tap is noticeable. Version 1.4.1 is 131 files, 752 KB, or about 288 KB when compressed. The 80 KB picture for shared links is extra, and the app never downloads it. Version 1.3.1 was 710 KB. Version 1.2.0 was 686 KB. Version 1.1.0 was 616 KB.
 
 ## Not tested
 

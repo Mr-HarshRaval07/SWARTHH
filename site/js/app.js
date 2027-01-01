@@ -79,7 +79,7 @@ const store = createStore({ adapter: new LocalStorageAdapter(storage, KEY), toda
 const receipts = createReceipts({ demo: DEMO, onChange: () => { if (started && !store.locked && tab() === 'profile') render(); } });
 const pictureIds = (state) => new Set(state.expenses.map((e) => e.receipt).filter(Boolean));
 /** `side` screens are in the sidebar on wide screens only. Phones reach them from Today and the header. `null` has no tab. */
-const SCREENS = { today: ['Today', todayScreen], quests: ['Quests', questsScreen], train: ['Train', trainScreen], money: ['Money', moneyScreen], goals: ['Goals', goalsScreen, 'side'], reset: ['RESET', resetScreen], code: ['Daily Code', codeScreen, 'side'], life: ['My Life', lifeScreen, 'side'], profile: ['Profile', profileScreen, 'side'], mind: ['MIND', mindScreen, null], health: ['Health', healthScreen, null], models: ['Models', modelsScreen, null], timer: ['Timer', timerScreen, null], meditate: ['Meditate', meditateScreen, null], learn: ['Good to know', learnScreen, null], challenges: ['Challenges', challengesScreen, null] };
+const SCREENS = { today: ['Today', todayScreen], quests: ['Quests', questsScreen], challenges: ['Challenges', challengesScreen, 'side'], train: ['Train', trainScreen], money: ['Money', moneyScreen], goals: ['Goals', goalsScreen, 'side'], reset: ['RESET', resetScreen], code: ['Daily Code', codeScreen, 'side'], life: ['My Life', lifeScreen, 'side'], profile: ['Profile', profileScreen, 'side'], mind: ['MIND', mindScreen, null], health: ['Health', healthScreen, null], models: ['Models', modelsScreen, null], timer: ['Timer', timerScreen, null], meditate: ['Meditate', meditateScreen, null], learn: ['Good to know', learnScreen, null] };
 const main = $('#main'), toast = $('#toast');
 let month = monthOf(today());
 /** Where a hybrid user trains today, chosen on the Train screen. Forgotten after the workout. */
@@ -164,6 +164,8 @@ function render() {
 }
 /** Puts the reading and keyboard position on the title of the screen, so a new screen is announced. */
 function focusTitle() { const h1 = $('h1', main); if (h1) { h1.tabIndex = -1; h1.focus({ preventScroll: true }); } }
+/** `#profile/contact` opens a screen at one of its cards. */
+function toPart() { const [screen, part] = location.hash.slice(1).split('/'), title = screen === 'profile' && part === 'contact' && $('#contact h2', main); if (title) { title.tabIndex = -1; title.focus({ preventScroll: true }); title.closest('section').scrollIntoView({ block: 'start' }); } }
 /** What opened a dialog may have been redrawn meanwhile, so the browser can't return the focus by itself. */
 let opener = null;
 for (const dialog of [$('#sheet'), $('#stage'), $('#clock')]) dialog.addEventListener('close', () => {
@@ -458,14 +460,14 @@ store.subscribe((event) => {
 shownDay = today(); shownMinute = minutesNow();
 known = new Set(waiting(store.state, shownDay, shownMinute).map((w) => `${shownDay}${w.quest.id}`));
 ambient.setVolume(store.state.settings.volume);
-markSeen(); render(); started = true;
+markSeen(); render(); started = true; toPart();
 if (!store.locked) {
   models.refresh(store.state, today());
   code.open(tab() === 'code');
   // Pictures of deleted expenses go now, unless a safety copy still mentions them.
   receipts.tidy([store.original() ?? '', JSON.stringify(store.state.expenses), ...store.copies().map((c) => store.copyText(c.id) ?? '')]);
 }
-addEventListener('hashchange', () => { month = monthOf(today()); render(); scrollTo(0, 0); if (!$('dialog[open]')) focusTitle(); code.open(tab() === 'code'); });
+addEventListener('hashchange', () => { month = monthOf(today()); render(); scrollTo(0, 0); if (!$('dialog[open]')) focusTitle(); toPart(); code.open(tab() === 'code'); });
 darkMode.addEventListener('change', render);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) beat(); });
 setInterval(beat, 1000);

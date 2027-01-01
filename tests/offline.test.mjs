@@ -7,7 +7,7 @@ import { stamped } from '../tools/stamp.mjs';
 import { TODAY, quest, state } from './helpers.mjs';
 
 const site = new URL('../site/', import.meta.url);
-test('the service worker lists every site file exactly as it is now (if this fails, run: npm run stamp)', async () => {
+test('the service worker lists every file the app needs exactly as it is now (if this fails, run: npm run stamp)', async () => {
   assert.equal(await readFile(new URL('sw.js', site), 'utf8'), await stamped());
 });
 test('every file the page and manifest point to exists', async () => {
@@ -25,4 +25,10 @@ test('backup reminders: weekly at first, then monthly, and "Later" waits a week'
 test('a backup date in the future or in the wrong shape is not believed', () => {
   assert.deepEqual(sanitize({ ...state(), backup: { last: '2030-01-01', snoozed: 'soon' } }, TODAY).backup, { last: null, snoozed: null });
   assert.deepEqual(sanitize({ ...state(), backup: undefined }, TODAY).backup, { last: null, snoozed: null });
+});
+test('a shared link has a title, a text and a picture that exists and is small enough for chat apps', async () => {
+  const { readFile } = await import('node:fs/promises'), html = await readFile(new URL('../site/index.html', import.meta.url), 'utf8'), tag = (name) => new RegExp(`<meta property="og:${name}" content="([^"]+)"`).exec(html)?.[1];
+  assert.ok(tag('title') && tag('description')); assert.match(tag('url'), /^https:\/\//); const at = tag('image').slice(tag('url').length); assert.equal(tag('image'), tag('url') + at);
+  const picture = await readFile(new URL(`../site/${at}`, import.meta.url)); assert.ok(picture.length < 300_000); assert.deepEqual([...picture.subarray(0, 2)], [0xff, 0xd8]);
+  assert.ok(!(await stamped()).includes(at), 'devices should not store a picture only chat apps use');
 });

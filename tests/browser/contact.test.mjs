@@ -11,7 +11,7 @@ check('Talk to Harsh: three messages in the user\'s own email app, with help num
   const mails = await p.run(() => [...document.querySelectorAll('#contact a[href^="mailto:"]')].map((a) => { const u = new URL(a.href); return [u.pathname, u.searchParams.get('subject'), u.searchParams.get('body')]; }));
   assert.deepEqual(mails.map((m) => m.slice(0, 2)), [['maker@example.org', 'Hello from SWARTHH'], ['maker@example.org', 'A problem in SWARTHH'], ['maker@example.org', 'An idea for SWARTHH']]);
   assert.match(mails[1][2], new RegExp(`What happened[\\s\\S]*Version ${version.replaceAll('.', '\\.')}, [^,]+, browser$`)); assert.doesNotMatch(mails[0][2] + mails[2][2], /Version/);
-  await p.press('Copy the address'); await p.wait(() => window.copied === 'maker@example.org'); await p.tab('learn'); assert.match(await p.text(), /Talk to Harsh/); await p.tab('profile');
+  await p.press('Copy the address'); await p.wait(() => window.copied === 'maker@example.org'); await p.tab('learn'); await p.press('Talk to Harsh'); await p.wait(() => document.activeElement?.closest('#contact') && document.querySelector('#contact').getBoundingClientRect().top < 60);
   await p.run(() => { document.querySelector('#contact-help').open = true; }); assert.deepEqual(await p.run(() => [...document.querySelectorAll('#contact-help a')].map((a) => a.getAttribute('href'))), ['tel:112', 'tel:14416']);
 });
 check('without an address nothing about contact is shown', async ({ start }) => {

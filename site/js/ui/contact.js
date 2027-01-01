@@ -3,7 +3,7 @@ import { HELP } from './reset.js';
 import { isApple } from '../pwa.js';
 
 /** The same number as in package.json. A test keeps them together. */
-export const RELEASE = '1.4.0';
+export const RELEASE = '1.4.1';
 /** Where people can reach the maker. Everyone can see it. Without an address, nothing about contact is shown. */
 export const MAKER = { name: 'Harsh', email: 'ravalharshs7426@gmail.com' };
 
@@ -23,7 +23,7 @@ export function contactCard() {
   <p class="muted small">The buttons open your own email app, and nothing is sent until you send it. I will see your email address. Please leave out private things, like health or money details. Replies can take a few days.</p>
   <details id="contact-help"><summary>Having a really hard time?</summary><div class="stack tight"><p>I'm not a counsellor, and I may not see your message in time.</p>${HELP}</div></details></section>`;
 }
-export const contactLink = () => (MAKER.email ? `<p class="full">Didn't find your answer? <a href="#profile">Talk to ${MAKER.name}</a> in Profile.</p>` : '');
+export const contactLink = () => (MAKER.email ? `<p class="full">Didn't find your answer? <a href="#profile/contact">Talk to ${MAKER.name}</a> in Profile.</p>` : '');
 export const contactActions = ({ say }) => ({
   async contactCopy() { try { await navigator.clipboard.writeText(MAKER.email); say('Address copied.'); } catch { say("Your browser doesn't allow copying here. Select the address and copy it yourself."); } },
 });

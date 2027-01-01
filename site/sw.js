@@ -4,7 +4,7 @@
  */
 // Written by tools/stamp.mjs. Don't edit between these lines.
 // <stamp>
-const VERSION = '82cdfcacf9b3';
+const VERSION = '81fbf9e7aee0';
 const FILES = {
  "art/books.svg": "b470eb1a0fba1de6b1faf042fa4519b5044a03641343c80a92b7612f9c677ffd",
  "art/branch.svg": "d9335196cf492d31b520828dc269bbc061f2fcb8051c986356d160e869bb61d4",
@@ -25,8 +25,8 @@ const FILES = {
  "icons/icon-512.png": "75fecf57e7b00b13e56aa5c877f82fe622f9b45b51a1a6b8e3546376f43ed466",
  "icons/maskable-512.png": "9fa073fa9e4bc5f24d45885fb236c757db9616180be3b8491fd4035d217caaf4",
  "icons/wordmark.svg": "550a98a982823797a41b72ec1a6e170e17d3778d382d17c04d47cd0e39bdddfe",
- "index.html": "2126a7d51613232f585a900a611a94fd8db4b5d8e2c621df584c52decb63ed0f",
- "js/app.js": "900efef697faa2988ac5e31f205888104fea6835b07c8f1154078294f48a2312",
+ "index.html": "0f477facfb2da3a1323a65bb73b8d8b32c62590db23480cfb3f6aeab88664502",
+ "js/app.js": "eced11b15927180d771e8f78d0020dc85620d6bc1acbc400eadf5d3c17f5c1ea",
  "js/audio/ambient.js": "74900762614eb8a9f6dd03f25e749163c652f84936b07c00ea743509e5dff3e9",
  "js/audio/effects.js": "67c544308f24fb2936b6d38130f530a9ac4b307c47ce8762c6f53f25baf13403",
  "js/auth/providers.js": "2e05a798e702a6d6c4a22cc312e169d4ed0d6995ed63f60a33ad846de6111029",
@@ -103,8 +103,8 @@ const FILES = {
  "js/ui/challenges.js": "f1ad504f93a58e4f04bb67ca5d2374526a3cf27a7d182fdb17aa224f135f7d77",
  "js/ui/clock.js": "ad3a15f9224f8d41289330fda05ddc895feb4c6589ae5f000c630ee1029e9408",
  "js/ui/code.js": "faf0965aa495e761302cc34422a61d91b54299448a22e26e38330f1ce02b5da9",
- "js/ui/common.js": "cd1c91323e9e760451654daf76cf2e52914262469c71b984078355798131fc99",
- "js/ui/contact.js": "e77aeba214d5e20a358d6e95a5ebbc7e5a280f894fcab37177632a8c0bdd73aa",
+ "js/ui/common.js": "82d5fed36ca0a113a9706b0cd1193ffefcb2a991f1f9108758e5eefdf3003fdd",
+ "js/ui/contact.js": "35f324c1b6db3d197e8a585079b0a4c00b69c86f9fc550029455761c33e395a9",
  "js/ui/effects.js": "b06e94a71655512bdd2a16c935d69c96f2deb50a90860d82e25bc88550635bdd",
  "js/ui/evening.js": "94124e6b48cf42cda3b2c004201ddcb6db66948acfda23e661caa198d39639ee",
  "js/ui/files.js": "e7d9e38f61f479a29b23919862667c3168bdc1357f836c6727d8147bb24e0e8f",
@@ -135,7 +135,7 @@ const FILES = {
  "logo.svg": "eb22d465778b2f39f4f8b48ba851641b03e2b548027a50ce27876d14b932e8f2",
  "manifest.webmanifest": "c235edc7e7df33e8c764cc6ae209f83c854b2a2fc41d84689c22f4d74724213a",
  "offline.html": "b94dffeaaee5e2a2d606886c4d5c126b22d0e640aea902a2c83db62025034238",
- "style.css": "e6e087af8efa00ae7fda8ad5472d5042ce128761b18ac6e280e12d5f5961e021"
+ "style.css": "d05c73f4e3ed8594e9f5105b995b5c0b49dc8c09ef64ad1bca7c1e5be462acfd"
 };
 // </stamp>
 const scope = self.registration.scope, PATH = new URL(scope).pathname;

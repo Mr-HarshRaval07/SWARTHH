@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.4.1, 1 January 2027
+
+**Better**
+- A shared link shows a picture, a title and a short description in apps that support it
+- Challenges is in the side menu on computers
+- "Talk to Harsh" in Good to know opens that card directly
+- "Done for today" lines up with the rest of a challenge
+
 ## 1.4.0, 1 January 2027
 
 **New**
