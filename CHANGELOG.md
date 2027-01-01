@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.2.0, not published yet
+## 1.2.0, 1 January 2027
 
 **New**
 - To do today: one-off tasks without XP, streaks or penalties. Unfinished ones wait until you move or remove them
