@@ -4,7 +4,7 @@
 
 **[Try the demo](https://mr-harshraval07.github.io/SWARTHH/?demo)** with invented data, or **[open the app](https://mr-harshraval07.github.io/SWARTHH/)** and start your own. No account needed.
 
-<img src="docs/images/demo.gif" width="300" alt="Moving tour on a phone screen: Today, Quests, Train, Money, a calm game, then a blue theme in day and night mode">
+<img src="docs/images/demo.gif" width="300" alt="Moving tour on a phone screen: Today, the large timer, to-dos, Quests, Train, Money, the Daily Code, popping bubble wrap, then a blue theme">
 
 ## Why it exists
 
@@ -17,7 +17,7 @@ The interesting parts of the code:
 - **Data that survives change.** Versioned upgrades with safety copies, backup and restore, and undo
 - **No packages.** Plain JavaScript modules, checked by 200+ rule and browser tests
 
-![Today and Money on a desktop](docs/images/desktop.png)
+![Today and the Daily Code on a desktop](docs/images/desktop.png)
 ![Phone screens](docs/images/phone.png)
 ![Four of the six themes](docs/images/themes.png)
 
